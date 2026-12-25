@@ -1,0 +1,198 @@
+import { mkdir } from 'node:fs/promises';
+import { devices, expect, type Page, test } from '@playwright/test';
+import { makePhotos, PHOTOS, pickPhotos } from './fixtures/photos';
+
+/**
+ * A picture of every screen, for docs/iphone-test.md. Every run takes them all into `artifacts/`; run with
+ * `UPDATE_SCREENS=1` to replace the committed ones, which differ a little from run to run.
+ */
+const FOLDER = process.env.UPDATE_SCREENS ? 'docs/iphone-test' : 'artifacts/screens';
+
+test.skip(({ browserName }) => browserName !== 'webkit', 'the guide is for an iPhone');
+
+let pageErrors: Error[];
+
+test.beforeAll(() => mkdir(FOLDER, { recursive: true }));
+test.beforeEach(async ({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+// One picture pixel per CSS pixel, which keeps the files small.
+const shoot = (page: Page, name: string) =>
+  page.screenshot({ path: `${FOLDER}/${name}.png`, scale: 'css', animations: 'disabled' });
+
+/** Smaller than the usual fixtures, so that the real exports here stay quick. */
+const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
+
+const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
+const done = (page: Page) => page.getByRole('heading', { name: '影片做好了' });
+const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
+const doneButton = (page: Page) => page.getByRole('button', { name: '完成' }).last();
+
+/** Faults a picture needs, switched on from the test through `window.__hold`. */
+type Hold = 'reading' | 'encoding' | 'error' | null;
+
+const hold = (page: Page, what: Hold) =>
+  page.evaluate((what) => void Object.assign(window, { __hold: what }), what);
+
+test('the whole flow, screen by screen', async ({ page }) => {
+  await page.addInitScript(() => {
+    const held = () => (window as unknown as { __hold?: string }).__hold;
+    const decode = window.createImageBitmap;
+    window.createImageBitmap = ((source: ImageBitmapSource) =>
+      held() === 'reading' && source instanceof File && source.name === 'photo-4.jpg'
+        ? new Promise<ImageBitmap>(() => {})
+        : decode(source)) as typeof createImageBitmap;
+    const { encode } = VideoEncoder.prototype;
+    VideoEncoder.prototype.encode = function (frame, options) {
+      const number = Math.round((frame.timestamp * 30) / 1e6);
+      if (held() === 'error' && number >= 40) throw new DOMException('injected', 'EncodingError');
+      // Swallowed from the middle on, so the percentage stops there.
+      if (held() === 'encoding' && number >= 150) return;
+      encode.call(this, frame, options);
+    };
+    // The iPhone's share sheet, so the done screen looks as it does there.
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
+  });
+
+  await page.goto('/');
+  await expect(pickButton(page)).toBeEnabled();
+  await shoot(page, '01-home');
+
+  const photos = await makePhotos(page, SMALL);
+  await hold(page, 'reading');
+  await pickPhotos(page, photos);
+  await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
+  await shoot(page, '02-preparing');
+  await page.getByRole('button', { name: '取消' }).click();
+  await hold(page, null);
+
+  await pickPhotos(page, photos.slice(0, 3));
+  await expect(page.getByRole('button', { name: '再選照片' })).toBeVisible();
+  await shoot(page, '03-too-few');
+  await pickPhotos(page, photos.slice(3), '再選照片');
+  await expect(make(page)).toBeEnabled();
+
+  const canvas = page.locator('canvas[data-template]');
+  for (const [name, id, frame] of [
+    ['快閃', 'flash', 150],
+    ['拍立得', 'polaroid', 150],
+    ['底片', 'film', 160],
+    ['九宮格', 'grid', 200],
+    ['十二個月', 'months', 160],
+  ] as const) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(canvas).toHaveAttribute('data-template', id);
+    await page.getByRole('slider', { name: '預覽進度' }).fill(String(frame));
+    await expect(canvas).toHaveAttribute('data-frame', String(frame));
+    await shoot(page, `04-editor-${id}`);
+  }
+
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await expect(page.getByTestId('photo-tile')).toHaveCount(6);
+  await shoot(page, '05-photo-sheet');
+  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
+  await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('第一次去北海道');
+  await shoot(page, '06-caption');
+  await doneButton(page).click();
+  await doneButton(page).click();
+
+  await page.getByRole('button', { name: '標題' }).click();
+  await page.getByRole('textbox', { name: '標題', exact: true }).fill('家庭旅行');
+  await shoot(page, '07-title');
+  await doneButton(page).click();
+
+  await page.getByRole('button', { name: '快閃', exact: true }).click();
+  await hold(page, 'encoding');
+  await make(page).click();
+  // The number stops a little short of the half: the encoder's queue fills first.
+  await expect(page.getByTestId('percent')).toHaveText(/^4\d%$/);
+  await shoot(page, '08-exporting');
+  await page.getByRole('button', { name: '取消' }).click();
+
+  await hold(page, 'error');
+  await make(page).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await shoot(page, '10-failed');
+  await page.getByRole('button', { name: '關閉' }).click();
+  await hold(page, null);
+
+  await make(page).click();
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  // Past the opening card, where the picture says something.
+  await expect.poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(2);
+  await shoot(page, '09-done');
+
+  await page.getByRole('button', { name: '做新的' }).click();
+  const sheet = page.getByRole('dialog', { name: '加到主畫面，紀錄不會不見' });
+  await expect(sheet).toBeVisible();
+  await shoot(page, '11-home-screen-sheet');
+  await sheet.getByRole('button', { name: '知道了' }).click();
+
+  // A second video, so the list has more than one row.
+  await pickPhotos(page, photos);
+  await page.getByRole('button', { name: '拍立得', exact: true }).click();
+  await make(page).click();
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  await page.getByRole('button', { name: '做新的' }).click();
+  const rows = page.getByTestId('history-row');
+  await expect(rows).toHaveCount(2);
+  for (const cover of await rows.locator('img').all()) {
+    await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
+  await shoot(page, '12-home-with-history');
+  // The list by itself, with the note on how long it is kept.
+  await page
+    .getByRole('region', { name: '最近做的' })
+    .screenshot({ path: `${FOLDER}/13-history-list.png`, scale: 'css', animations: 'disabled' });
+});
+
+test('the unsupported screen', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (window as { VideoEncoder?: unknown }).VideoEncoder;
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
+  await shoot(page, '14-unsupported');
+});
+
+test.describe('inside Threads', () => {
+  test.use({
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 390.0.0.28.85',
+  });
+  test('the banner', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('in-app-banner')).toBeVisible();
+    await expect(pickButton(page)).toBeEnabled();
+    await shoot(page, '15-threads-banner');
+  });
+});
+
+test('the other pages', async ({ page }) => {
+  await page.goto('/zh-cn');
+  await expect(page.getByRole('button', { name: '从相册选照片' })).toBeEnabled();
+  await shoot(page, '16-home-zh-cn');
+  await page.goto('/nope');
+  await expect(page.getByText('找不到這個頁面')).toBeVisible();
+  await shoot(page, '17-404');
+  await page.goto('/licenses');
+  await expect(page.getByRole('heading', { level: 1, name: '授權與隱私' })).toBeVisible();
+  await shoot(page, '18-licenses');
+});
+
+test.describe('on a computer', () => {
+  // Playwright does not let a group change the engine, which is WebKit already.
+  const { defaultBrowserType: _, ...desktop } = devices['Desktop Safari'];
+  test.use(desktop);
+  test('the home page', async ({ page }) => {
+    await page.goto('/');
+    await expect(pickButton(page)).toBeEnabled();
+    await shoot(page, '19-desktop-home');
+  });
+});
