@@ -375,8 +375,28 @@ textarea:focus-visible {
   }
 }
 
-/* The failed alert grows into place. */
-.alert { animation: alert-in 0.18s ease-out; }
+/* ---------- entrances ---------- */
+
+/* Only coming in: closing is instant. Opacity and position only, so a control can be tapped from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen that replaces another one, see `AppShell`. */
+  main[data-swapped] .enter-screen,
+  .enter-fade { animation: enter-fade 180ms ease-out; }
+  .enter-sheet { animation: enter-sheet 240ms ease-out; }
+  .enter-rise { animation: enter-rise 180ms ease-out; }
+  .alert { animation: alert-in 180ms ease-out; }
+  .alert::backdrop,
+  dialog.enter-sheet::backdrop { animation: enter-fade 200ms ease-out; }
+}
+@keyframes enter-fade {
+  from { opacity: 0; }
+}
+@keyframes enter-sheet {
+  from { translate: 0 100%; }
+}
+@keyframes enter-rise {
+  from { opacity: 0; translate: 0 8px; }
+}
 @keyframes alert-in {
   from { opacity: 0; scale: 0.98; }
 }

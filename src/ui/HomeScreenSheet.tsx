@@ -61,7 +61,7 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
       aria-labelledby="home-sheet-title"
       // Escape closes a dialog without a click.
       onClose={onDismiss}
-      className="dusk-sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-[30px] p-5 pb-8 backdrop:bg-black/60"
+      className="enter-sheet dusk-sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-[30px] p-5 pb-8 backdrop:bg-black/60"
     >
       <h2 id="home-sheet-title" className="font-hand text-[22px] font-medium">
         {t.homeSheetTitle}

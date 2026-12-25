@@ -64,7 +64,7 @@ export default function DuskPage({
   children: ReactNode;
 }) {
   return (
-    <div className="dusk">
+    <div className="enter-screen dusk">
       <div className="sky">
         <div className={`relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col ${className}`}>{children}</div>
         <Meadow />

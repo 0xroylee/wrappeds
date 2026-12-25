@@ -161,7 +161,7 @@ export default function EditorScreen({
   );
 
   return (
-    <div inert={covered} aria-hidden={covered || undefined} className="dusk-editor fixed inset-0 flex justify-center">
+    <div inert={covered} aria-hidden={covered || undefined} className="enter-screen dusk-editor fixed inset-0 flex justify-center">
       <EditorFrame
         preview={preview}
         picker={<TemplatePicker t={t} selected={scene.templateId} disabled={exporting} onSelect={onTemplate} />}

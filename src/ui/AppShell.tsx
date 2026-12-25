@@ -30,6 +30,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
+  const [swapped, setSwapped] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [titleOpen, setTitleOpen] = useState(false);
@@ -220,9 +221,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
   // Photos being added count after the ones already there.
   const before = state.photos.length;
+  // The first screen is there at once; only one that replaces another fades in.
+  if (!swapped && state.phase !== 'home') setSwapped(true);
 
   return (
-    <main lang={locale}>
+    <main lang={locale} data-swapped={swapped || undefined}>
       {ready && (
         <input
           ref={input}
