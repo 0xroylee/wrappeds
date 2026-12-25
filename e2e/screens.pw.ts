@@ -3,6 +3,7 @@ import { devices, expect, type Page, test } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { settle } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
+import { openSavedAs } from './helpers/stored';
 
 /**
  * A picture of every screen, for docs/iphone-test.md. Every run takes them all into `artifacts/`; run with
@@ -72,11 +73,11 @@ test('the whole flow, screen by screen', async ({ page }) => {
 
   const canvas = page.locator('canvas[data-template]');
   for (const [name, id, frame] of [
-    ['快閃', 'flash', 150],
-    ['拍立得', 'polaroid', 150],
-    ['底片', 'film', 160],
-    ['九宮格', 'grid', 200],
-    ['十二個月', 'months', 160],
+    ['畫中畫', 'nest', 150],
+    ['雙月格', 'pairs', 250],
+    ['照片堆', 'pile', 250],
+    ['跨年', 'rollover', 100],
+    ['貼紙', 'sticker', 100],
   ] as const) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(canvas).toHaveAttribute('data-template', id);
@@ -88,10 +89,6 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await page.getByRole('button', { name: /張照片/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(6);
   await shoot(page, '05-photo-sheet');
-  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
-  await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('第一次去北海道');
-  await shoot(page, '06-caption');
-  await doneButton(page).click();
   await doneButton(page).click();
 
   await page.getByRole('button', { name: '標題' }).click();
@@ -99,7 +96,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await shoot(page, '07-title');
   await doneButton(page).click();
 
-  await page.getByRole('button', { name: '快閃', exact: true }).click();
+  await page.getByRole('button', { name: '畫中畫', exact: true }).click();
   await hold(page, 'encoding');
   await make(page).click();
   // Halfway through the frames, and the bar keeps its last 5% for writing the file.
@@ -128,7 +125,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
 
   // A second video, so the list has more than one row.
   await pickPhotos(page, photos);
-  await page.getByRole('button', { name: '拍立得', exact: true }).click();
+  await page.getByRole('button', { name: '雙月格', exact: true }).click();
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: '做新的' }).click();
@@ -145,6 +142,14 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await page.getByRole('button', { name: /^刪除「/ }).first().click();
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await shoot(page, '21-delete-alert');
+
+  // Only a video saved with Polaroid or Months still has the caption screen.
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
+  await openSavedAs(page, 'polaroid');
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
+  await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('第一次去北海道');
+  await shoot(page, '06-caption');
 });
 
 test('the unsupported screen', async ({ page }) => {

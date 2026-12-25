@@ -4,15 +4,10 @@ import type { AssetReq, Scene, TemplateId } from '../src/templates/contract';
 import { templates } from '../src/templates/registry';
 import { makeMany, makePhotos, pickPhotos } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
+import { makeSaved, openSavedAs } from './helpers/stored';
 
-/** The length of each template with 8 photos, in frames at 30 fps. */
+/** The length of each offered template with 8 photos, in frames at 30 fps. */
 const TEMPLATES = [
-  // Flash cuts to photos in the middle, so only its title and thanks have plain corners.
-  { id: 'flash', name: '快閃', frames: 315, plain: [0, 2], look: [20, 160, 295] },
-  { id: 'polaroid', name: '拍立得', frames: 320, plain: [0, 1, 2], look: [20, 150, 310] },
-  { id: 'film', name: '底片', frames: 324, plain: [0, 1, 2], look: [20, 160, 310] },
-  { id: 'grid', name: '九宮格', frames: 316, plain: [0, 1, 2], look: [100, 200, 305] },
-  { id: 'months', name: '十二個月', frames: 468, plain: [0, 1, 2], look: [20, 210, 450] },
   // A photo fills the frame. The first two looks are at rest with the inset at the top left, clear of both corners.
   { id: 'nest', name: '畫中畫', frames: 333, plain: [0, 1], look: [40, 200, 325] },
   { id: 'pairs', name: '雙月格', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
@@ -33,12 +28,6 @@ for (const { id, name, frames, plain, look } of TEMPLATES) {
 
     await page.goto('/');
     await pickPhotos(page, await makeMany(page, 8));
-    // A caption, for the two templates that draw it.
-    await page.getByRole('button', { name: /張照片/ }).click();
-    await page.getByRole('button', { name: '第 4 張，寫一句話' }).click();
-    await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('第一次去北海道');
-    await page.getByRole('textbox', { name: '這張照片的一句話' }).press('Enter');
-    await page.getByRole('button', { name: '完成' }).click();
     await page.getByRole('button', { name, exact: true }).click();
     await expect(canvas(page)).toHaveAttribute('data-template', id);
 
@@ -137,12 +126,8 @@ function frameWithFourthPhoto(id: TemplateId) {
     Array.from({ length: tpl.frames(8) }, (_, frame) => frame).filter((frame) => test(tpl.assetsAt(frame, scene)));
   const has = (shown: AssetReq[]) => shown.some((req) => req.id === '4');
   const middle = (frames: number[]) => frames[frames.length >> 1]!;
-  // The newest polaroid is the only large one; it has landed by its last frame.
+  // Polaroid: the newest one is the only large one; it has landed by its last frame.
   if (id === 'polaroid') return where((shown) => shown.some((req) => req.id === '4' && req.tier === 'L')).at(-1)!;
-  // Alone on screen, not fading over another.
-  if (id === 'flash') return middle(where((shown) => shown.length === 1 && has(shown)));
-  // One page holds all eight, and by frame 200 all its cells are in.
-  if (id === 'grid') return 200;
   // The outer picture, at rest, with the earlier ones inside it.
   if (id === 'nest') return where((shown) => shown[0]?.id === '4').at(-1)!;
   // The finished page: before it, a photo flashing past can lie over the place photo 4 settled in.
@@ -150,10 +135,10 @@ function frameWithFourthPhoto(id: TemplateId) {
   return middle(where(has));
 }
 
-test('a caption is drawn by Polaroid and Months, and by no other template', async ({ page }) => {
+test('a caption is drawn by Polaroid and Months, and by no offered template', async ({ page }) => {
   await page.goto('/');
   await pickPhotos(page, await makeMany(page, 8));
-  await page.getByRole('button', { name: '暫停' }).click();
+  const pause = () => page.getByRole('button', { name: '暫停' }).click();
   const caption = async (text: string) => {
     await page.getByRole('button', { name: /張照片/ }).click();
     await page.getByRole('button', { name: '第 4 張，寫一句話' }).click();
@@ -161,22 +146,38 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
     await page.getByRole('textbox', { name: '這張照片的一句話' }).press('Enter');
     await page.getByRole('button', { name: '完成' }).click();
   };
-  const drawn = async (id: TemplateId, name: string) => {
-    await page.getByRole('button', { name, exact: true }).click();
+  /** `name` picks an offered template first. Without one, the picture is of the template the video was saved with. */
+  const drawn = async (id: TemplateId, name?: string) => {
+    if (name) await page.getByRole('button', { name, exact: true }).click();
     await expect(canvas(page)).toHaveAttribute('data-template', id);
     // Away and back, so the picture is drawn from the scene as it is now.
     await scrub(page, 0);
     await scrub(page, frameWithFourthPhoto(id));
     return canvas(page).evaluate((element: HTMLCanvasElement) => element.toDataURL());
   };
-
-  await caption('第一次去北海道');
+  const bare = new Map<TemplateId, string>();
   const captioned = new Map<TemplateId, string>();
-  for (const { id, name } of ALL) captioned.set(id, await drawn(id, name));
-  await caption('');
 
-  for (const { id, name } of ALL) {
-    const bare = await drawn(id, name);
+  // Only a video saved with Polaroid or Months takes captions, and no tap leads back to them from an offered
+  // template. So the pictures without the caption are taken from the record again, which was never given it.
+  await makeSaved(page, 'polaroid');
+  await pause();
+  bare.set('polaroid', await drawn('polaroid'));
+  await caption('第一次去北海道');
+  captioned.set('polaroid', await drawn('polaroid'));
+  for (const { id, name } of ALL) captioned.set(id, await drawn(id, name));
+
+  await openSavedAs(page, 'polaroid');
+  await pause();
+  for (const { id, name } of ALL) bare.set(id, await drawn(id, name));
+
+  await openSavedAs(page, 'months');
+  await pause();
+  bare.set('months', await drawn('months'));
+  await caption('第一次去北海道');
+  captioned.set('months', await drawn('months'));
+
+  for (const id of ['polaroid', 'months', ...ALL.map((template) => template.id)] as const) {
     // Where the two pictures differ, as shares of the height, and how much of photo 4 the picture shows.
     const { from, to, fourth } = await page.evaluate(
       async ({ one, two, colour }) => {
@@ -202,14 +203,14 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
         return { from, to, fourth: fourth / (a.width * a.height) };
       },
       // #7d3c98, the colour of the fourth fixture. Rollover lays a 28% shade over its photos.
-      { one: captioned.get(id)!, two: bare, colour: id === 'rollover' ? [90, 43, 109] : [125, 60, 152] },
+      { one: captioned.get(id)!, two: bare.get(id)!, colour: id === 'rollover' ? [90, 43, 109] : [125, 60, 152] },
     );
     expect(fourth, `${id} shows photo 4`).toBeGreaterThan(0.01);
     if (id === 'polaroid' || id === 'months') {
       // Only the strip under the photo.
       expect(from, id).toBeGreaterThan(id === 'months' ? 0.82 : 0.6);
       expect(to, id).toBeLessThan(0.9);
-    } else expect(bare, id).toBe(captioned.get(id)!);
+    } else expect(bare.get(id), id).toBe(captioned.get(id));
   }
 });
 
@@ -227,7 +228,7 @@ async function backdrop(page: Page, target: Locator) {
   }, shot);
 }
 
-/** Where the templates' headings are, down a picture 1920 high: Months at the two top corners, others centred. */
+/** Where headings stand at the head of a picture 1920 high, as the lines of Pairs do. */
 const HEADING = { top: 140, bottom: 440 };
 
 /** What the page lays over the heading in the preview: anything with a solid fill, an icon or words. */
@@ -267,7 +268,8 @@ test('the preview controls stay readable on every template, leave its heading cl
       expect(await backdrop(page, control), `${id} ${await control.getAttribute('aria-label')}`).toBeLessThan(135);
     }
     // The picture itself, which the export draws the same way, is as light as before under the top controls.
-    if (id === 'polaroid' || id === 'months' || id === 'grid') {
+    // These two have a light page.
+    if (id === 'pairs' || id === 'pile') {
       const corner = await canvas(page).evaluate((element: HTMLCanvasElement) => [
         ...element.getContext('2d')!.getImageData(40, 40, 1, 1).data.slice(0, 3),
       ]);

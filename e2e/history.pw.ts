@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
-import { copyRecord, type Stored, stored } from './helpers/stored';
+import { copyRecord, makeSaved, type Stored, stored } from './helpers/stored';
 import { pictureUrls, watchPictureUrls } from './helpers/urls';
 
 let pageErrors: Error[];
@@ -28,7 +28,9 @@ const startNew = (page: Page) => page.getByRole('button', { name: '做新的' })
 const backToEdit = (page: Page) => page.getByRole('button', { name: '回去修改' }).click();
 const openPhotos = (page: Page) => page.getByRole('button', { name: /張照片/ }).click();
 const closePhotos = (page: Page) => page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
-const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張，寫一句話` });
+/** The photo of a tile. Its name says whether a tap opens the caption screen. */
+const handle = (page: Page, number: number) =>
+  page.getByRole('button', { name: new RegExp(`^第 ${number} 張(，寫一句話)?$`) });
 const titleField = (page: Page) => page.getByRole('textbox', { name: '標題', exact: true });
 const subtitleField = (page: Page) => page.getByRole('textbox', { name: '副標' });
 /** The answer to the question a delete asks. */
@@ -91,8 +93,6 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
 
   await openPhotos(page);
   await moveFirstRight(page);
-  await writeCaption(page, 1, '北海道');
-  await writeCaption(page, 4, '生日');
   const made = await tiles(page);
   await closePhotos(page);
   await page.getByRole('button', { name: '標題' }).click();
@@ -106,7 +106,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText('家庭旅行');
-  await expect(rows(page)).toContainText(/\d{1,2}\/\d{1,2} · 6 張 · 快閃/);
+  await expect(rows(page)).toContainText(/\d{1,2}\/\d{1,2} · 6 張 · 畫中畫/);
   await expect(page.getByText('最多保留 10 支')).toBeVisible();
   await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
   // The list takes the place of the introduction.
@@ -127,7 +127,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await page.screenshot({ path: artifact(testInfo, 'list') });
 
   await openRow(page);
-  await expect(page.getByRole('button', { name: '快閃' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '畫中畫' })).toHaveAttribute('aria-pressed', 'true');
   await openPhotos(page);
   expect(await tiles(page)).toEqual(made);
   await closePhotos(page);
@@ -167,8 +167,31 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await startNew(page);
   await expect(rows(page)).toHaveCount(1);
   await page.goto('/zh-cn');
-  await expect(rows(page)).toContainText('6 张 · 快闪');
+  await expect(rows(page)).toContainText('6 张 · 画中画');
   await expect(page.getByText(/记录只存在这台设备的这个浏览器里.*7 天.*添加到主屏幕/)).toBeVisible();
+});
+
+test('keeps the captions of a video saved with Polaroid on their photos, through a save and a reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await pickSix(page);
+  await makeSaved(page, 'polaroid');
+  await openPhotos(page);
+  await moveFirstRight(page);
+  await writeCaption(page, 1, '北海道');
+  await writeCaption(page, 4, '生日');
+  const made = await tiles(page);
+  expect(made.map(([, caption]) => caption)).toEqual(['北海道', '', '', '生日', '', '']);
+  await closePhotos(page);
+  const before = (await stored(page)).projects[0]!;
+  await makeVideo(page);
+  await storedAfter(page, before.updatedAt);
+
+  await page.reload();
+  await openRow(page);
+  await openPhotos(page);
+  expect(await tiles(page)).toEqual(made);
 });
 
 test('keeps the template, seed and language of a video reopened on the other language page', async ({ page }) => {
@@ -193,6 +216,8 @@ test('keeps the template, seed and language of a video reopened on the other lan
   await page.goto('/zh-cn');
   await expect(rows(page)).toContainText('拍立得');
   await openRow(page);
+  // No longer offered, and still what the video is drawn with.
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'polaroid');
   await page.getByRole('button', { name: '标题' }).click();
   await expect(page.getByRole('textbox', { name: '副标题' }).or(page.getByRole('textbox', { name: '副标' }))).toHaveValue(
     '我的這一年',
@@ -391,9 +416,9 @@ test('keeps the video and writes nothing partial when storage is full', async ({
   await startNew(page);
   await expect(rows(page)).toHaveCount(1);
   await openRow(page);
-  await openPhotos(page);
-  await writeCaption(page, 1, '新的一句');
-  await closePhotos(page);
+  await page.getByRole('button', { name: '標題' }).click();
+  await titleField(page).fill('新的一句');
+  await page.getByRole('button', { name: '完成' }).click();
   await setFull('abort');
   await makeVideo(page);
   await expect(warning).toContainText('影片已做好，紀錄已滿');

@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { settle, stillVideo } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
+import { openSavedAs } from './helpers/stored';
 
 /**
  * Whoever moves with the keyboard can see where they are: every control shows a ring, and some part of it
@@ -174,9 +175,6 @@ test('the editor, its sheets, the alerts, the done screen and a history row show
 
   await page.getByRole('button', { name: /張照片/ }).click();
   await expectRings(page, 'photo sheet');
-  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
-  expect(await expectRings(page, 'caption')).toBe(1);
-  await page.getByRole('button', { name: '完成' }).last().click();
   // With the offer to put a photo back, which stays for as long as it takes.
   await hold(page, 'undo');
   await page.getByRole('button', { name: '刪除第 6 張' }).click();
@@ -211,6 +209,14 @@ test('the editor, its sheets, the alerts, the done screen and a history row show
   await expectRings(page, 'history');
   await page.getByRole('button', { name: /^刪除「/ }).click();
   await expectRings(page, 'delete alert', '[role="alertdialog"]');
+
+  // Only a video saved with Polaroid or Months still has the caption screen.
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
+  await openSavedAs(page, 'polaroid');
+  await page.getByRole('button', { name: '暫停' }).click();
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
+  expect(await expectRings(page, 'caption')).toBe(1);
 });
 
 // A white photo is the palest backdrop the text mode can have: it dims it, and no more.

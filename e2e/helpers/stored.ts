@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import type { TemplateId } from '../../src/templates/contract';
 
 export type Stored = {
   /** Oldest first. */
@@ -76,3 +77,43 @@ export const copyRecord = (page: Page, copies: number) =>
       }),
     copies,
   );
+
+/**
+ * Opens the newest video of the history as one saved with `templateId`. A template that is no longer offered, and the
+ * captions Polaroid and Months draw, can only be reached through such a record. Every record is relabelled.
+ */
+export async function openSavedAs(page: Page, templateId: TemplateId) {
+  await page.evaluate(
+    (templateId) =>
+      new Promise<void>((resolve) => {
+        // On an iPhone this sheet would cover the list.
+        localStorage.setItem('pw1.homeScreenSheetDismissed', '1');
+        const open = indexedDB.open('pw1');
+        open.onsuccess = () => {
+          const tx = open.result.transaction('projects', 'readwrite');
+          const projects = tx.objectStore('projects');
+          const all = projects.getAll();
+          all.onsuccess = () => {
+            for (const record of all.result) projects.put({ ...record, templateId });
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    templateId,
+  );
+  await page.reload();
+  await page.getByTestId('history-row').first().getByRole('button').first().click();
+  await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', templateId);
+}
+
+/** From an editor with photos and an empty history: makes the video, then opens it as one saved with `templateId`. */
+export async function makeSaved(page: Page, templateId: TemplateId) {
+  await page.getByRole('button', { name: '製作影片' }).click();
+  await expect(page.getByRole('heading', { name: '影片做好了' })).toBeVisible({ timeout: 90_000 });
+  // The done screen does not wait for the save.
+  await expect.poll(async () => (await stored(page)).projects.length).toBe(1);
+  await openSavedAs(page, templateId);
+}

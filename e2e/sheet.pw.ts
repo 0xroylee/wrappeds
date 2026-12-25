@@ -3,6 +3,7 @@ import { dictionaries, type Locale, LOCALE_PATH } from '../src/i18n';
 import { unbroken } from '../src/ui/unbroken';
 import { makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { hold, installHolds } from './helpers/hold';
+import { makeSaved } from './helpers/stored';
 import { pictureUrls, watchPictureUrls } from './helpers/urls';
 
 /** The photo sheet and its undo, and the alerts that ask before something is thrown away. */
@@ -40,10 +41,12 @@ const tiles = (page: Page) =>
     .getByTestId('photo-tile')
     .evaluateAll((items) => items.map((item) => [item.getAttribute('data-photo-id'), item.getAttribute('data-caption')]));
 
-async function openSheet(page: Page) {
+/** With `saved`, the video is first saved and reopened as one made with that template. */
+async function openSheet(page: Page, saved?: 'polaroid') {
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page, EIGHT));
   await expect(make(page)).toBeEnabled();
+  if (saved) await makeSaved(page, saved);
   await page.getByRole('button', { name: /張照片/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(8);
 }
@@ -60,7 +63,8 @@ test('the photo sheet has the dusk look', async ({ page }) => {
 
 test('a deleted photo comes back where it was, with its caption', async ({ page }) => {
   await watchPictureUrls(page);
-  await openSheet(page);
+  // Only a video saved with Polaroid or Months still takes captions.
+  await openSheet(page, 'polaroid');
   await page.getByRole('button', { name: '第 2 張，寫一句話' }).click();
   await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('北海道');
   await page.getByRole('dialog', { name: /寫一句話/ }).getByRole('button', { name: '完成' }).click();
@@ -265,7 +269,7 @@ for (const locale of ['zh-Hant', 'zh-Hans'] as const satisfies readonly Locale[]
 
 /** The focus is on the first button of the tile at `number`, the photo itself. */
 const onTile = (page: Page, number: number) =>
-  expect(page.getByRole('button', { name: `第 ${number} 張，寫一句話` })).toBeFocused();
+  expect(page.getByRole('button', { name: `第 ${number} 張`, exact: true })).toBeFocused();
 
 test('leaving the editor hands the focus to the pick button', async ({ page }) => {
   await page.goto('/');
@@ -358,7 +362,7 @@ test('undo after a reorder puts the photo back at its old number', async ({ page
   const all = await tiles(page);
   await hold(page, 'undo');
   await remove(page, 2);
-  await page.getByRole('button', { name: '第 1 張，寫一句話' }).focus();
+  await page.getByRole('button', { name: '第 1 張', exact: true }).focus();
   await page.keyboard.press('Space');
   await expect(page.getByTestId('lifted')).toBeVisible();
   // The sensor starts listening for the arrows one tick after the pick-up.

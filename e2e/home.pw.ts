@@ -295,7 +295,7 @@ test('the wide page has a button in its own place and no backdrop', async ({ pag
   }
 });
 
-const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月'];
+const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
 const card = (page: Page, name: string) => page.getByRole('button', { name: `用${name}模板選照片` });
 const chosen = (page: Page) => page.getByRole('group', { name: '模板' }).locator('[aria-pressed="true"]');
 
@@ -321,7 +321,7 @@ test('a template card opens the picker and the editor starts with that template'
   }
   // The main button keeps the default.
   await pickPhotos(page, photos);
-  await expect(chosen(page)).toHaveText(/快閃$/);
+  await expect(chosen(page)).toHaveText(/畫中畫$/);
 });
 
 test('a card whose photos were cancelled leaves the default for the main button', async ({ page }) => {
@@ -329,20 +329,20 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await page.goto('/');
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
-  await pickPhotos(page, photos, '用拍立得模板選照片');
+  await pickPhotos(page, photos, '用雙月格模板選照片');
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
   await page.getByRole('button', { name: '取消' }).click();
   await hold(page, null);
   await pickPhotos(page, photos);
-  await expect(chosen(page)).toHaveText(/快閃$/);
+  await expect(chosen(page)).toHaveText(/畫中畫$/);
 });
 
 test('a template card answers the keyboard', async ({ page }) => {
   await page.goto('/');
-  await expect(card(page, '底片')).toBeEnabled();
-  await card(page, '底片').focus();
+  await expect(card(page, '照片堆')).toBeEnabled();
+  await card(page, '照片堆').focus();
   const chooser = page.waitForEvent('filechooser');
   await page.keyboard.press('Enter');
   await (await chooser).setFiles(await makePhotos(page, SMALL));
-  await expect(chosen(page)).toHaveText(/底片$/);
+  await expect(chosen(page)).toHaveText(/照片堆$/);
 });

@@ -1,7 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
-import { TEMPLATE_IDS } from '../src/core/count';
 import { dictionaries, type Locale, LOCALE_PATH } from '../src/i18n';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { settle, stillVideo, textContrast } from './helpers/contrast';
@@ -133,7 +132,7 @@ for (const [width, height] of [
     await page.waitForLoadState('networkidle');
 
     const names = [...loaded.keys()].sort();
-    expect(names).toEqual(expect.arrayContaining(['/art/grass.webp', '/art/meadow-left.webp', '/art/tpl-months.webp', '/art/grain.webp']));
+    expect(names).toEqual(expect.arrayContaining(['/art/grass.webp', '/art/meadow-left.webp', '/art/tpl-sticker.webp', '/art/grain.webp']));
     expect(names.filter((name) => name.includes('desk'))).toEqual([]);
     const bytes = (await Promise.all(loaded.values())).reduce((sum, size) => sum + size, 0);
     testInfo.annotations.push({ type: 'art', description: `${(bytes / 1024).toFixed(1)} KB in ${names.length} files` });
@@ -169,7 +168,7 @@ async function atEverySize(page: Page, check: (width: number, height: number, wh
 
 const templateNames = (locale: Locale) => {
   const t = dictionaries[locale];
-  return [t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths];
+  return [t.templateNest, t.templatePairs, t.templatePile, t.templateRollover, t.templateSticker];
 };
 
 /** An alert's question and what follows from it, each on a line of its own. */
@@ -233,7 +232,7 @@ for (const locale of LOCALES) {
     await page.goto(LOCALE_PATH[locale]);
     await expect(page.getByRole('button', { name: t.pickFromAlbum })).toBeEnabled();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${t.headlineBefore}${YEAR}${t.headlineAfter}${t.headlineRest}`);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(`${TEMPLATE_IDS.length} ${t.templatesUnit}`);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(`5 ${t.templatesUnit}`);
     await expectIcons(page);
 
     await atEverySize(page, async (width, _height, where) => {
@@ -288,7 +287,7 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   await page.getByRole('button', { name: /張照片/ }).click();
   await expect(page.getByTestId('photo-tile')).toHaveCount(6);
   await atEverySize(page, (_w, _h, where) =>
-    expectReadable(page, `photo sheet ${where}`, [t.photos, '6 張', t.sheetHint, t.sheetDone, t.addPhotos], '[role="dialog"]'),
+    expectReadable(page, `photo sheet ${where}`, [t.photos, '6 張', t.sheetHintPlain, t.sheetDone, t.addPhotos], '[role="dialog"]'),
   );
   // The offer to put a photo back, held so that it outlasts the walk.
   await hold(page, 'undo');
@@ -334,7 +333,7 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   const howTo = testInfo.project.name === 'webkit' ? [t.historyHowToAdd] : [];
   await atEverySize(page, (_w, _h, where) =>
     expectReadable(page, `history ${where}`, [
-      t.historyHeading, '最多保留 10 支', t.videoTitle, '快閃', t.historyLimits, ...howTo, t.pickFromAlbum, t.licensesLink,
+      t.historyHeading, '最多保留 10 支', t.videoTitle, t.templateNest, t.historyLimits, ...howTo, t.pickFromAlbum, t.licensesLink,
     ]),
   );
 

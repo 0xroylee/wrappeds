@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { makeMany, makePhotos, type PhotoFile, PHOTOS, pickPhotos } from './fixtures/photos';
+import { makeSaved } from './helpers/stored';
 
 let pageErrors: Error[];
 
@@ -204,7 +205,9 @@ const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
 const drawnFrame = async (page: Page) => Number(await canvas(page).getAttribute('data-frame'));
 const pixels = (page: Page) => canvas(page).evaluate((element: HTMLCanvasElement) => element.toDataURL());
-const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張，寫一句話` });
+/** The photo of a tile. Its name says whether a tap opens the caption screen. */
+const handle = (page: Page, number: number) =>
+  page.getByRole('button', { name: new RegExp(`^第 ${number} 張(，寫一句話)?$`) });
 const captions = (page: Page) =>
   tiles(page).evaluateAll((items) =>
     items.map((item) => [item.getAttribute('data-name'), item.getAttribute('data-caption')]),
@@ -256,6 +259,8 @@ test('reorders by keyboard and by dragging', async ({ page }) => {
 
 test('keeps a caption with its photo, cuts it at 20 graphemes, and drops it with the photo', async ({ page }) => {
   await openEditor(page);
+  // Only a video saved with Polaroid or Months still takes captions.
+  await makeSaved(page, 'polaroid');
   await openPhotos(page);
   await handle(page, 1).click();
   await expect(page.getByText('只有「拍立得」和「十二個月」會顯示這句話')).toBeVisible();
@@ -287,6 +292,28 @@ test('keeps a caption with its photo, cuts it at 20 graphemes, and drops it with
   await page.getByRole('button', { name: '刪除第 2 張' }).click();
   await expect(page.getByTestId('caption-mark')).toHaveCount(1);
   expect((await captions(page)).map(([, caption]) => caption)).toEqual(['', '生日', '', '', '']);
+
+  // Under an offered template the caption stays with its photo, unseen.
+  await page.getByRole('button', { name: '完成' }).click();
+  await choose(page, '畫中畫');
+  await openPhotos(page);
+  await expect(page.getByTestId('caption-mark')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '第 2 張', exact: true })).toBeVisible();
+  expect((await captions(page)).map(([, caption]) => caption)).toEqual(['', '生日', '', '', '']);
+});
+
+test('offers no caption screen under an offered template', async ({ page }) => {
+  await openEditor(page);
+  for (const name of NAMES) {
+    await choose(page, name);
+    await openPhotos(page);
+    await expect(page.getByText('長按拖曳排序 · 至少 6 張', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /寫一句話/ })).toHaveCount(0);
+    await page.getByRole('button', { name: '第 1 張', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: /寫一句話/ })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: '這張照片的一句話' })).toHaveCount(0);
+    await page.getByRole('button', { name: '完成' }).click();
+  }
 });
 
 test('keeps title and subtitle to one clean line within the limits', async ({ page }) => {
@@ -363,18 +390,21 @@ test('asks before going home from the editor', async ({ page }) => {
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
 
-const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月', '畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
+/** The templates a person can pick. A new video starts with the first. */
+const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
 const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const duration = (page: Page) => page.getByTestId('duration');
 
 test('changes the duration label with the template', async ({ page }) => {
-  await openEditor(page);
+  await page.goto('/');
+  // Picture in picture grows with the photos from the eighth on; the others stay at 10 seconds.
+  await pickPhotos(page, await makeMany(page, 8));
+  await expect(duration(page)).toHaveText('約 11 秒 · 720p');
+  await choose(page, '雙月格');
   await expect(duration(page)).toHaveText('約 10 秒 · 720p');
-  await choose(page, '十二個月');
-  await expect(duration(page)).toHaveText('約 16 秒 · 720p');
-  await expect(page.getByRole('button', { name: '十二個月', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await choose(page, '快閃');
-  await expect(duration(page)).toHaveText('約 10 秒 · 720p');
+  await expect(page.getByRole('button', { name: '雙月格', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, '畫中畫');
+  await expect(duration(page)).toHaveText('約 11 秒 · 720p');
 });
 
 test('draws the last template picked after rapid switches', async ({ page }) => {
@@ -394,34 +424,34 @@ test('draws the last template picked after rapid switches', async ({ page }) => 
     }, names);
 
   await seek();
-  await burst([...NAMES, ...NAMES, '拍立得']);
+  await burst([...NAMES, ...NAMES, '雙月格']);
   // And one click at a time, as fast as they go.
-  for (const name of [...NAMES, '九宮格']) await choose(page, name);
-  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  for (const name of [...NAMES, '照片堆']) await choose(page, name);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'pile');
   await seek();
   await page.waitForTimeout(500);
-  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'pile');
   const afterRush = await pixels(page);
 
   // The same frame, reached calmly, is the same picture.
-  await choose(page, '快閃');
-  await expect(canvas(page)).toHaveAttribute('data-template', 'flash');
-  expect(await pixels(page)).not.toBe(afterRush);
-  await choose(page, '九宮格');
-  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  await choose(page, '畫中畫');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'nest');
+  await expect.poll(() => pixels(page)).not.toBe(afterRush);
+  await choose(page, '照片堆');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'pile');
   await seek();
   await expect.poll(() => pixels(page)).toBe(afterRush);
 
   // While playing too.
   await page.getByRole('button', { name: '播放' }).click();
-  await burst([...NAMES, ...NAMES, '底片']);
-  await expect(canvas(page)).toHaveAttribute('data-template', 'film');
+  await burst([...NAMES, ...NAMES, '跨年']);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'rollover');
   await page.waitForTimeout(500);
-  await expect(canvas(page)).toHaveAttribute('data-template', 'film');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'rollover');
   expect(consoleErrors).toEqual([]);
 });
 
-test('lasts 10 to 20 seconds in every template at 6 and at 30 photos', async ({ page }) => {
+test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', async ({ page }) => {
   await page.goto('/');
   const files = await makeMany(page, 30);
   await pickPhotos(page, files.slice(0, 6));
@@ -438,18 +468,18 @@ test('lasts 10 to 20 seconds in every template at 6 and at 30 photos', async ({ 
   await pickPhotos(page, files.slice(6), '加照片');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
-  expect(six).toEqual([10, 10, 10, 10, 16, 10, 10, 10, 10, 10]);
-  expect(thirty).toEqual([16, 18, 20, 16, 16, 20, 10, 12, 10, 10]);
+  expect(six).toEqual([10, 10, 10, 10, 10]);
+  expect(thirty).toEqual([20, 10, 12, 10, 10]);
   for (const value of [...six, ...thirty]) {
     expect(value).toBeGreaterThanOrEqual(10);
     expect(value).toBeLessThanOrEqual(20);
   }
 });
 
-test('shows all ten templates on the home cards and in the editor', async ({ page }) => {
+test('shows only the five offered templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/');
   const cards = page.getByTestId('template-card');
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(5);
   await expect(cards).toContainText(NAMES);
   await expect(cards.first()).toContainText(/0:\d\d/);
   await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });
@@ -508,11 +538,11 @@ test('closes the decoded bitmaps of deleted photos', async ({ page }) => {
   const colors = [...PHOTOS.map((photo) => photo.color), '#444444'];
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page, colors.map((color) => ({ width: 600, height: 600, color }))));
-  // The grid draws every photo from its small tier, which is otherwise kept.
-  await page.getByRole('button', { name: '九宮格', exact: true }).click();
+  // The pile draws every photo from its small tier, which is otherwise kept. By frame 250 all seven lie on it.
+  await choose(page, '照片堆');
   await page.getByRole('button', { name: '暫停' }).click();
-  await page.getByRole('slider', { name: '預覽進度' }).fill('150');
-  await expect(canvas(page)).toHaveAttribute('data-frame', '150');
+  await page.getByRole('slider', { name: '預覽進度' }).fill('250');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '250');
   await expect.poll(() => open(colors[6]!)).toBeGreaterThan(0);
 
   await openPhotos(page);

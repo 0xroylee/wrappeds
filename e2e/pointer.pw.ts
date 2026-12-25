@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { stillVideo } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
+import { openSavedAs } from './helpers/stored';
 
 /** With a mouse, on a wide window: every control shows the hand and answers the pointer. */
 
@@ -127,9 +128,6 @@ test('every control from the home page to the editor answers a mouse', async ({ 
   await page.getByRole('button', { name: /張照片/ }).click();
   await page.getByRole('button', { name: '刪除第 6 張' }).click();
   await expectPointer(page, 'photo sheet', 12, '[role="dialog"]');
-  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
-  await expectPointer(page, 'caption', 1, '[role="dialog"][aria-label*="寫一句話"]');
-  await page.getByRole('button', { name: '完成' }).last().click();
   await page.getByRole('button', { name: '完成' }).last().click();
 
   await page.getByRole('button', { name: '標題' }).click();
@@ -167,6 +165,13 @@ test('every control from the home page to the editor answers a mouse', async ({ 
   await expectPointer(page, 'home with history', 5);
   await page.getByRole('button', { name: /^刪除「/ }).click();
   await expectPointer(page, 'delete alert', 2, '[role="alertdialog"]');
+
+  // Only a video saved with Polaroid or Months still has the caption screen.
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
+  await openSavedAs(page, 'polaroid');
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
+  await expectPointer(page, 'caption', 1, '[role="dialog"][aria-label*="寫一句話"]');
 });
 
 test.describe('on the screens that stand alone', () => {

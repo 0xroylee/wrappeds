@@ -97,7 +97,7 @@ function watchCounts(page: Page) {
   return sent;
 }
 
-const COUNT = { v: 1, res: 720, tpl: 'flash', n: 6, loc: 'zh-Hant' };
+const COUNT = { v: 1, res: 720, tpl: 'nest', n: 6, loc: 'zh-Hant' };
 
 async function openEditor(page: Page) {
   await page.goto('/');
@@ -437,7 +437,7 @@ test('cancel ends a job stuck on a photo decode, lets the screen sleep, and leav
 
   await hangDecodes(page, true);
   await make(page).click();
-  // The first frames need no photo, so the job stops a little way in.
+  // The job stops at the first photo it has to decode.
   await expect.poll(async () => (await job(page)).hung).toBeGreaterThan(0);
   expect(await job(page)).toMatchObject({ requested: 1, released: 0 });
   expect((await job(page)).listeners).toBeGreaterThan(before.listeners);
@@ -453,10 +453,10 @@ test('cancel ends a job stuck on a photo decode, lets the screen sleep, and leav
   await scrubber.fill('150');
   await expect.poll(async () => (await job(page)).hung).toBeGreaterThanOrEqual(hung);
   await hangDecodes(page, false);
-  await page.getByRole('button', { name: '十二個月', exact: true }).click();
+  await page.getByRole('button', { name: '雙月格', exact: true }).click();
   await scrubber.fill('200');
   await expect(canvas).toHaveAttribute('data-frame', '200');
-  await expect(canvas).toHaveAttribute('data-template', 'months');
+  await expect(canvas).toHaveAttribute('data-template', 'pairs');
 
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });

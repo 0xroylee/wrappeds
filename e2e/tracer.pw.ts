@@ -3,16 +3,18 @@ import { expect, test } from '@playwright/test';
 import { makePhotos, PHOTOS } from './fixtures/photos';
 import { probeMp4, sampleFrames, sampleInChromium } from './helpers/mp4';
 
-// Flash with 6 photos sits on the 10 second floor.
+// Picture in picture, which a new video starts with, sits on the 10 second floor with 6 photos.
 const DURATION_SEC = 10;
 const FRAMES = 300;
+/** The first photo, which opens and closes the video, is a neutral dark grey: the plainest sign of a wrong range. */
+const FIXTURES = [{ ...PHOTOS[0]!, color: '#111111' }, ...PHOTOS.slice(1)];
 
 test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page, baseURL }, testInfo) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
 
   await page.goto('/');
-  await page.locator('input[type=file]').setInputFiles(await makePhotos(page));
+  await page.locator('input[type=file]').setInputFiles(await makePhotos(page, FIXTURES));
   await page.getByRole('button', { name: '製作影片' }).click();
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
@@ -36,9 +38,9 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
   expect(video.fullRange).toBe(false);
   expect(bytes.length).toBeLessThan(20 * 1024 * 1024);
 
-  // Intro card, a photo in the middle, outro card. The two bottom corners have the same background,
-  // so only the watermark can make the right one busy.
-  const samples = await sampleFrames(page, (await link.getAttribute('href'))!, [0.5, DURATION_SEC / 2, 9.5], {
+  // The first photo alone, one in the middle, and the first again at the end. The two bottom corners have the same
+  // background, so only the watermark can make the right one busy.
+  const samples = await sampleFrames(page, (await link.getAttribute('href'))!, [0.1, DURATION_SEC / 2, 9.5], {
     full: { x: 0, y: 0, width: 720, height: 1280 },
     watermark: { x: 460, y: 1238, width: 240, height: 28 },
     opposite: { x: 20, y: 1238, width: 240, height: 28 },
@@ -47,18 +49,18 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
     expect(frame.watermark!.stddev).toBeGreaterThan(10);
     expect(frame.opposite!.stddev).toBeLessThan(4);
   }
-  // The stage behind the intro card is #111. Read as full-range, limited data shows it near 31.
-  const [asPlayed] = await sampleInChromium(baseURL!, bytes, [0.5], {
+  // The first photo is #111. Read as full-range, limited data shows it near 31.
+  const [asPlayed] = await sampleInChromium(baseURL!, bytes, [0.1], {
     stage: { x: 20, y: 1238, width: 240, height: 28 },
   });
-  console.log(`${testInfo.project.name} stage here ${samples[0]!.opposite!.rgb}, in chromium ${asPlayed!.stage!.rgb}`);
+  console.log(`${testInfo.project.name} grey here ${samples[0]!.opposite!.rgb}, in chromium ${asPlayed!.stage!.rgb}`);
   for (const value of [...samples[0]!.opposite!.rgb, ...asPlayed!.stage!.rgb]) {
     expect(Math.abs(value - 17)).toBeLessThanOrEqual(6);
   }
   const middle = samples[1]!;
   expect(middle.full!.stddev).toBeGreaterThan(10);
-  // The middle corner is a photo's own colour, not the dark stage behind it.
-  const photoColors = PHOTOS.map(({ color }) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
+  // The middle corner is a photo's own colour.
+  const photoColors = FIXTURES.map(({ color }) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
   const distance = Math.min(
     ...photoColors.map((rgb) => Math.max(...rgb.map((v, i) => Math.abs(v - middle.opposite!.rgb[i]!)))),
   );

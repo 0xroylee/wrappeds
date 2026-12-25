@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { settle } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
+import { openSavedAs } from './helpers/stored';
 
 /** Surfaces come in with a short entrance, and with reduced motion none of them does. */
 
@@ -91,10 +92,6 @@ async function walk(page: Page) {
   await page.getByRole('button', { name: '刪除第 1 張' }).click();
   await note('undo bar', page.getByTestId('undo-bar'));
   await page.getByRole('button', { name: '復原' }).click();
-  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
-  const caption = page.getByRole('dialog', { name: /寫一句話/ });
-  await note('caption screen', caption.locator('xpath=..'));
-  await caption.getByRole('button', { name: '完成' }).click();
   await sheet.getByRole('button', { name: '完成' }).click();
 
   await page.getByRole('button', { name: '標題' }).click();
@@ -124,6 +121,12 @@ async function walk(page: Page) {
   const install = page.getByRole('dialog', { name: '加到主畫面，紀錄不會不見' });
   await note('Home Screen dialog', install);
   await note('Home Screen dialog backdrop', install, '::backdrop');
+
+  // Only a video saved with Polaroid or Months still has the caption screen.
+  await openSavedAs(page, 'polaroid');
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
+  await note('caption screen', page.getByRole('dialog', { name: /寫一句話/ }).locator('xpath=..'));
   return seen;
 }
 
