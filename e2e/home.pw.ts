@@ -177,6 +177,8 @@ test('a template card opens the picker and the editor starts with that template'
   // The badge says how long, and no longer looks like something to play.
   await expect(cards.locator('svg[data-icon]')).toHaveCount(0);
   await expect(cards).toContainText(NAMES.map(() => /0:\d\d/));
+  // A button centres its words; the names stay at their card's left edge.
+  await expect(cards.first().locator('.card-name')).toHaveCSS('text-align', 'left');
 
   for (const name of NAMES) {
     await pickPhotos(page, photos, `用${name}模板選照片`);

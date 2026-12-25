@@ -179,7 +179,7 @@ export default function HomeScreen({
               disabled={!ready}
               aria-label={t.cardPick.replace('{name}', templateName(t, id))}
               onClick={() => onPick(id)}
-              className="block w-full rounded-lg ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 enabled:hover:-translate-y-1 motion-safe:enabled:active:scale-[0.96]"
+              className="block w-full rounded-lg text-left ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 enabled:hover:-translate-y-1 motion-safe:enabled:active:scale-[0.96]"
             >
               <span className="template-thumb block">
                 <span aria-hidden="true" className="block size-full rounded-[5px]">
