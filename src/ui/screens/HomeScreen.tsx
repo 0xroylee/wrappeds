@@ -1,6 +1,7 @@
 import { BRAND, YEAR } from '../../config/brand';
-import type { Dictionary, Locale } from '../../i18n';
+import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import Icon from '../Icon';
+import InAppBanner from '../InAppBanner';
 
 /** The initials of the product name, the last one in the accent colour. */
 function Mark() {
@@ -115,6 +116,7 @@ export default function HomeScreen({
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+      <InAppBanner t={t} />
       <header className="flex items-center justify-between px-4 pt-4">
         <p className="flex items-center gap-2 text-[17px] font-bold tracking-tight">
           <Mark />
@@ -163,7 +165,7 @@ export default function HomeScreen({
         ))}
       </ol>
 
-      <div className="sticky bottom-0 mt-auto bg-white px-4 pt-2 pb-6">
+      <div className="sticky bottom-0 mt-auto bg-white px-4 pt-2 pb-1">
         <button
           type="button"
           disabled={!ready}
@@ -173,6 +175,12 @@ export default function HomeScreen({
           <Icon name="image" className="size-5" />
           {t.pickFromAlbum}
         </button>
+        <a
+          href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
+          className="mx-auto block w-fit px-3 py-1.5 text-xs text-neutral-400 underline"
+        >
+          {t.licensesLink}
+        </a>
       </div>
     </div>
   );

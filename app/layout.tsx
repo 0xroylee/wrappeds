@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(`https://${DOMAIN}`),
   title: BRAND,
   description: dictionaries['zh-Hant'].tagline,
+  manifest: '/manifest.webmanifest',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

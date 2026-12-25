@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from 'react';
+import { BRAND } from '../config/brand';
+import type { Dictionary } from '../i18n';
+import { isIosSafari, isStandalone } from '../platform/env';
+import Icon from './Icon';
+
+const MADE = 'pw1.madeVideo';
+const DISMISSED = 'pw1.homeScreenSheetDismissed';
+
+// Storage can be refused, in private browsing for one. The sheet is a hint, so it then stays away.
+function read(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function write(key: string) {
+  try {
+    localStorage.setItem(key, '1');
+  } catch {}
+}
+
+/**
+ * Safari clears a site's data after 7 days without a visit unless it is on the Home Screen. Shown on the home
+ * page once a video has been made in this browser, until it is dismissed.
+ */
+export default function HomeScreenSheet({ t, phase }: { t: Dictionary; phase: string }) {
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    if (phase === 'done') write(MADE);
+    setOpen(phase === 'home' && !!read(MADE) && !read(DISMISSED) && isIosSafari() && !isStandalone());
+  }, [phase]);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+  if (!open) return null;
+
+  const dismiss = () => {
+    write(DISMISSED);
+    setOpen(false);
+  };
+  const tile = 'grid size-11 shrink-0 place-items-center rounded-xl';
+  // UNVERIFIED: where Safari puts Share, and its menu wording, differ between iOS versions.
+  const steps = [
+    [t.homeSheetStepShare, <span className={`${tile} bg-fill`}><Icon name="share" /></span>],
+    [t.homeSheetStepAdd, <span className={`${tile} bg-fill`}><Icon name="plus" /></span>],
+    [t.homeSheetStepOpen, <img src="/icons/icon-192.png" alt={BRAND} className={tile} />],
+  ] as const;
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="home-sheet-title"
+      // Escape closes a dialog without a click.
+      onClose={dismiss}
+      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-2xl bg-white p-5 pb-8 text-black backdrop:bg-black/50"
+    >
+      <h2 id="home-sheet-title" className="text-xl font-extrabold">
+        {t.homeSheetTitle}
+      </h2>
+      <p className="pt-2 text-sm leading-relaxed text-neutral-500">{t.homeSheetBody}</p>
+      <ol className="py-3">
+        {steps.map(([label, art], i) => (
+          <li key={label} className="flex items-center gap-3 py-2">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black text-sm font-bold text-white">
+              {i + 1}
+            </span>
+            <span className="flex-1 text-[15px]">{label}</span>
+            <span aria-hidden="true">{art}</span>
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={dismiss} className="h-13 w-full rounded-full border border-neutral-200 text-base font-semibold">
+        {t.homeSheetDismiss}
+      </button>
+    </dialog>
+  );
+}
