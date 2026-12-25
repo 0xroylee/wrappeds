@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { BufferSource, Input, MP4 } from 'mediabunny';
 
 /** Reads the container in Node. No decoding, so no WebCodecs is needed. */
@@ -8,6 +8,7 @@ export async function probeMp4(bytes: Buffer) {
   return {
     codec: await video.getCodec(),
     codecString: await video.getCodecParameterString(),
+    fullRange: (await video.getColorSpace()).fullRange,
     width: await video.getDisplayWidth(),
     height: await video.getDisplayHeight(),
     durationSec: await input.computeDuration(),
@@ -58,4 +59,25 @@ export async function sampleFrames(page: Page, videoUrl: string, timestamps: num
     },
     { moduleUrl, videoUrl, timestamps, boxes },
   );
+}
+
+/**
+ * Samples a file the way a player that obeys the container's colour description shows it.
+ * Chromium does; WebKit's decoder ignores that box, so it cannot tell a wrong label from a right one.
+ */
+export async function sampleInChromium(
+  baseURL: string,
+  bytes: Buffer,
+  timestamps: number[],
+  boxes: Record<string, Box>,
+) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ baseURL });
+    await page.route('**/__test/video.mp4', (route) => route.fulfill({ body: bytes, contentType: 'video/mp4' }));
+    await page.goto('/');
+    return await sampleFrames(page, '/__test/video.mp4', timestamps, boxes);
+  } finally {
+    await browser.close();
+  }
 }

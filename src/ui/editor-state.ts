@@ -5,8 +5,19 @@ export type Photo = PhotoAsset & { thumb: string };
 
 export type Toast = { id: number; kind: 'unreadable' | 'truncated'; count: number };
 
+/** `stalled` and `restart` are reported after the automatic retry stalled too. */
+export type Failure = 'error' | 'stalled' | 'restart';
+
+export type Result = { blob: Blob; url: string; seconds: number };
+
 export type EditorState = {
-  phase: 'home' | 'preparing' | 'edit';
+  phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';
+  /** Set when this browser cannot make videos. */
+  unsupported: boolean;
+  percent: number;
+  result: Result | null;
+  /** Shown as an alert over the editor. */
+  failure: Failure | null;
   photos: readonly Photo[];
   /** The batch being read. It joins `photos` only when the whole batch is done. */
   incoming: readonly Photo[];
@@ -21,10 +32,23 @@ export type Action =
   | { type: 'ingestFinished'; failed: number; truncated: number }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
+  | { type: 'unsupported' }
+  | { type: 'exportStarted' }
+  | { type: 'exportProgressed'; percent: number }
+  | { type: 'exportSucceeded'; result: Result }
+  | { type: 'exportFailed'; failure: Failure }
+  | { type: 'exportCancelled' }
+  | { type: 'failureDismissed' }
+  | { type: 'resultClosed' }
+  | { type: 'startedOver' }
   | { type: 'toastExpired'; id: number };
 
 export const initialState: EditorState = {
   phase: 'home',
+  unsupported: false,
+  percent: 0,
+  result: null,
+  failure: null,
   photos: [],
   incoming: [],
   progress: { done: 0, total: 0 },
@@ -60,6 +84,25 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, phase: state.photos.length > 0 ? 'edit' : 'home', incoming: [] };
     case 'removed':
       return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id) };
+    case 'unsupported':
+      return { ...state, unsupported: true };
+    case 'exportStarted':
+      return { ...state, phase: 'exporting', percent: 0, result: null, failure: null, toasts: [] };
+    case 'exportProgressed':
+      // A retry starts again from the first frame; the number shown never goes back.
+      return { ...state, percent: Math.max(state.percent, action.percent) };
+    case 'exportSucceeded':
+      return { ...state, phase: 'done', result: action.result };
+    case 'exportFailed':
+      return { ...state, phase: 'edit', failure: action.failure };
+    case 'exportCancelled':
+      return { ...state, phase: 'edit' };
+    case 'failureDismissed':
+      return { ...state, failure: null };
+    case 'resultClosed':
+      return { ...state, phase: 'edit', result: null };
+    case 'startedOver':
+      return { ...initialState, unsupported: state.unsupported };
     case 'toastExpired':
       return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
   }

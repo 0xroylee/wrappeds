@@ -190,7 +190,7 @@ test('exports 30 photos while holding at most 8 decoded large ones', async ({ pa
   await page.goto('/');
   await pickPhotos(page, await makeMany(page, 30));
   await page.getByRole('button', { name: '製作影片' }).click({ timeout: 60_000 });
-  await expect(page.getByRole('link', { name: '下載影片' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 90_000 });
 
   const stats = await page.evaluate(() => (window as unknown as { __bitmaps: Record<string, number> }).__bitmaps);
   expect(stats.longest).toBe(1600);

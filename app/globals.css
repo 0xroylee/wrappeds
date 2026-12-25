@@ -53,3 +53,9 @@
 .art-months .en { position: absolute; right: 10px; top: 14px; font: 15px/1 var(--font-display); color: var(--color-accent); letter-spacing: 1px; }
 .art-months .ph { position: absolute; left: 10px; right: 10px; top: 48px; height: 104px; border-radius: 6px; }
 .art-months i { position: absolute; left: 10px; bottom: 14px; height: 4px; width: 52px; border-radius: 2px; background: #d9cfc2; }
+
+/* The failed alert grows into place. */
+.alert { animation: alert-in 0.18s ease-out; }
+@keyframes alert-in {
+  from { opacity: 0; scale: 0.98; }
+}

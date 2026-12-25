@@ -1,33 +1,34 @@
 'use client';
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { BRAND, YEAR } from '../config/brand';
-import { MAX_PHOTOS } from '../core/timeline';
-import { dictionaries, fill, type Locale, videoStrings } from '../i18n';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
+import { dictionaries, type Locale, videoStrings } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
-import { exportVideo } from '../media/exporter';
+import { detectFullRange } from '../media/color-range';
+import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
+import { keepScreenAwake } from '../platform/wake-lock';
 import { templates } from '../templates/registry';
 import { initialState, reducer } from './editor-state';
+import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
+import ExportScreen from './screens/ExportScreen';
+import FailedAlert from './screens/FailedAlert';
 import HomeScreen from './screens/HomeScreen';
 import PhotoSheet from './screens/PhotoSheet';
 import PreparingScreen from './screens/PreparingScreen';
+import UnsupportedScreen from './screens/UnsupportedScreen';
 import Toasts from './Toasts';
-
-type Job = { phase: 'idle' | 'exporting' | 'unsupported' | 'failed' } | { phase: 'done'; url: string };
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [job, setJob] = useState<Job>({ phase: 'idle' });
-  const [percent, setPercent] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
-  const url = job.phase === 'done' ? job.url : null;
+  const url = state.result?.url;
 
   useEffect(() => {
     // The root layout is shared, so the /zh-cn document language is set here.
@@ -42,6 +43,19 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (url) return () => URL.revokeObjectURL(url);
   }, [url]);
 
+  // Preflight: find out before any photo is picked whether this browser can make the video.
+  useEffect(() => {
+    let live = true;
+    probeExport().then((probe) => {
+      if (!live) return;
+      if (probe.ok) void detectFullRange();
+      else dispatch({ type: 'unsupported' });
+    }, console.error);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const pick = () => input.current?.click();
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
 
@@ -51,7 +65,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
     reading.current = controller;
     const existingCount = state.photos.length;
     setSheetOpen(false);
-    setJob({ phase: 'idle' });
     dispatch({ type: 'ingestStarted', total: Math.min(files.length, MAX_PHOTOS - existingCount) });
     try {
       const { failed, truncated } = await ingestFiles(files, {
@@ -80,16 +93,24 @@ export default function AppShell({ locale }: { locale: Locale }) {
   function remove(id: string) {
     const photo = state.photos.find((p) => p.id === id);
     if (photo) URL.revokeObjectURL(photo.thumb);
-    setJob({ phase: 'idle' });
     dispatch({ type: 'removed', id });
   }
 
   async function make() {
-    if (exporting.current) return;
+    // A second tap can arrive before the button is gone.
+    if (exporting.current || state.photos.length < MIN_PHOTOS) return;
     const controller = new AbortController();
     exporting.current = controller;
-    setPercent(0);
-    setJob({ phase: 'exporting' });
+    setSheetOpen(false);
+    dispatch({ type: 'exportStarted' });
+
+    const allowSleep = keepScreenAwake();
+    let wasHidden = document.visibilityState === 'hidden';
+    const watch = () => {
+      wasHidden ||= document.visibilityState === 'hidden';
+    };
+    document.addEventListener('visibilitychange', watch);
+
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
     const assets = new BitmapCache((id, tier) => byId.get(id)![tier === 'L' ? 'large' : 'small']);
     try {
@@ -106,17 +127,41 @@ export default function AppShell({ locale }: { locale: Locale }) {
         assets,
         signal: controller.signal,
         // The last 5% belongs to writing the file.
-        onProgress: (done, total) => setPercent(Math.floor((done / total) * 95)),
+        onProgress: (done, total) => {
+          if (!controller.signal.aborted) {
+            dispatch({ type: 'exportProgressed', percent: Math.floor((done / total) * 95) });
+          }
+        },
       });
-      if (outcome.kind === 'ok') setJob({ phase: 'done', url: URL.createObjectURL(outcome.blob) });
-      else setJob({ phase: outcome.kind === 'unsupported' ? 'unsupported' : 'idle' });
+      // A cancelled job has already left the screen.
+      if (controller.signal.aborted) return;
+      if (outcome.kind === 'ok') {
+        const result = { blob: outcome.blob, url: URL.createObjectURL(outcome.blob), seconds: outcome.durationSec };
+        dispatch({ type: 'exportSucceeded', result });
+      } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported' });
     } catch (error) {
+      if (controller.signal.aborted) return;
       console.error(error);
-      setJob({ phase: 'failed' });
+      const stalled = error instanceof EncoderError && error.stalled;
+      dispatch({ type: 'exportFailed', failure: !stalled ? 'error' : wasHidden ? 'restart' : 'stalled' });
     } finally {
       assets.clear();
-      exporting.current = null;
+      allowSleep();
+      document.removeEventListener('visibilitychange', watch);
+      if (exporting.current === controller) exporting.current = null;
     }
+  }
+
+  /** Leaves the screen at once; the job winds down on its own, even if the encoder hangs. */
+  function cancelExport() {
+    exporting.current?.abort();
+    exporting.current = null;
+    dispatch({ type: 'exportCancelled' });
+  }
+
+  function startOver() {
+    for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
+    dispatch({ type: 'startedOver' });
   }
 
   // Photos being added count after the ones already there.
@@ -142,47 +187,48 @@ export default function AppShell({ locale }: { locale: Locale }) {
         />
       )}
 
-      {state.phase === 'home' && <HomeScreen t={t} locale={locale} ready={ready} onPick={pick} />}
-      {state.phase === 'preparing' && (
-        <PreparingScreen
-          t={t}
-          photos={[...state.photos, ...state.incoming]}
-          done={before + state.progress.done}
-          total={before + state.progress.total}
-          onCancel={cancelReading}
-        />
+      {state.unsupported ? (
+        <UnsupportedScreen t={t} />
+      ) : (
+        <>
+          {state.phase === 'home' && <HomeScreen t={t} locale={locale} ready={ready} onPick={pick} />}
+          {state.phase === 'preparing' && (
+            <PreparingScreen
+              t={t}
+              photos={[...state.photos, ...state.incoming]}
+              done={before + state.progress.done}
+              total={before + state.progress.total}
+              onCancel={cancelReading}
+            />
+          )}
+          {state.phase === 'edit' && (
+            <EditorScreen t={t} photos={state.photos} onAdd={pick} onOpenPhotos={() => setSheetOpen(true)} onMake={make} />
+          )}
+          {state.phase === 'edit' && sheetOpen && (
+            <PhotoSheet t={t} photos={state.photos} onAdd={pick} onRemove={remove} onClose={() => setSheetOpen(false)} />
+          )}
+          {state.phase === 'exporting' && (
+            <ExportScreen t={t} cover={state.photos[0]!.thumb} percent={state.percent} onCancel={cancelExport} />
+          )}
+          {state.phase === 'done' && state.result && (
+            <DoneScreen
+              t={t}
+              result={state.result}
+              onBack={() => dispatch({ type: 'resultClosed' })}
+              onStartOver={startOver}
+            />
+          )}
+          {state.failure && (
+            <FailedAlert
+              t={t}
+              failure={state.failure}
+              onRetry={make}
+              onClose={() => dispatch({ type: 'failureDismissed' })}
+            />
+          )}
+          <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
+        </>
       )}
-      {state.phase === 'edit' && (
-        <EditorScreen
-          t={t}
-          photos={state.photos}
-          onAdd={pick}
-          onOpenPhotos={() => setSheetOpen(true)}
-          onMake={make}
-          status={
-            <div className="shrink-0 text-center">
-              <p role="status">
-                {job.phase === 'exporting' && fill(t.exporting, percent)}
-                {job.phase === 'unsupported' && t.unsupported}
-                {job.phase === 'failed' && t.failed}
-              </p>
-              {url && (
-                <a
-                  className="block rounded-full border border-white px-6 py-3 font-semibold"
-                  href={url}
-                  download={`${BRAND.toLowerCase()}-${YEAR}.mp4`}
-                >
-                  {t.download}
-                </a>
-              )}
-            </div>
-          }
-        />
-      )}
-      {state.phase === 'edit' && sheetOpen && (
-        <PhotoSheet t={t} photos={state.photos} onAdd={pick} onRemove={remove} onClose={() => setSheetOpen(false)} />
-      )}
-      <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
     </main>
   );
 }

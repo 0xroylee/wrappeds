@@ -1,20 +1,20 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { makePhotos, PHOTOS } from './fixtures/photos';
-import { probeMp4, sampleFrames } from './helpers/mp4';
+import { probeMp4, sampleFrames, sampleInChromium } from './helpers/mp4';
 
 // Flash with 6 photos sits on the 10 second floor.
 const DURATION_SEC = 10;
 const FRAMES = 300;
 
-test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page }, testInfo) => {
+test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page, baseURL }, testInfo) => {
   const pageErrors: Error[] = [];
   page.on('pageerror', (error) => pageErrors.push(error));
 
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles(await makePhotos(page));
   await page.getByRole('button', { name: '製作影片' }).click();
-  const link = page.getByRole('link', { name: '下載影片' });
+  const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
 
   const downloading = page.waitForEvent('download');
@@ -32,6 +32,8 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
   expect(Math.abs(video.durationSec - DURATION_SEC)).toBeLessThanOrEqual(0.1);
   expect(Math.abs(video.frames - FRAMES)).toBeLessThanOrEqual(1);
   expect(audio).toBeNull();
+  // Both engines write limited-range data, so the file must not claim full range.
+  expect(video.fullRange).toBe(false);
   expect(bytes.length).toBeLessThan(20 * 1024 * 1024);
 
   // Intro card, a photo in the middle, outro card. The two bottom corners have the same background,
@@ -44,6 +46,14 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
   for (const frame of samples) {
     expect(frame.watermark!.stddev).toBeGreaterThan(10);
     expect(frame.opposite!.stddev).toBeLessThan(4);
+  }
+  // The stage behind the intro card is #111. Read as full-range, limited data shows it near 31.
+  const [asPlayed] = await sampleInChromium(baseURL!, bytes, [0.5], {
+    stage: { x: 20, y: 1238, width: 240, height: 28 },
+  });
+  console.log(`${testInfo.project.name} stage here ${samples[0]!.opposite!.rgb}, in chromium ${asPlayed!.stage!.rgb}`);
+  for (const value of [...samples[0]!.opposite!.rgb, ...asPlayed!.stage!.rgb]) {
+    expect(Math.abs(value - 17)).toBeLessThanOrEqual(6);
   }
   const middle = samples[1]!;
   expect(middle.full!.stddev).toBeGreaterThan(10);
