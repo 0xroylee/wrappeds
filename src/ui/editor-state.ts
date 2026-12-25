@@ -200,10 +200,11 @@ export function buildScene(
     templateId: state.templateId,
     title: state.title ?? words.title,
     subtitle: state.subtitle ?? words.subtitle,
-    photos: state.photos.map(({ id, width, height, caption }) => ({
+    photos: state.photos.map(({ id, width, height, caption, cutout }) => ({
       id,
       aspect: width / height,
       caption,
+      cutout: !!cutout,
     })),
     seed: state.seed,
     strings: words.strings,

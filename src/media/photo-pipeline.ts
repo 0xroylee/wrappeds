@@ -1,12 +1,30 @@
 import { untilAborted } from '../core/abort';
 import { MAX_PHOTOS } from '../core/timeline';
+import type { Tier } from '../templates/contract';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
 const LARGE_EDGE = 1600;
 const SMALL_EDGE = 480;
 const JPEG_QUALITY = 0.9;
+/** Long edge of the PNG kept beside them for a photo with transparent parts. */
+const CUTOUT_EDGE = 800;
+/** Of the pixels, how many must be see-through for the photo to count as a cut-out. */
+const CUTOUT_SHARE = 0.02;
 
-export type PhotoAsset = { id: string; name: string; width: number; height: number; large: Blob; small: Blob };
+export type PhotoAsset = {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  large: Blob;
+  small: Blob;
+  /** The photo with its transparency. Absent for a photo that has none. */
+  cutout?: Blob;
+};
+
+/** The file a template's tier stands for. A photo without a cut-out answers `C` with its small tier. */
+export const blobOfTier = (asset: PhotoAsset, tier: Tier): Blob =>
+  tier === 'L' ? asset.large : tier === 'C' ? (asset.cutout ?? asset.small) : asset.small;
 
 export class PhotoDecodeError extends Error {
   constructor(
@@ -48,34 +66,46 @@ async function decode(file: File): Promise<Decoded> {
   }
 }
 
-/** Never upscales. Transparent areas become white, because JPEG has no alpha. */
-function shrink(source: CanvasImageSource, width: number, height: number, maxEdge: number) {
+/** Never upscales. With a `ground`, transparent areas take that colour; without one they stay transparent. */
+function shrink(source: CanvasImageSource, width: number, height: number, maxEdge: number, ground: string | null = '#fff') {
   const ratio = Math.min(1, maxEdge / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * ratio));
   canvas.height = Math.max(1, Math.round(height * ratio));
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: !ground })!;
+  if (ground) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
-const toJpeg = (canvas: HTMLCanvasElement) =>
+const encode = (canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png') =>
   new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('cannot write JPEG'))),
-      'image/jpeg',
-      JPEG_QUALITY,
-    );
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(`cannot write ${type}`))), type, JPEG_QUALITY);
   });
+
+/** Whether enough of the picture is see-through. Read from a small copy: the answer does not need more. */
+function isCutout(source: CanvasImageSource, width: number, height: number) {
+  const probe = shrink(source, width, height, 96, null);
+  const { data } = probe.getContext('2d')!.getImageData(0, 0, probe.width, probe.height);
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i]! < 128) clear++;
+  probe.width = probe.height = 0;
+  return clear / (data.length / 4) >= CUTOUT_SHARE;
+}
 
 async function toAsset(file: File): Promise<PhotoAsset> {
   const full = await decode(file);
   let large: HTMLCanvasElement;
+  let clear: HTMLCanvasElement | null = null;
   try {
     large = shrink(full.source, full.width, full.height, LARGE_EDGE);
+    if (isCutout(full.source, full.width, full.height)) {
+      clear = shrink(full.source, full.width, full.height, CUTOUT_EDGE, null);
+    }
   } finally {
     // The full-size decode is the biggest allocation, so it goes first.
     full.release();
@@ -87,12 +117,14 @@ async function toAsset(file: File): Promise<PhotoAsset> {
       name: file.name,
       width: large.width,
       height: large.height,
-      large: await toJpeg(large),
-      small: await toJpeg(small),
+      large: await encode(large, 'image/jpeg'),
+      small: await encode(small, 'image/jpeg'),
+      ...(clear && { cutout: await encode(clear, 'image/png') }),
     };
   } finally {
     // iOS counts canvas memory until the canvas is emptied.
     large.width = large.height = small.width = small.height = 0;
+    if (clear) clear.width = clear.height = 0;
   }
 }
 

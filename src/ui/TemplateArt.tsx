@@ -9,6 +9,11 @@ const CIRCLE: Record<TemplateId, { at: string; top: number }> = {
   film: { at: '50%', top: 30 },
   grid: { at: '39%', top: 24 },
   months: { at: '27%', top: 18 },
+  nest: { at: '50%', top: 30 },
+  pairs: { at: '50%', top: 30 },
+  pile: { at: '50%', top: 30 },
+  rollover: { at: '50%', top: 30 },
+  sticker: { at: '50%', top: 30 },
 };
 
 /**
@@ -49,6 +54,19 @@ export default function TemplateArt({
             </text>
             <text x="13" y="159" fontSize="11" className="fill-cream/85 font-hand">
               {t.videoSubtitle}
+            </text>
+          </>
+        )}
+        {kind === 'rollover' && (
+          <>
+            <text x="78" y="104" fontSize="36" textAnchor="end" className="fill-cream font-sans font-black">
+              {String(YEAR).slice(0, -1)}
+            </text>
+            <text x="79" y="88" fontSize="36" className="fill-cream/45 font-sans font-black">
+              {String(YEAR).slice(-1)}
+            </text>
+            <text x="79" y="120" fontSize="36" className="fill-cream font-sans font-black">
+              {String(YEAR + 1).slice(-1)}
             </text>
           </>
         )}

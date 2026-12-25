@@ -33,6 +33,8 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
 
 /** The photo count the card durations are shown for: one a month. */
 const SAMPLE_PHOTOS = 12;
+/** Cards in the row of a tablet or a wide window. A phone's row scrolls through all of them. */
+const WIDE_CARDS = 5;
 
 const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, '0')}`;
 
@@ -150,7 +152,8 @@ export default function HomeScreen({
         className={`focus-inset mt-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
       >
         {Object.values(templates).map(({ id, durationFor }, i) => (
-          <li key={id} data-testid="template-card" className="template-card shrink-0">
+          // The wide layouts have room for five. The rest are in the editor's picker.
+          <li key={id} data-testid="template-card" className={`template-card shrink-0 ${i >= WIDE_CARDS ? 'tablet:hidden desk:hidden' : ''}`}>
             <div className="template-thumb">
               <div aria-hidden="true" className="size-full rounded-[5px]">
                 <TemplateArt kind={id} t={t} lazy={i > 2} />

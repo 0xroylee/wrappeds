@@ -7,6 +7,11 @@ const KEYS = {
   film: 'templateFilm',
   grid: 'templateGrid',
   months: 'templateMonths',
+  nest: 'templateNest',
+  pairs: 'templatePairs',
+  pile: 'templatePile',
+  rollover: 'templateRollover',
+  sticker: 'templateSticker',
 } as const satisfies Record<TemplateId, keyof Dictionary>;
 
 export const templateName = (t: Dictionary, id: TemplateId) => t[KEYS[id]];

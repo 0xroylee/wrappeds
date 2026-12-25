@@ -3,6 +3,7 @@
  * with two stores, and every change is one transaction over both, so a project is never half there.
  */
 import { STORAGE_NS } from '../config/storage';
+import { TEMPLATE_IDS as TEMPLATES } from '../core/count';
 import { LIMITS, sanitizeLine } from '../core/text';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
@@ -32,7 +33,7 @@ export type ListedProject = Project & { cover: Blob };
 export type SavedProject = { project: Project; photos: (PhotoAsset & { caption: string })[] };
 
 /** Bytes, not Blobs: WebKit cannot store a Blob in a private or ephemeral session. */
-type PhotoRow = { projectId: string; photoId: string; large: ArrayBuffer; small: ArrayBuffer };
+type PhotoRow = { projectId: string; photoId: string; large: ArrayBuffer; small: ArrayBuffer; cutout?: ArrayBuffer };
 
 export class StorageError extends Error {
   constructor(
@@ -44,7 +45,7 @@ export class StorageError extends Error {
   }
 }
 
-const TEMPLATE_IDS: Record<TemplateId, true> = { flash: true, polaroid: true, film: true, grid: true, months: true };
+const TEMPLATE_IDS: ReadonlySet<string> = new Set<TemplateId>(TEMPLATES);
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isSize = (value: unknown): value is number => Number.isFinite(value) && (value as number) > 0;
@@ -62,7 +63,7 @@ function parseProject(value: unknown): Project | null {
   const { v, id, updatedAt, locale, templateId, title, subtitle, seed } = record;
   if (v !== 1 || !isText(id) || !Number.isFinite(updatedAt) || !Number.isInteger(seed)) return null;
   if (!isText(locale) || !Object.hasOwn(dictionaries, locale)) return null;
-  if (!isText(templateId) || !Object.hasOwn(TEMPLATE_IDS, templateId)) return null;
+  if (!isText(templateId) || !TEMPLATE_IDS.has(templateId)) return null;
   if (!isTextOrNull(title) || !isTextOrNull(subtitle) || !Array.isArray(record.photos)) return null;
   const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
   if (photos.length !== record.photos.length || photos.length < MIN_PHOTOS || photos.length > MAX_PHOTOS) return null;
@@ -176,7 +177,12 @@ export function loadProject(id: string): Promise<SavedProject | null> {
       for (const photo of project.photos) {
         const row = byId.get(photo.id);
         if (!(row?.large instanceof ArrayBuffer && row.small instanceof ArrayBuffer)) return null;
-        assets.push({ ...photo, large: jpeg(row.large), small: jpeg(row.small) });
+        assets.push({
+          ...photo,
+          large: jpeg(row.large),
+          small: jpeg(row.small),
+          ...(row.cutout instanceof ArrayBuffer && { cutout: new Blob([row.cutout], { type: 'image/png' }) }),
+        });
       }
       return { project, photos: assets };
     };
@@ -190,11 +196,12 @@ export function loadProject(id: string): Promise<SavedProject | null> {
 export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
   // Read before the transaction opens: it would commit while waiting for these.
   const rows: PhotoRow[] = await Promise.all(
-    assets.map(async ({ id, large, small }) => ({
+    assets.map(async ({ id, large, small, cutout }) => ({
       projectId: project.id,
       photoId: id,
       large: await large.arrayBuffer(),
       small: await small.arrayBuffer(),
+      ...(cutout && { cutout: await cutout.arrayBuffer() }),
     })),
   );
   return transact('readwrite', (projects, photos) => {

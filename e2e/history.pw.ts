@@ -106,7 +106,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await expect(page.getByText('最多保留 10 支')).toBeVisible();
   await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
   // The list takes the place of the introduction.
-  await expect(page.getByRole('heading', { name: '5 種模板' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: '10 種模板' })).toBeHidden();
   // The cover is the first photo of the video, which is now the second one picked.
   const corner = await rows(page)
     .locator('img')
@@ -257,7 +257,7 @@ test('deletes a video after asking, and leaves no key of it in either store', as
   await expect(rows(page)).toHaveCount(0);
   expect(await stored(page)).toEqual({ projects: [], photos: [] });
   // With nothing left, the introduction is back.
-  await expect(page.getByRole('heading', { name: '5 種模板' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '10 種模板' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
   await expect(rows(page)).toHaveCount(0);
@@ -439,7 +439,7 @@ test('says when history cannot be opened, and still makes the video', async ({ p
   });
   await page.goto('/');
   await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
-  await expect(page.getByRole('heading', { name: '5 種模板' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '10 種模板' })).toBeVisible();
   await page.screenshot({ path: artifact(testInfo, 'unavailable') });
 
   await pickSix(page);
@@ -478,7 +478,7 @@ test('keeps nothing from a cancelled or failed export', async ({ page }) => {
 
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: '回首頁' }).click();
-  await expect(page.getByRole('heading', { name: '5 種模板' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '10 種模板' })).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   expect(await stored(page)).toEqual({ projects: [], photos: [] });
   expect(counted).toBe(0);

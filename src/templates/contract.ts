@@ -5,8 +5,11 @@ export const STAGE = { width: 1080, height: 1920 } as const;
 
 export type PhotoId = string;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
-/** S: at most 480 px on the long edge. L: at most 1600 px. */
-export type Tier = 'S' | 'L';
+/**
+ * S: at most 480 px on the long edge. L: at most 1600 px. Both have white where the photo was transparent.
+ * C: the photo with its transparency, at most 800 px. Only a photo whose `cutout` is true has one.
+ */
+export type Tier = 'S' | 'L' | 'C';
 export type AssetReq = { id: PhotoId; tier: Tier };
 export type AssetLookup = (id: PhotoId, tier: Tier) => CanvasImageSource;
 export interface AssetProvider {
@@ -15,7 +18,8 @@ export interface AssetProvider {
   prefetch?(reqs: readonly AssetReq[]): void;
 }
 
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string };
+/** `cutout`: the picked file had transparent parts, as a subject lifted out of a photo has. */
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean };
 
 export type Scene = {
   templateId: TemplateId;

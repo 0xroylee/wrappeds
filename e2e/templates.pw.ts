@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { AssetReq, Scene, TemplateId } from '../src/templates/contract';
 import { templates } from '../src/templates/registry';
-import { makeMany, pickPhotos } from './fixtures/photos';
+import { makeMany, makePhotos, pickPhotos } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
 
 /** The length of each template with 8 photos, in frames at 30 fps. */
@@ -13,6 +13,14 @@ const TEMPLATES = [
   { id: 'film', name: '底片', frames: 324, plain: [0, 1, 2], look: [20, 160, 310] },
   { id: 'grid', name: '九宮格', frames: 316, plain: [0, 1, 2], look: [100, 200, 305] },
   { id: 'months', name: '十二個月', frames: 468, plain: [0, 1, 2], look: [20, 210, 450] },
+  // The last photo has shrunk onto the dark thanks card by the end; before that a photo fills the frame.
+  { id: 'nest', name: '畫中畫', frames: 325, plain: [2], look: [10, 160, 318] },
+  { id: 'pairs', name: '雙月格', frames: 330, plain: [0, 1, 2], look: [60, 150, 320] },
+  // The pile covers the page, corners included.
+  { id: 'pile', name: '照片堆', frames: 310, plain: [0, 1], look: [10, 80, 300] },
+  // A photo fills the frame all the way through; the fixtures are flat at the corners.
+  { id: 'rollover', name: '跨年', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
+  { id: 'sticker', name: '貼紙', frames: 312, plain: [0, 1, 2], look: [10, 150, 305] },
 ] as const;
 
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -84,6 +92,32 @@ for (const { id, name, frames, plain, look } of TEMPLATES) {
   });
 }
 
+test('sticker: a photo with transparent parts is a sticker as it is, in the video too', async ({ page }) => {
+  await page.goto('/');
+  const jpegs = (await makePhotos(page)).slice(0, 5);
+  const cutouts = await makePhotos(
+    page,
+    ['#1e8449', '#b9770e', '#1f618d'].map((color) => ({ width: 900, height: 900, color, png: true })),
+  );
+  await pickPhotos(page, [...jpegs, ...cutouts.map((file, i) => ({ ...file, name: `cutout-${i + 1}.png` }))]);
+  await page.getByRole('button', { name: '貼紙', exact: true }).click();
+  await expect(canvas(page)).toHaveAttribute('data-template', 'sticker');
+
+  await page.getByRole('button', { name: '製作影片' }).click();
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 90_000 });
+  // The first sticker is the first cut-out: a green disc, 400 wide on the 1080 stage, over the first photo.
+  const [first] = await sampleFrames(page, (await link.getAttribute('href'))!, [4.5 / 30], {
+    disc: { x: 350, y: 617, width: 20, height: 20 },
+    // Inside the sticker's square and outside its disc, clear of the number on the photo behind.
+    beside: { x: 512, y: 459, width: 16, height: 16 },
+  });
+  const near = (rgb: number[], to: number[]) => rgb.every((value, c) => Math.abs(value - to[c]!) < 30);
+  expect(near(first!.disc!.rgb, [30, 132, 73]), `disc ${first!.disc!.rgb}`).toBe(true);
+  // The photo behind, #b03a2e under the template's shade, and not the white a flattened PNG would bring.
+  expect(near(first!.beside!.rgb, [148, 49, 39]), `beside ${first!.beside!.rgb}`).toBe(true);
+});
+
 const ALL = TEMPLATES.map(({ id, name }) => ({ id, name }));
 const scrub = async (page: Page, frame: number) => {
   await page.getByRole('slider', { name: '預覽進度' }).fill(String(frame));
@@ -93,7 +127,7 @@ const scrub = async (page: Page, frame: number) => {
 /** Frames of an 8-photo video at which photo 4 is on screen. */
 function frameWithFourthPhoto(id: TemplateId) {
   const scene = {
-    photos: Array.from({ length: 8 }, (_, i) => ({ id: String(i + 1), aspect: 1, caption: '' })),
+    photos: Array.from({ length: 8 }, (_, i) => ({ id: String(i + 1), aspect: 1, caption: '', cutout: false })),
     seed: 1,
   } as unknown as Scene;
   const tpl = templates[id];
@@ -107,6 +141,8 @@ function frameWithFourthPhoto(id: TemplateId) {
   if (id === 'flash') return middle(where((shown) => shown.length === 1 && has(shown)));
   // One page holds all eight, and by frame 200 all its cells are in.
   if (id === 'grid') return 200;
+  // The outer picture, at rest, with the earlier ones inside it.
+  if (id === 'nest') return where((shown) => shown[0]?.id === '4').at(-1)!;
   return middle(where(has));
 }
 
@@ -139,7 +175,7 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
     const bare = await drawn(id, name);
     // Where the two pictures differ, as shares of the height, and how much of photo 4 the picture shows.
     const { from, to, fourth } = await page.evaluate(
-      async ({ one, two }) => {
+      async ({ one, two, colour }) => {
         const pixelsOf = async (url: string) => {
           const bitmap = await createImageBitmap(await (await fetch(url)).blob());
           const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -152,8 +188,7 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
         let to = 0;
         let fourth = 0;
         for (let i = 0; i < a.data.length; i += 4) {
-          // #7d3c98, the colour of the fourth fixture.
-          if ([125, 60, 152].every((value, c) => Math.abs(a.data[i + c]! - value) < 16)) fourth++;
+          if (colour.every((value, c) => Math.abs(a.data[i + c]! - value) < 16)) fourth++;
           if ([0, 1, 2].some((c) => Math.abs(a.data[i + c]! - b.data[i + c]!) > 24)) {
             const y = Math.floor(i / 4 / a.width) / a.height;
             from = Math.min(from, y);
@@ -162,7 +197,8 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
         }
         return { from, to, fourth: fourth / (a.width * a.height) };
       },
-      { one: captioned.get(id)!, two: bare },
+      // #7d3c98, the colour of the fourth fixture. Rollover lays a 22% shade over its photos.
+      { one: captioned.get(id)!, two: bare, colour: id === 'rollover' ? [98, 47, 119] : [125, 60, 152] },
     );
     expect(fourth, `${id} shows photo 4`).toBeGreaterThan(0.01);
     if (id === 'polaroid' || id === 'months') {

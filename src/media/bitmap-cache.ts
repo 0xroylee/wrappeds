@@ -1,13 +1,13 @@
 import { untilAborted } from '../core/abort';
 import type { AssetLookup, AssetProvider, AssetReq, PhotoId, Tier } from '../templates/contract';
 
-/** Decoded large photos kept at once: up to 4 in one frame and 4 prefetched. */
+/** Decoded large photos and cut-outs kept at once: up to 4 in one frame and 4 prefetched. */
 const LARGE_LIMIT = 8;
 
 const keyOf = (id: PhotoId, tier: Tier) => `${tier}:${id}`;
 
 /**
- * Decodes the JPEG tiers on demand. Small bitmaps stay until their photo leaves; large ones are dropped,
+ * Decodes the tiers on demand. Small bitmaps stay until their photo leaves; the others are dropped,
  * oldest use first.
  */
 export class BitmapCache implements AssetProvider {
@@ -34,7 +34,7 @@ export class BitmapCache implements AssetProvider {
   }
 
   private evict() {
-    const large = [...this.entries.keys()].filter((key) => key.startsWith('L:'));
+    const large = [...this.entries.keys()].filter((key) => !key.startsWith('S:'));
     for (const key of large.slice(0, -LARGE_LIMIT)) this.drop(key);
   }
 

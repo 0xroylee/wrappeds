@@ -48,3 +48,19 @@ export function placed(ctx: Ctx2D, x: number, y: number, scale: number, radians:
   draw();
   ctx.restore();
 }
+
+/** The size of a photo that keeps its shape and fills a box of this size, or with `inside` fits in it. */
+export function sized(aspect: number, width: number, height: number, inside = false) {
+  const wide = inside ? aspect > width / height : aspect < width / height;
+  return wide ? { width, height: width / aspect } : { width: height * aspect, height };
+}
+
+/** A white card with one line on it, centred on the origin. For the thanks at the end of a pile of photos. */
+export function noteCard(ctx: Ctx2D, text: string, family: string) {
+  const card = { width: 780, height: 300 };
+  ctx.fillStyle = 'rgba(20, 16, 12, 0.22)';
+  ctx.fillRect(-card.width / 2 + 10, -card.height / 2 + 18, card.width, card.height);
+  ctx.fillStyle = '#fffdf8';
+  ctx.fillRect(-card.width / 2, -card.height / 2, card.width, card.height);
+  fitText(ctx, text, 0, 6, { size: 104, family, color: '#17171b', maxWidth: card.width - 110 });
+}

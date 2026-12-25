@@ -226,6 +226,24 @@ function mini(kind){
     s+=`<rect width="${W}" height="${H}" fill="#f6eee0"/>`;
     s+=G([20,44,68,92].map(x=>`<circle cx="${x+4}" cy="12" r="3" fill="#2a2438" opacity=".7"/>`).join(''),'crayon');
     s+=tile(14,64,92,98,-2,'cake');
+  } else if (kind==='nest'){
+    // A picture inside a picture inside a picture.
+    s+=scene(0,0,W,H,'sea')+tile(50,34,56,84,0,'sunset')+tile(76,48,24,36,0,'park');
+  } else if (kind==='pairs'){
+    s+=`<rect width="${W}" height="${H}" fill="#fbf7ee"/>`;
+    const sc=['sunset','bloom','park','sea','cake','night'];
+    let marks=`<rect x="14" y="18" width="34" height="2.2" fill="#2a2438" opacity=".55"/><rect x="50" y="27" width="20" height="2.2" fill="#2a2438" opacity=".55"/>`;
+    for (let i=0;i<6;i++){ const x=14+(i%2)*52, y=50+Math.floor(i/2)*44; marks+=`<rect x="${x}" y="${y-5}" width="20" height="1.8" fill="#2a2438" opacity=".5"/>`; if (i<5) s+=scene(x,y,40,30,sc[i]); }
+    s+=G(marks,'crayon');
+  } else if (kind==='pile'){
+    s+=`<rect width="${W}" height="${H}" fill="#fbf7ee"/>`;
+    s+=scene(6,22,62,46,'sea')+scene(58,14,56,42,'bloom')+scene(-4,60,54,72,'park')+scene(40,52,60,46,'sunset')+scene(72,84,52,70,'night')+scene(24,104,58,44,'cake')+scene(-6,138,60,44,'bloom')+scene(48,142,64,40,'sea');
+  } else if (kind==='rollover'){
+    s+=scene(0,0,W,H,'night')+`<rect width="${W}" height="${H}" fill="#17141f" opacity=".34"/>`;
+  } else if (kind==='sticker'){
+    s+=scene(0,0,W,H,'park')+`<rect width="${W}" height="${H}" fill="#17141f" opacity=".14"/>`;
+    s+=`<g transform="translate(60 92) rotate(-9)"><rect x="-27" y="-25" width="60" height="60" rx="3" fill="rgba(0,0,0,.3)"/><rect x="-30" y="-30" width="60" height="60" rx="3" fill="#fffdf8"/>${scene(-25,-25,50,50,'cake')}</g>`;
+    s+=G(`<rect x="7" y="90" width="15" height="2.2" fill="#f7f0e1"/><rect x="98" y="90" width="15" height="2.2" fill="#f7f0e1"/>`,'crayon');
   }
   return s;
 }
@@ -427,6 +445,11 @@ const PIECES = {
   'tpl-film': tpl('film'),
   'tpl-grid': tpl('grid'),
   'tpl-months': tpl('months'),
+  'tpl-nest': tpl('nest'),
+  'tpl-pairs': tpl('pairs'),
+  'tpl-pile': tpl('pile'),
+  'tpl-rollover': tpl('rollover'),
+  'tpl-sticker': tpl('sticker'),
   'desk-moon': { view: [1167,101,190,190], size: [190,190], draw: () => { seed(23); return moon(1262,196,36); } },
   'desk-stars': { view: [0,40,1440,360], size: [1440,360], draw: starsDesk },
   'desk-meadow-left': meadow(meadowDesk, 'left', [0,236,340,622]),

@@ -360,7 +360,7 @@ test('asks before going home from the editor', async ({ page }) => {
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
 
-const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月'];
+const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月', '畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
 const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const duration = (page: Page) => page.getByTestId('duration');
 
@@ -443,10 +443,10 @@ test('lasts 10 to 20 seconds in every template at 6 and at 30 photos', async ({ 
   }
 });
 
-test('shows all five templates on the home cards and in the editor', async ({ page }) => {
+test('shows all ten templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/');
   const cards = page.getByTestId('template-card');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(10);
   await expect(cards).toContainText(NAMES);
   await expect(cards.first()).toContainText(/0:\d\d/);
   await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });

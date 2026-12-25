@@ -313,6 +313,11 @@ textarea:focus-visible {
 .template-card:nth-child(3) .template-thumb { rotate: -0.6deg; }
 .template-card:nth-child(4) .template-thumb { rotate: 1.2deg; }
 .template-card:nth-child(5) .template-thumb { rotate: -1deg; }
+.template-card:nth-child(6) .template-thumb { rotate: 1.3deg; }
+.template-card:nth-child(7) .template-thumb { rotate: -0.8deg; }
+.template-card:nth-child(8) .template-thumb { rotate: 1.1deg; }
+.template-card:nth-child(9) .template-thumb { rotate: -1.2deg; }
+.template-card:nth-child(10) .template-thumb { rotate: 0.7deg; }
 /* The paper corners of a photo album. */
 .template-thumb .corners {
   position: absolute;

@@ -125,7 +125,7 @@ for (const [width, height] of [
     await page.goto('/');
     await expect(pickButton(page)).toBeEnabled();
     // Everything the page holds, the lazy pictures off to the side and below included.
-    await page.getByTestId('template-card').last().scrollIntoViewIfNeeded();
+    await page.getByTestId('template-card').filter({ visible: true }).last().scrollIntoViewIfNeeded();
     await page.getByTestId('meadow').locator('img').last().scrollIntoViewIfNeeded();
     await expect
       .poll(() => page.evaluate(() => [...document.images].filter((i) => i.checkVisibility()).every((i) => i.complete && i.naturalWidth > 0)))
@@ -169,8 +169,13 @@ async function atEverySize(page: Page, check: (width: number, height: number, wh
 
 const templateNames = (locale: Locale) => {
   const t = dictionaries[locale];
-  return [t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths];
+  return [
+    t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths,
+    t.templateNest, t.templatePairs, t.templatePile, t.templateRollover, t.templateSticker,
+  ];
 };
+/** A phone's row scrolls through every card; the wider rows show the first five. */
+const cardNames = (locale: Locale, width: number) => templateNames(locale).slice(0, width > 640 ? 5 : undefined);
 
 /** The play marks are solid, every other icon is an outline. */
 async function expectIcons(page: Page) {
@@ -237,10 +242,12 @@ for (const locale of LOCALES) {
       const hint = width >= 1024 ? [t.desktopHint] : width > 640 ? [] : [t.swipeMore];
       await expectReadable(page, where, [
         BRAND, '繁', '简', t.headlineBefore.trim(), String(YEAR), t.free, t.noSignup, t.noUpload, t.templatesUnit, ...hint,
-        ...templateNames(locale), t.stepPick, t.stepPreview, t.stepSave, t.pickFromAlbum, t.licensesLink,
+        ...cardNames(locale, width), t.stepPick, t.stepPreview, t.stepSave, t.pickFromAlbum, t.licensesLink,
       ]);
       const layout = await page.evaluate(() => {
-        const cards = [...document.querySelectorAll('[data-testid="template-card"]')].map((card) => card.getBoundingClientRect());
+        // The cards of this width: the wide rows leave the later ones out.
+        const shown = [...document.querySelectorAll('[data-testid="template-card"]')].filter((card) => card.checkVisibility());
+        const cards = shown.map((card) => card.getBoundingClientRect());
         const grass = document.querySelector<HTMLImageElement>('.meadow .grass')!;
         return {
           scrollsSideways: document.documentElement.scrollWidth > innerWidth,
@@ -249,7 +256,7 @@ for (const locale of LOCALES) {
           grass: new URL(grass.currentSrc).pathname,
           // How many of its own pixels a drawing has for each pixel of the page it covers.
           density: Math.min(
-            ...[...document.querySelectorAll<HTMLImageElement>('[data-testid="template-card"] img')].map((i) => i.naturalWidth / i.offsetWidth),
+            ...shown.flatMap((card) => [...card.querySelectorAll('img')]).map((i) => i.naturalWidth / i.offsetWidth),
           ),
         };
       });

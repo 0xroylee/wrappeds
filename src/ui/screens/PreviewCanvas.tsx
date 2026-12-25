@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
+import { blobOfTier } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
 import type { Photo } from '../editor-state';
@@ -32,7 +33,7 @@ export default function PreviewCanvas({
   useEffect(() => {
     const created = new PreviewPlayer(
       canvas.current!,
-      (id, tier) => byId.current.get(id)![tier === 'L' ? 'large' : 'small'],
+      (id, tier) => blobOfTier(byId.current.get(id)!, tier),
       setFrame,
     );
     player.current = created;

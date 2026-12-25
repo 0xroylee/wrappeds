@@ -6,7 +6,7 @@ import { dictionaries, type Locale } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
-import { ingestFiles } from '../media/photo-pipeline';
+import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { templates } from '../templates/registry';
@@ -130,7 +130,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     document.addEventListener('visibilitychange', watch);
 
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
-    const assets = new BitmapCache((id, tier) => byId.get(id)![tier === 'L' ? 'large' : 'small']);
+    const assets = new BitmapCache((id, tier) => blobOfTier(byId.get(id)!, tier));
     let tidied = false;
     const tidy = () => {
       if (tidied) return;
