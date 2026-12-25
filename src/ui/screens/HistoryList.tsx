@@ -74,7 +74,7 @@ export default function HistoryList({
                 }}
                 className="grid size-11 shrink-0 place-items-center text-ink-2"
               >
-                <Icon name="more" className="size-6 stroke-3" />
+                <Icon name="bin" className="size-5" />
               </button>
             </li>
           );
