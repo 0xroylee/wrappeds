@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
-import { type Stored, stored } from './helpers/stored';
+import { copyRecord, type Stored, stored } from './helpers/stored';
 import { pictureUrls, watchPictureUrls } from './helpers/urls';
 
 let pageErrors: Error[];
@@ -246,7 +246,8 @@ test('deletes a video after asking, and leaves no key of it in either store', as
   // A bin, not the dots that look like a menu.
   await expect(remove.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'bin');
   await remove.click();
-  const question = page.getByRole('alertdialog', { name: '刪除這筆紀錄？照片和設定會一起清掉。' });
+  const question = page.getByRole('alertdialog', { name: '刪除這筆紀錄？' });
+  await expect(question).toHaveAccessibleDescription('照片和設定會一起清掉。');
   await expect(question.locator(':focus')).toContainText('刪除這筆紀錄？');
   await answer(page, '取消');
   await expect(question).toHaveCount(0);
@@ -275,6 +276,36 @@ test('deletes a video after asking, and leaves no key of it in either store', as
   await page.reload();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
   await expect(rows(page)).toHaveCount(0);
+});
+
+test('a deleted row hands the focus to the row in its place', async ({ page }) => {
+  await page.goto('/');
+  await pickSix(page);
+  await makeVideo(page);
+  await storedAfter(page, 0);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+  await copyRecord(page, 3);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(4);
+  const bin = (index: number) => rows(page).nth(index).getByRole('button').last();
+  const opens = (index: number) => rows(page).nth(index).getByRole('button').first();
+
+  // The row, by its place, then the one that has the focus afterwards: the next, or the one before the last.
+  for (const [gone, left, focused] of [
+    [1, 3, 1],
+    [2, 2, 1],
+    [0, 1, 0],
+  ] as const) {
+    await bin(gone).click();
+    await answer(page, '刪除');
+    await expect(rows(page)).toHaveCount(left);
+    await expect(opens(focused)).toBeFocused();
+  }
+  await bin(0).click();
+  await answer(page, '刪除');
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeFocused();
 });
 
 test('keeps the last 10 of 11 videos', async ({ page }) => {

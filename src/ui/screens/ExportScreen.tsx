@@ -26,7 +26,7 @@ export function ExportOverlay({ t, percent }: { t: Dictionary; percent: number }
 export function ExportBar({ t, percent, onCancel }: { t: Dictionary; percent: number; onCancel: () => void }) {
   return (
     <>
-      <button type="button" onClick={onCancel} className="h-11 rounded-xl px-1.5 text-base font-semibold hover:bg-cream/12">
+      <button type="button" data-return="cancel-export" onClick={onCancel} className="h-11 rounded-xl px-1.5 text-base font-semibold hover:bg-cream/12">
         {t.cancel}
       </button>
       {/* In the make button's place and size. */}

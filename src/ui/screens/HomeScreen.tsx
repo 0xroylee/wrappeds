@@ -248,6 +248,7 @@ export default function HomeScreen({
         />
         <button
           type="button"
+          data-return="pick"
           disabled={!ready}
           onClick={() => onPick()}
           className="pointer-events-auto relative flex h-14 min-w-63 scroll-mb-[-5rem] items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform enabled:hover:bg-cream-hi active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"

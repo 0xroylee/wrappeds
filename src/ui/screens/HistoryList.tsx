@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type Dictionary, fill, videoStrings } from '../../i18n';
 import { isIosSafari, isStandalone } from '../../platform/env';
 import { HISTORY_CAP, type ListedProject } from '../../storage/history';
-import AlertDialog, { ALERT_ROW } from '../AlertDialog';
+import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
 import { HomeScreenDialog } from '../HomeScreenSheet';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
@@ -34,6 +34,25 @@ export default function HistoryList({
   /** The record asked about, and the button that asked. */
   const [doomed, setDoomed] = useState<{ id: string; trigger: HTMLElement } | null>(null);
   const [canAdd] = useState(() => isIosSafari() && !isStandalone());
+  /** The record being deleted and its place: its row takes the focus with it when it goes. */
+  const going = useRef<{ id: string; index: number }>(null);
+  const rows = useRef<HTMLUListElement>(null);
+
+  // The row that moved into its place takes the focus, or the one before it at the end of the list.
+  useEffect(() => {
+    const was = going.current;
+    going.current = null;
+    // Still listed: it could not be deleted, and the focus stayed on its bin.
+    if (!was || projects.some((project) => project.id === was.id) || document.activeElement !== document.body) return;
+    rows.current?.querySelectorAll('li')[Math.min(was.index, projects.length - 1)]?.querySelector('button')?.focus();
+  }, [projects]);
+  // The last record takes the whole list with it.
+  useEffect(
+    () => () => {
+      if (going.current) returnTarget('pick')?.focus();
+    },
+    [],
+  );
 
   return (
     <section aria-labelledby="history-heading" className="mt-6 tall:mt-5.5">
@@ -43,7 +62,7 @@ export default function HistoryList({
         </h2>
         <span className="text-[13px] text-cream/90 tabular-nums">{fill(t.historyCap, HISTORY_CAP)}</span>
       </div>
-      <ul className="mt-2.5 flex flex-col gap-2.5 px-5">
+      <ul ref={rows} className="mt-2.5 flex flex-col gap-2.5 px-5">
         {projects.map((project) => {
           const title = project.title || videoStrings(project.locale).title;
           const date = new Date(project.updatedAt);
@@ -98,7 +117,7 @@ export default function HistoryList({
       </div>
       {helpOpen && <HomeScreenDialog t={t} onDismiss={() => setHelpOpen(false)} />}
       {doomed && (
-        <AlertDialog title={t.historyDeleteConfirm} trigger={doomed.trigger} onCancel={() => setDoomed(null)}>
+        <AlertDialog title={t.historyDeleteConfirm} home={() => doomed.trigger} onCancel={() => setDoomed(null)}>
           <div className="grid grid-cols-2 divide-x divide-ink/15">
             <button type="button" onClick={() => setDoomed(null)} className={ALERT_ROW}>
               {t.cancel}
@@ -107,6 +126,7 @@ export default function HistoryList({
               type="button"
               onClick={() => {
                 setDoomed(null);
+                going.current = { id: doomed.id, index: projects.findIndex((project) => project.id === doomed.id) };
                 onDelete(doomed.id);
               }}
               className={`${ALERT_ROW} font-bold text-danger`}

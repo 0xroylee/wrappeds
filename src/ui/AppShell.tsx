@@ -11,7 +11,7 @@ import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import type { TemplateId } from '../templates/contract';
 import { templates } from '../templates/registry';
-import AlertDialog, { ALERT_ROW } from './AlertDialog';
+import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
@@ -356,7 +356,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
             />
           )}
           {state.phase === 'edit' && leaving && (
-            <AlertDialog title={t.confirmDiscard} trigger={leaving} onCancel={() => setLeaving(null)}>
+            <AlertDialog
+              title={t.confirmDiscard}
+              // Cancelled, the close button. Left, the home page's pick button.
+              home={() => (leaving.isConnected ? leaving : returnTarget('pick'))}
+              onCancel={() => setLeaving(null)}
+            >
               <div className="grid grid-cols-2 divide-x divide-ink/15">
                 <button type="button" onClick={() => setLeaving(null)} className={ALERT_ROW}>
                   {t.cancel}

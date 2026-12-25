@@ -1,5 +1,5 @@
 import type { Dictionary } from '../../i18n';
-import AlertDialog, { ALERT_ROW } from '../AlertDialog';
+import AlertDialog, { ALERT_ROW, returnTarget } from '../AlertDialog';
 import CopyLinkButton from '../CopyLinkButton';
 import type { Failure } from '../editor-state';
 
@@ -16,7 +16,8 @@ export default function FailedAlert({
 }) {
   const body = { error: t.failedError, stalled: t.failedStalled, restart: t.failedRestart }[failure];
   return (
-    <AlertDialog title={t.failedTitle} body={body} onCancel={onClose}>
+    // The button that started the video was replaced while it was made. After a retry there is only cancel.
+    <AlertDialog title={t.failedTitle} body={body} home={() => returnTarget('make', 'cancel-export')} onCancel={onClose}>
       <button type="button" onClick={onRetry} className={`${ALERT_ROW} font-bold`}>
         {t.retry}
       </button>

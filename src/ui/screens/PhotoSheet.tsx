@@ -11,7 +11,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
@@ -62,7 +62,8 @@ function Tile({
   photo: Photo;
   number: number;
   onCaption: () => void;
-  onRemove: () => void;
+  /** `focused` is whether the delete button had the focus, which goes with the tile. */
+  onRemove: (focused: boolean) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
   return (
@@ -98,7 +99,7 @@ function Tile({
       <button
         type="button"
         aria-label={fill(t.removePhoto, number)}
-        onClick={onRemove}
+        onClick={(event) => onRemove(event.currentTarget === document.activeElement)}
         className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center rounded-full hover:bg-black/30"
       >
         <span className="grid size-5.5 place-items-center rounded-full bg-black/55 text-white">
@@ -146,6 +147,25 @@ export default function PhotoSheet({
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
     }),
   );
+  const grid = useRef<HTMLOListElement>(null);
+  const status = useRef<HTMLDivElement>(null);
+  /** Where in the grid the last photo was deleted from, which is where an undo puts it back. */
+  const deletedAt = useRef(0);
+  /** A place in the grid to focus, once the control that had the focus is gone. */
+  const landing = useRef<number>(null);
+  useEffect(() => {
+    const at = landing.current;
+    if (at === null) return;
+    landing.current = null;
+    const tiles = grid.current!.querySelectorAll<HTMLElement>('[data-testid="photo-tile"] > button:first-of-type');
+    // With no photo left, the add tile.
+    (tiles[Math.min(at, tiles.length - 1)] ?? grid.current!.querySelector('button'))?.focus();
+  }, [photos, offer]);
+  // Stable, so that a render does not give the offer its time again.
+  const expire = useCallback(() => {
+    if (status.current!.contains(document.activeElement)) landing.current = deletedAt.current;
+    onExpire();
+  }, [onExpire]);
   const numberOf = (id: UniqueIdentifier) => photos.findIndex((photo) => photo.id === id) + 1;
   const held = photos.find((photo) => photo.id === dragging);
 
@@ -196,6 +216,7 @@ export default function PhotoSheet({
         >
           {/* While a photo is on offer, the last row can be scrolled clear of the bar. */}
           <ol
+            ref={grid}
             className={`focus-inset grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pt-2.5 ${offer ? 'pb-20' : 'pb-8'}`}
           >
             {photos.length < MAX_PHOTOS && (
@@ -218,7 +239,11 @@ export default function PhotoSheet({
                   photo={photo}
                   number={i + 1}
                   onCaption={() => onCaption(photo.id)}
-                  onRemove={() => onRemove(photo.id)}
+                  onRemove={(focused) => {
+                    deletedAt.current = i;
+                    if (focused) landing.current = i;
+                    onRemove(photo.id);
+                  }}
                 />
               ))}
             </SortableContext>
@@ -233,8 +258,19 @@ export default function PhotoSheet({
           </DragOverlay>
         </DndContext>
         {/* Always there, so that what appears in it is announced. */}
-        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-          {offer && <Offer key={offer} t={t} onUndo={onUndo} onExpire={onExpire} />}
+        <div ref={status} role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+          {offer && (
+            <Offer
+              key={offer}
+              t={t}
+              onUndo={() => {
+                // The photo comes back to the focus, however the button was pressed.
+                landing.current = deletedAt.current;
+                onUndo();
+              }}
+              onExpire={expire}
+            />
+          )}
         </div>
       </div>
     </div>

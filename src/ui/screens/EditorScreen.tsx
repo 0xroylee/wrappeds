@@ -144,6 +144,7 @@ export default function EditorScreen({
       </button>
       <button
         type="button"
+        data-return="make"
         disabled={missing > 0}
         onClick={onMake}
         className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-cream text-base font-bold text-ink shadow-[0_8px_22px_rgb(246_183_101/0.25)] tabular-nums enabled:hover:bg-cream-hi active:scale-[0.96] disabled:bg-cream/15 disabled:text-cream/70 disabled:shadow-none"

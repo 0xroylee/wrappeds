@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 /** Faults that stop the app in a passing state, switched on from the test through `window.__hold`. */
-export type Hold = 'reading' | 'encoding' | 'error' | null;
+export type Hold = 'reading' | 'encoding' | 'error' | 'undo' | null;
 
 /** Call before the first `goto`, then `hold` to switch a fault on or off. */
 export const installHolds = (page: Page) =>
@@ -12,6 +12,10 @@ export const installHolds = (page: Page) =>
       held() === 'reading' && source instanceof File && source.name === 'photo-4.jpg'
         ? new Promise<ImageBitmap>(() => {})
         : decode(source)) as typeof createImageBitmap;
+    // The undo offer stays: its six seconds are the only timer of that length.
+    const later = window.setTimeout;
+    window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      held() === 'undo' && ms === 6000 ? 0 : later(handler, ms, ...rest)) as typeof setTimeout;
     const stalled = new WeakSet<VideoEncoder>();
     const { encode } = VideoEncoder.prototype;
     const queueSize = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'encodeQueueSize')!;
