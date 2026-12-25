@@ -129,6 +129,9 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await page
     .getByRole('region', { name: '我做過的影片' })
     .screenshot({ path: `${FOLDER}/13-history-list.png`, scale: 'css', animations: 'disabled' });
+  await page.getByRole('button', { name: /^刪除「/ }).first().click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await shoot(page, '21-delete-alert');
 });
 
 test('the unsupported screen', async ({ page }) => {
