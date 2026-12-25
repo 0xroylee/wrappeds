@@ -3,7 +3,7 @@ import '../../app/globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
-import { WEB_ANALYTICS_TOKEN } from '../config/analytics';
+import { gtmSnippet, WEB_ANALYTICS_TOKEN } from '../config/analytics';
 import { BRAND, DOMAIN } from '../config/brand';
 import { dictionaries, type Locale } from '../i18n';
 
@@ -25,6 +25,9 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
   preload(HEADING_FONT[locale], { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang={locale}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: gtmSnippet() }} />
+      </head>
       <body className="bg-night font-sans text-cream antialiased">
         {children}
         {WEB_ANALYTICS_TOKEN && (

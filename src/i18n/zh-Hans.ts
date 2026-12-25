@@ -142,7 +142,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   licensesLink: '授权与隐私',
   licensesTitle: '授权与隐私',
   privacyHeading: '隐私',
-  privacyBody: '照片不会离开你的设备。我们只收集匿名的访问次数（不使用 Cookie），以及成功导出视频的次数。',
+  privacyBody: '照片不会离开你的设备。我们用 Google Analytics 了解网站的访问情况（会使用 Cookie），并记录成功导出视频的次数。',
   mediabunnySource: '本站使用 Mediabunny 制作视频文件，源代码在这里获取：',
 
   // History.

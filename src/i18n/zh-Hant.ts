@@ -141,7 +141,7 @@ export const zhHant = {
   licensesLink: '授權與隱私',
   licensesTitle: '授權與隱私',
   privacyHeading: '隱私',
-  privacyBody: '照片不會離開你的裝置。我們只收集匿名的瀏覽次數（不使用 Cookie），以及成功匯出影片的次數。',
+  privacyBody: '照片不會離開你的裝置。我們用 Google Analytics 了解網站的瀏覽情況（會使用 Cookie），並記錄成功匯出影片的次數。',
   mediabunnySource: '本站使用 Mediabunny 製作影片檔，原始碼在這裡取得：',
 
   // History.
