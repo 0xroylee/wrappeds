@@ -194,19 +194,23 @@ export default function HomeScreen({
               disabled={!ready}
               aria-label={t.cardPick.replace('{name}', templateName(t, id))}
               onClick={() => onPick(id)}
-              className="block w-full rounded-lg text-left ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 enabled:hover:-translate-y-1 motion-safe:enabled:active:scale-[0.96]"
+              className="group block w-full rounded-lg text-left"
             >
-              <span className="template-thumb block">
-                <span aria-hidden="true" className="block size-full rounded-[5px]">
-                  <TemplateArt kind={id} t={t} lazy={i > 2} />
+              {/* The button stays put and what it holds moves: a hit area that lifts would leave a pointer on its
+                  bottom edge behind, drop back, and lift again. */}
+              <span className="block ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 group-enabled:group-hover:-translate-y-1 motion-safe:group-enabled:group-active:scale-[0.96]">
+                <span className="template-thumb block">
+                  <span aria-hidden="true" className="block size-full rounded-[5px]">
+                    <TemplateArt kind={id} t={t} lazy={i > 2} />
+                  </span>
+                  <Art name="corners" width={128} height={180} lazy={false} className="corners" />
+                  <span className="absolute top-1.75 right-1.75 flex h-5 items-center rounded-full bg-[rgb(18_16_26/0.72)] px-1.75 text-[11.5px] font-semibold tabular-nums">
+                    {clock(durationFor(SAMPLE_PHOTOS))}
+                  </span>
                 </span>
-                <Art name="corners" width={128} height={180} lazy={false} className="corners" />
-                <span className="absolute top-1.75 right-1.75 flex h-5 items-center rounded-full bg-[rgb(18_16_26/0.72)] px-1.75 text-[11.5px] font-semibold tabular-nums">
-                  {clock(durationFor(SAMPLE_PHOTOS))}
+                <span className="card-name mt-2.25 block font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">
+                  {templateName(t, id)}
                 </span>
-              </span>
-              <span className="card-name mt-2.25 block font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">
-                {templateName(t, id)}
               </span>
             </button>
           </li>

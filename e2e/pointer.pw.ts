@@ -51,7 +51,10 @@ async function expectPointer(page: Page, where: string, count: number, root = 'b
           enabled: !element.matches(':disabled'),
           hoverable: element.matches('a, button, input'),
           cursor: style.cursor,
-          looks: looks.map((look) => style[look]).join(' | '),
+          // What the control shows, or what it holds: a card moves its contents, not itself.
+          looks: [element, ...element.children].map((part) => looks.map((look) => getComputedStyle(part)[look]).join(' | ')).join(),
+          // What the pointer is tested against.
+          box: JSON.stringify(element.getBoundingClientRect()),
         };
       }, LOOKS);
     const before = await read();
@@ -65,6 +68,7 @@ async function expectPointer(page: Page, where: string, count: number, root = 'b
       return null;
     });
     expect(point, `${where}: ${before.name} can be pointed at`).not.toBeNull();
+    const rest = (await read()).box;
     await page.mouse.move(point!.x, point!.y);
     if (!before.enabled) {
       expect.soft((await read()).cursor, `${where}: ${before.name}, disabled`).not.toBe('pointer');
@@ -73,6 +77,19 @@ async function expectPointer(page: Page, where: string, count: number, root = 'b
     expect.soft(before.cursor, `${where}: ${before.name}, cursor`).toBe('pointer');
     if (before.hoverable) {
       await expect.soft.poll(async () => (await read()).looks, { message: `${where}: ${before.name}, on hover` }).not.toBe(before.looks);
+      // A control that moves from under the pointer loses the hover, falls back and flickers.
+      expect.soft((await read()).box, `${where}: ${before.name} stays put under the pointer`).toBe(rest);
+      // And on its bottom edge, where a lift would leave the pointer behind, it keeps the hover.
+      const edge = await control.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const point = { x: box.left + box.width / 2, y: box.bottom - 1.5 };
+        return element.contains(document.elementFromPoint(point.x, point.y)) ? point : null;
+      });
+      if (edge) {
+        await page.mouse.move(edge.x, edge.y);
+        await expect.soft.poll(() => control.evaluate((element) => element.matches(':hover')), { message: `${where}: ${before.name}, on its bottom edge` }).toBe(true);
+        expect.soft((await read()).box, `${where}: ${before.name} stays put, pointer on its bottom edge`).toBe(rest);
+      }
     }
   }
   console.log(`pointer (${test.info().project.name}) ${where}: ${total} controls`);
