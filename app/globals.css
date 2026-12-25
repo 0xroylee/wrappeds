@@ -2,13 +2,62 @@
 
 @custom-variant tall (@media (min-height: 701px));
 
+/* Subsets of the characters the site prints, see `scripts/subset-fonts.ts`. One weight each; the wide
+   `font-weight` range stops the browser from faking a bold. */
+@font-face {
+  font-family: 'Wr Hand TC';
+  src: url('/fonts/wenkai-tc.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Hand SC';
+  src: url('/fonts/wenkai-sc.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Serif';
+  src: url('/fonts/instrument-serif.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wr Serif';
+  src: url('/fonts/instrument-serif-italic.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 @theme {
   --font-display: 'Anton', ui-sans-serif, sans-serif;
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
+  /* The dusk palette. */
+  --color-night: #0b2624;
+  --color-navy: #1b2740;
+  --color-cream: #f7f0e1;
+  --color-ink: #1d1b2a;
+  --color-ink-2: #5a5368;
   --color-accent: #ff5b2e;
   --color-fill: #efefef;
 }
 
+/* `inline`, so that the hand face follows the language of the part it is used in. */
+@theme inline {
+  --font-hand: var(--hand), serif;
+  /* A figure in the serif may carry a Chinese word, which comes from the hand face. */
+  --font-serif: 'Wr Serif', var(--hand), 'Times New Roman', serif;
+}
+
+:root {
+  --hand: 'Wr Hand TC', 'Kaiti TC', 'STKaiti', 'BiauKai';
+}
+:root:lang(zh-Hans),
+section:lang(zh-Hans) {
+  --hand: 'Wr Hand SC', 'Kaiti SC', 'STKaiti';
+}
 :lang(zh-Hans) {
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
   font-family: var(--font-sans);
