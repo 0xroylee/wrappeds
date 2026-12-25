@@ -119,8 +119,8 @@ test('a wide window has a little of the dusk beside the column, a phone does not
   const editor = await brightness();
   console.log(`beside the column (${test.info().project.name}): home ${home.map(Math.round)}, editor ${editor.map(Math.round)}`);
   editor.forEach((value, i) => expect(value, 'darker than the home page').toBeLessThan(home[i]!));
-  // The glow at the foot: well above the near black (#0a0c10, about 12) the whole page once was there.
-  expect(editor[2], 'the dusk shows low beside the column').toBeGreaterThan(20);
+  // The glow at the foot: about 30 now. The page before it measured just under 20 there, so the floor sits between.
+  expect(editor[2], 'the dusk shows low beside the column').toBeGreaterThan(25);
   await page.screenshot({ path: `artifacts/done/${test.info().project.name}-desk-editor.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await background()).not.toContain('desk-stars');

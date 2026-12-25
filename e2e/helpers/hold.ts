@@ -12,7 +12,7 @@ export const installHolds = (page: Page) =>
       held() === 'reading' && source instanceof File && source.name === 'photo-4.jpg'
         ? new Promise<ImageBitmap>(() => {})
         : decode(source)) as typeof createImageBitmap;
-    // The undo offer stays: its six seconds are the only timer of that length.
+    // The undo offer stays. A toast lasts six seconds too, so one shown while this hold is on stays with it.
     const later = window.setTimeout;
     window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) =>
       held() === 'undo' && ms === 6000 ? 0 : later(handler, ms, ...rest)) as typeof setTimeout;

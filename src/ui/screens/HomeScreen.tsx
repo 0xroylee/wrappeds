@@ -235,8 +235,7 @@ export default function HomeScreen({
           page, as high as the horizon's glow, so the card names stay above it. */}
       <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-25 desk:order-4 desk:min-h-[calc(var(--horizon)*130px)]" />
 
-      {/* Sticky, so a long list never takes the button out of reach. Only the button takes taps: the box and its
-          backdrop let them through to the page. */}
+      {/* Sticky, so a long list never takes the button out of reach. The box itself lets taps through to the page. */}
       <div className="pick-bar pointer-events-none sticky bottom-4 z-20 flex justify-center desk:static desk:order-1 desk:mt-7.5 short-desk:mt-4">
         {/* While the page's content is under the button, it fades out there, as under a bottom bar. The fade starts at
             the button's top, so nothing above the bar is dimmed, and is solid from 16px down past the foot of the
@@ -245,7 +244,11 @@ export default function HomeScreen({
           aria-hidden="true"
           data-testid="pick-backdrop"
           className={`absolute top-0 -bottom-5 left-1/2 w-[calc(100vw+4px)] -translate-x-1/2 bg-[linear-gradient(transparent,var(--color-navy)_16px)] desk:hidden ${covering ? '' : 'invisible'}`}
-        />
+        >
+          {/* The solid part takes taps: a near miss beside the button must not reach a row or a card it hides. The
+              fade above it lets them through, to what still shows there. */}
+          <div className="pointer-events-auto absolute inset-x-0 top-4 bottom-0" />
+        </div>
         <button
           type="button"
           data-return="pick"

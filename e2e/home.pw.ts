@@ -102,21 +102,29 @@ async function leavesTheRestAlone(page: Page, top: number) {
   return most <= 8;
 }
 
-/** What a tap meets, at points over, beside and under the button, when it is something of the pick bar. */
-const barTakesTaps = (page: Page) =>
-  page.evaluate(() => {
-    const bar = document.querySelector('.pick-bar')!;
-    const button = bar.querySelector('button')!.getBoundingClientRect();
-    const taken: string[] = [];
-    for (const x of [6, button.left - 6, innerWidth / 2, button.right + 6, innerWidth - 6]) {
-      for (const y of [button.top - 24, button.top - 8, button.top + 8, button.top + 28, innerHeight - 4]) {
-        const hit = document.elementFromPoint(x, y);
-        const onButton = x > button.left && x < button.right && y > button.top && y < button.bottom;
-        if (hit && bar.contains(hit) && !onButton) taken.push(`${Math.round(x)},${Math.round(y)}`);
+/**
+ * The points over, beside and under the button where a tap meets the wrong thing. With the backdrop drawn, its solid
+ * part takes the tap, so a near miss cannot reach a row or a card hidden there; its fade and everything above it let
+ * the tap through. Without the backdrop, only the button takes taps.
+ */
+const wrongTaps = (page: Page, covers: boolean, fade: number) =>
+  page.evaluate(
+    ([covers, fade]) => {
+      const bar = document.querySelector('.pick-bar')!;
+      const button = bar.querySelector('button')!.getBoundingClientRect();
+      const wrong: string[] = [];
+      for (const x of [6, button.left - 6, innerWidth / 2, button.right + 6, innerWidth - 6]) {
+        for (const y of [button.top - 24, button.top - 8, button.top + 8, button.top + 28, innerHeight - 4]) {
+          if (x > button.left && x < button.right && y > button.top && y < button.bottom) continue;
+          const taken = bar.contains(document.elementFromPoint(x, y));
+          const solid = covers && y > button.top + fade;
+          if (taken !== solid) wrong.push(`${Math.round(x)},${Math.round(y)} ${taken ? 'taken' : 'let through'}`);
+        }
       }
-    }
-    return taken;
-  });
+      return wrong;
+    },
+    [covers, fade] as const,
+  );
 
 /** The rule at one window: words under the button have the backdrop over them; with none there, it is not drawn. */
 async function expectPickBar(page: Page, where: string, covers: boolean) {
@@ -127,6 +135,7 @@ async function expectPickBar(page: Page, where: string, covers: boolean) {
   if (!covers) {
     await expect(backdrop(page), where).toBeHidden();
     expect(bar.under, `${where}: words beside the button`).toEqual([]);
+    expect(await wrongTaps(page, false, FADE), `${where}: only the button takes taps`).toEqual([]);
     return;
   }
   await expect(backdrop(page), where).toBeVisible();
@@ -141,7 +150,7 @@ async function expectPickBar(page: Page, where: string, covers: boolean) {
   expect(box.y + box.height, `${where}: and reaches the foot of the window`).toBeGreaterThanOrEqual(height);
   expect(await hidesThePage(page, bar.top), `${where}: nothing shows through under the button`).toBe(true);
   expect(await leavesTheRestAlone(page, bar.top), `${where}: what is above the button is not dimmed`).toBe(true);
-  expect(await barTakesTaps(page), `${where}: only the button takes taps`).toEqual([]);
+  expect(await wrongTaps(page, true, FADE), `${where}: the solid part takes taps, the fade lets them through`).toEqual([]);
 }
 
 /** Width, height, and whether the page's words reach under the button there. */
@@ -234,7 +243,6 @@ for (const [name, userAgent, history, steps] of [
 async function expectFocusAbove(page: Page, where: string) {
   const webkit = test.info().project.name === 'webkit';
   const count = await page.locator('a[href]:visible, button:visible:enabled').count();
-  let under = 0;
   await page.evaluate(() => scrollTo(0, 0));
   for (const key of [webkit ? 'Alt+Tab' : 'Tab', webkit ? 'Alt+Shift+Tab' : 'Shift+Tab']) {
     for (let i = 0; i < count + 2; i++) {
@@ -251,11 +259,9 @@ async function expectFocusAbove(page: Page, where: string) {
         const past = box.bottom + 6 - backdrop.getBoundingClientRect().top;
         return past > 0.5 ? `«${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 16)}» ${Math.round(past)}px` : null;
       });
-      if (bad) under++;
       expect.soft(bad, `${where}, ${key}: under the backdrop`).toBeNull();
     }
   }
-  return under;
 }
 
 for (const [name, userAgent, history, windows] of [
