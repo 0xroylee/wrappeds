@@ -91,7 +91,7 @@ export default function HomeScreen({
 
       <div className="relative mt-2.5 tall:mt-4 desk:mt-15.5 short-desk:mt-4">
         {/* Lazy and hidden on the wide page, so it does not load there. */}
-        <Art name="stars" width={390} height={263} className="absolute -top-24 tall:-top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
+        <Art name="stars" width={390} height={263} className="absolute -top-21 tall:-top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
         <picture>
           <source media={DESK} srcSet="/art/desk-moon.webp" width={190} height={190} />
           <Art
