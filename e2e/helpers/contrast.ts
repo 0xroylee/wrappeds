@@ -73,6 +73,10 @@ export async function textContrast(page: Page, root = 'body'): Promise<Measured[
         const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
         const flowers = [...document.querySelectorAll('.meadow .left, .meadow .right')].map((e) => e.getBoundingClientRect());
 
+        // The home page's backdrop hides words and takes no tap, so a hit test cannot see it.
+        const cover = document.querySelector('[data-testid="pick-backdrop"]');
+        const covered = cover?.checkVisibility({ visibilityProperty: true }) ? cover.getBoundingClientRect() : null;
+
         /** The boxes of the element's own lines that are on screen and not under anything. */
         const linesOf = (element: Element) => {
           const all: DOMRect[] = [];
@@ -93,6 +97,7 @@ export async function textContrast(page: Page, root = 'body'): Promise<Measured[
               // A dialog is in the top layer: what is around it in the document does not cut it.
               if (parent.tagName === 'DIALOG') break;
             }
+            if (covered && r.bottom > covered.top && !element.closest('.pick-bar, dialog')) return false;
             // A hit test goes through what takes no pointer, so it cannot say whether such words are covered.
             if (getComputedStyle(element).pointerEvents === 'none') return true;
             const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

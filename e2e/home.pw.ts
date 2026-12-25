@@ -49,11 +49,15 @@ const pickBar = (page: Page) =>
     return { reaches, top: now.top, under };
   });
 
-/** Whether anything of the page shows in the strip from the button's top to the foot of the window. */
+/** How far under the button's top the backdrop fades from nothing to solid. */
+const FADE = 16;
+
+/** Whether anything of the page shows under the backdrop's fade, from there to the foot of the window. */
 async function hidesThePage(page: Page, top: number) {
   const { width, height } = page.viewportSize()!;
+  const y = Math.ceil(top + FADE);
   // Short of the very last row: at Pixel 7's 2.625 pixels per point it is half outside the window.
-  const clip = { x: 0, y: Math.ceil(top), width, height: height - Math.ceil(top) - 1 };
+  const clip = { x: 0, y, width, height: height - y - 1 };
   const shoot = () => page.screenshot({ clip, animations: 'disabled' });
   const shown = await shoot();
   const off = await page.addStyleTag({
@@ -63,6 +67,34 @@ async function hidesThePage(page: Page, top: number) {
   await off.evaluate((style) => (style as Element).remove());
   return shown.equals(bare);
 }
+
+/** Whether the page just above the button's top is drawn the same with the backdrop as without it. */
+async function leavesTheRestAlone(page: Page, top: number) {
+  const { width } = page.viewportSize()!;
+  const clip = { x: 0, y: Math.floor(top) - 40, width, height: 40 };
+  const shoot = () => page.screenshot({ clip, animations: 'disabled' });
+  const shown = await shoot();
+  const off = await page.addStyleTag({ content: '[data-testid="pick-backdrop"] { display: none !important; }' });
+  const bare = await shoot();
+  await off.evaluate((style) => (style as Element).remove());
+  return shown.equals(bare);
+}
+
+/** What a tap meets, at points over, beside and under the button, when it is something of the pick bar. */
+const barTakesTaps = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.pick-bar')!;
+    const button = bar.querySelector('button')!.getBoundingClientRect();
+    const taken: string[] = [];
+    for (const x of [6, button.left - 6, innerWidth / 2, button.right + 6, innerWidth - 6]) {
+      for (const y of [button.top - 24, button.top - 8, button.top + 8, button.top + 28, innerHeight - 4]) {
+        const hit = document.elementFromPoint(x, y);
+        const onButton = x > button.left && x < button.right && y > button.top && y < button.bottom;
+        if (hit && bar.contains(hit) && !onButton) taken.push(`${Math.round(x)},${Math.round(y)}`);
+      }
+    }
+    return taken;
+  });
 
 /** The rule at one window: words under the button have the backdrop over them; with none there, it is not drawn. */
 async function expectPickBar(page: Page, where: string, covers: boolean) {
@@ -80,9 +112,12 @@ async function expectPickBar(page: Page, where: string, covers: boolean) {
   const { width, height } = page.viewportSize()!;
   expect(box.x, `${where}: the backdrop starts at the left edge`).toBeLessThanOrEqual(0);
   expect(box.x + box.width, `${where}: and reaches the right one`).toBeGreaterThanOrEqual(width);
-  expect(box.y, `${where}: it starts above the button`).toBeLessThan(bar.top);
+  expect(box.y, `${where}: it dims nothing above the button's top`).toBeGreaterThanOrEqual(bar.top - 0.5);
+  expect(box.y, `${where}: and starts there`).toBeLessThanOrEqual(bar.top + 0.5);
   expect(box.y + box.height, `${where}: and reaches the foot of the window`).toBeGreaterThanOrEqual(height);
   expect(await hidesThePage(page, bar.top), `${where}: nothing shows through under the button`).toBe(true);
+  expect(await leavesTheRestAlone(page, bar.top), `${where}: what is above the button is not dimmed`).toBe(true);
+  expect(await barTakesTaps(page), `${where}: only the button takes taps`).toEqual([]);
 }
 
 /** Width, height, and whether the page's words reach under the button there. */
@@ -166,6 +201,52 @@ for (const [name, userAgent, history, steps] of [
         await expect.poll(() => backdrop(page).isVisible(), { message: where }).toBe(covers);
         if (covers) expect((await pickBar(page)).reaches, `${where}: words under the button`).toBe(true);
         if (leaveAtFoot) await toFoot(page);
+      }
+    });
+  });
+}
+
+/** Tabs forwards then backwards through the page: no stop lies under the backdrop. */
+async function expectFocusAbove(page: Page, where: string) {
+  const webkit = test.info().project.name === 'webkit';
+  const count = await page.locator('a[href]:visible, button:visible:enabled').count();
+  let under = 0;
+  await page.evaluate(() => scrollTo(0, 0));
+  for (const key of [webkit ? 'Alt+Tab' : 'Tab', webkit ? 'Alt+Shift+Tab' : 'Shift+Tab']) {
+    for (let i = 0; i < count + 2; i++) {
+      await page.keyboard.press(key);
+      // The backdrop answers the scroll a frame or two later.
+      const bad = await page.evaluate(async () => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))));
+        const element = document.activeElement!;
+        const backdrop = document.querySelector('[data-testid="pick-backdrop"]')!;
+        if (element === document.body || element.closest('.pick-bar, .ground')) return null;
+        if (!backdrop.checkVisibility({ visibilityProperty: true })) return null;
+        const box = element.getBoundingClientRect();
+        // The ring reaches 6px past the control.
+        const past = box.bottom + 6 - backdrop.getBoundingClientRect().top;
+        return past > 0.5 ? `«${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 16)}» ${Math.round(past)}px` : null;
+      });
+      if (bad) under++;
+      expect.soft(bad, `${where}, ${key}: under the backdrop`).toBeNull();
+    }
+  }
+  return under;
+}
+
+for (const [name, userAgent, history, windows] of [
+  ['with a long history', SAFARI, true, [[390, 664], [375, 500], [720, 450]]],
+  ['inside Threads', THREADS, false, [[390, 700], [375, 600], [700, 390]]],
+] as const) {
+  test.describe(name, () => {
+    test.use({ userAgent });
+    test('the keyboard focus never lands under the backdrop', async ({ page }) => {
+      if (history) await longHistory(page);
+      else await page.goto('/');
+      await expect(pickButton(page)).toBeEnabled();
+      for (const [width, height] of windows) {
+        await page.setViewportSize({ width, height });
+        await expectFocusAbove(page, `${name} ${width}×${height}`);
       }
     });
   });

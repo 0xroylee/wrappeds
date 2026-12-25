@@ -231,20 +231,22 @@ export default function HomeScreen({
           page, as high as the horizon's glow, so the card names stay above it. */}
       <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-25 desk:order-4 desk:min-h-[calc(var(--horizon)*130px)]" />
 
-      {/* Sticky, so a long list never takes the button out of reach. */}
-      <div className="pick-bar sticky bottom-4 z-20 flex justify-center desk:static desk:order-1 desk:mt-7.5 short-desk:mt-4">
-        {/* While the page's content is under the button, it fades out there, as under a bottom bar. Solid from above
-            the button to past the foot of the window, and it takes the taps meant for what it hides. */}
+      {/* Sticky, so a long list never takes the button out of reach. Only the button takes taps: the box and its
+          backdrop let them through to the page. */}
+      <div className="pick-bar pointer-events-none sticky bottom-4 z-20 flex justify-center desk:static desk:order-1 desk:mt-7.5 short-desk:mt-4">
+        {/* While the page's content is under the button, it fades out there, as under a bottom bar. The fade starts at
+            the button's top, so nothing above the bar is dimmed, and is solid from 16px down past the foot of the
+            window. */}
         <div
           aria-hidden="true"
           data-testid="pick-backdrop"
-          className={`absolute -top-8 -bottom-5 left-1/2 w-[calc(100vw+4px)] -translate-x-1/2 bg-[linear-gradient(transparent,var(--color-navy)_28px)] desk:hidden ${covering ? '' : 'invisible'}`}
+          className={`absolute top-0 -bottom-5 left-1/2 w-[calc(100vw+4px)] -translate-x-1/2 bg-[linear-gradient(transparent,var(--color-navy)_16px)] desk:hidden ${covering ? '' : 'invisible'}`}
         />
         <button
           type="button"
           disabled={!ready}
           onClick={() => onPick()}
-          className="relative flex h-14 min-w-63 scroll-mb-[-5rem] items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform enabled:hover:bg-cream-hi active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
+          className="pointer-events-auto relative flex h-14 min-w-63 scroll-mb-[-5rem] items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform enabled:hover:bg-cream-hi active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
         >
           <Icon name="image" className="size-5.25" />
           {t.pickFromAlbum}
