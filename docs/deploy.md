@@ -12,7 +12,7 @@ What ships: the static site in `out/`, plus one small Worker (`worker/`) that se
 ```sh
 bun install
 bun run typecheck && bun run build && bun run e2e     # e2e serves out/, so build first
-WRANGLER_SEND_METRICS=false bunx wrangler deploy --dry-run --name wrappeds-preview
+bun run cf:dry                                        # builds, then a dry run of the preview deploy
 ```
 
 After changing `wrangler.jsonc`, run `bunx wrangler types worker/worker-configuration.d.ts` and commit the result.

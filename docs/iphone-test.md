@@ -179,9 +179,9 @@
 ### T4. 留在 Threads 裡試一次
 
 - **操作：** 回到 Threads 的網頁，按「繼續在這裡做」→ 選 6 張 → 「製作影片」→ 試著「儲存到相簿」或「下載影片檔」。
-- **要看：** 可能做得出來，也可能存不了。**存不了也算通過**，只要畫面有清楚告訴你改用瀏覽器打開，沒有卡住、空白或無限轉圈。如果整個不能做，應該看到下面第二張圖的畫面（上面同樣有 Threads 橫幅）。
+- **要看：** 可能做得出來，也可能存不了。做好的畫面上要有 Threads 提示（第一張圖）。**存不了也算通過**，只要畫面有清楚告訴你改用瀏覽器打開，沒有卡住、空白或無限轉圈。如果整個不能做，應該看到下面第二張圖的畫面（上面同樣有 Threads 橫幅）。
 
-<img src="iphone-test/09-done.png" width="300" alt="09-done">
+<img src="iphone-test/20-threads-done.png" width="300" alt="20-threads-done">
 
 <img src="iphone-test/14-unsupported.png" width="300" alt="14-unsupported">
 
