@@ -1,12 +1,17 @@
 /**
  * Some encoders label their output full range while the H.264 data is limited range (WebKit does).
- * A player that believes the label shows a washed-out video, so the label is checked once per session.
+ * A player that believes the label shows a washed-out video, so the label is checked before the first export.
  */
+import { untilAborted } from '../core/abort';
+import { EXPORT_SIZE } from '../core/export-size';
 import { FPS } from '../core/timeline';
-import { EXPORT_SIZE, openEncoder } from './encoder';
+import { discardEncoder, openEncoder } from './encoder';
 
 const BT709 = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709' } as const;
-const GIVE_UP_MS = 5_000;
+/** How long an export waits for the check before it goes on without it. */
+const WAIT_MS = 5_000;
+/** When a check that nothing waits for is given up and its encoder cancelled. An answer before this is kept. */
+const GIVE_UP_MS = 15_000;
 /** The three greys of the calibration clip. The middle one is the video's own background. */
 const GREYS = ['#000000', '#111111', '#ffffff'];
 
@@ -83,7 +88,7 @@ function spsFullRange(avcC: Uint8Array): boolean {
 }
 
 /** Decodes the clip with this browser's decoder and reads back the grey of each frame. */
-async function decodeGreys(config: VideoDecoderConfig, chunks: EncodedVideoChunk[]) {
+async function decodeGreys(config: VideoDecoderConfig, chunks: EncodedVideoChunk[], signal: AbortSignal) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -99,7 +104,7 @@ async function decodeGreys(config: VideoDecoderConfig, chunks: EncodedVideoChunk
   try {
     decoder.configure(config);
     for (const chunk of chunks) decoder.decode(chunk);
-    await decoder.flush();
+    await untilAborted(decoder.flush(), signal);
   } finally {
     if (decoder.state !== 'closed') decoder.close();
   }
@@ -110,24 +115,32 @@ async function decodeGreys(config: VideoDecoderConfig, chunks: EncodedVideoChunk
  * Encodes a three-frame clip with the export's own settings. The stream's SPS says which range the data
  * is in; decoding it confirms that, because data in the other range would not come back as the greys
  * drawn. The raw planes cannot be used: WebKit's decoder converts them to full range on output.
+ * `null` when the two do not agree.
  */
-async function measure(): Promise<boolean | null> {
+async function measure(signal: AbortSignal): Promise<boolean | null> {
   const canvas = document.createElement('canvas');
   canvas.width = EXPORT_SIZE.width;
   canvas.height = EXPORT_SIZE.height;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const chunks: EncodedVideoChunk[] = [];
   let config: VideoDecoderConfig | undefined;
-  const encoder = await openEncoder(canvas, (packet, meta) => {
+  const opening = openEncoder(canvas, (packet, meta) => {
     chunks.push(packet.toEncodedVideoChunk());
     config ??= meta?.decoderConfig;
   });
-  for (const [i, grey] of GREYS.entries()) {
-    ctx.fillStyle = grey;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await encoder.add(i / FPS, 1 / FPS);
+  try {
+    const encoder = await untilAborted(opening, signal);
+    for (const [i, grey] of GREYS.entries()) {
+      ctx.fillStyle = grey;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await untilAborted(encoder.add(i / FPS, 1 / FPS), signal);
+    }
+    await untilAborted(encoder.finish(), signal);
+  } catch (error) {
+    // Timed out or thrown: an encoder left open could make the export's own one stall.
+    discardEncoder(opening);
+    throw error;
   }
-  await encoder.finish();
   const description = config?.description;
   if (!config || !description) return null;
 
@@ -136,7 +149,7 @@ async function measure(): Promise<boolean | null> {
       ? new Uint8Array(description.buffer, description.byteOffset, description.byteLength)
       : new Uint8Array(description),
   );
-  const decoded = await decodeGreys({ ...config, colorSpace: { ...BT709, fullRange } }, chunks);
+  const decoded = await decodeGreys({ ...config, colorSpace: { ...BT709, fullRange } }, chunks, signal);
   const [black, dark, white] = decoded;
   const confirmed = black! <= 8 && Math.abs(dark! - 0x11) <= 8 && white! >= 243;
   console.info(
@@ -146,23 +159,81 @@ async function measure(): Promise<boolean | null> {
   return confirmed ? fullRange : null;
 }
 
-let detection: Promise<boolean | null> | undefined;
+/** Only a real answer is kept: a timeout or an error must not decide the rest of the session. */
+let known: boolean | undefined;
+let running: { abort: AbortController; settled: Promise<void> } | undefined;
 
-/** `null` when it cannot be told; the encoder's own label is then left alone. */
-export function detectFullRange() {
-  return (detection ??= Promise.race([
-    measure(),
-    new Promise<null>((resolve) => setTimeout(resolve, GIVE_UP_MS, null)),
-  ]).catch((error: unknown) => {
-    console.warn('colour range not detected', error);
-    return null;
-  }));
+const timedOut = () => new Error('the colour range check timed out');
+
+function check() {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(timedOut()), GIVE_UP_MS);
+  const run = {
+    abort,
+    settled: measure(abort.signal)
+      .then(
+        (fullRange) => {
+          if (fullRange !== null) known = fullRange;
+        },
+        (error: unknown) => console.warn('colour range not detected', error),
+      )
+      .finally(() => {
+        clearTimeout(timer);
+        if (running === run) running = undefined;
+      }),
+  };
+  return (running = run);
 }
 
-/** Rewrites a label that contradicts the detected range, before the muxer reads it. */
+/**
+ * Runs the check ahead of the first export, once the page can be seen: a hidden page's encoder may stall.
+ * Returns what stops the waiting.
+ */
+export function calibrateColorRange(): () => void {
+  const stop = () => document.removeEventListener('visibilitychange', start);
+  const start = () => {
+    if (document.visibilityState !== 'visible') return;
+    stop();
+    if (known === undefined && !running) check();
+  };
+  document.addEventListener('visibilitychange', start);
+  start();
+  return stop;
+}
+
+/**
+ * The range for an export about to start, measured now if no answer is kept. `null` when it cannot be told in
+ * time: the encoder's own label then stays. Throws the signal's reason on cancel.
+ */
+export async function detectFullRange(signal: AbortSignal): Promise<boolean | null> {
+  signal.throwIfAborted();
+  if (known !== undefined) return known;
+  // A check still without an answer may be stuck, so it is dropped for a fresh encoder.
+  running?.abort.abort(new Error('replaced by a newer colour range check'));
+  running = undefined;
+  if (document.visibilityState !== 'visible') return null;
+
+  const { abort, settled } = check();
+  const timer = setTimeout(() => abort.abort(timedOut()), WAIT_MS);
+  const cancel = () => abort.abort(signal.reason);
+  signal.addEventListener('abort', cancel, { once: true });
+  // Every wait inside races `abort`, so this ends soon after either.
+  await settled;
+  clearTimeout(timer);
+  signal.removeEventListener('abort', cancel);
+  signal.throwIfAborted();
+  return known ?? null;
+}
+
+/** Rewrites a range label that contradicts the detected one, before the muxer reads it. */
 export function labelColorRange(meta: EncodedVideoChunkMetadata | undefined, fullRange: boolean | null) {
   const config = meta?.decoderConfig;
-  // An encoder whose label agrees keeps it: its matrix may not be BT.709 (Chromium writes BT.601).
   if (!config || fullRange === null || (config.colorSpace?.fullRange ?? false) === fullRange) return;
-  config.colorSpace = { ...BT709, fullRange };
+  // Only the range was measured, so only it changes. BT.709 fills what the encoder left unsaid.
+  config.colorSpace = {
+    primaries: config.colorSpace?.primaries ?? BT709.primaries,
+    transfer: config.colorSpace?.transfer ?? BT709.transfer,
+    matrix: config.colorSpace?.matrix ?? BT709.matrix,
+    fullRange,
+  };
 }

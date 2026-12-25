@@ -7,7 +7,8 @@ import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 const notice = (file: string) => readFileSync(join(process.cwd(), 'node_modules', file), 'utf8').trim();
 const copyrightLine = (text: string) => text.split('\n').find((line) => line.startsWith('Copyright'))!;
 
-const MEDIABUNNY_SOURCE = 'https://github.com/Vanilagy/mediabunny/tree/v1.66.8';
+const MEDIABUNNY_VERSION: string = JSON.parse(notice('mediabunny/package.json')).version;
+const MEDIABUNNY_SOURCE = `https://github.com/Vanilagy/mediabunny/tree/v${MEDIABUNNY_VERSION}`;
 
 export default function LicensesScreen({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -32,7 +33,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
       </section>
 
       <section className={section}>
-        <h2 className="text-[17px] font-bold">Mediabunny 1.66.8</h2>
+        <h2 className="text-[17px] font-bold">Mediabunny {MEDIABUNNY_VERSION}</h2>
         <p>
           <a className="underline" href="https://www.mozilla.org/MPL/2.0/">
             Mozilla Public License 2.0 (MPL-2.0)

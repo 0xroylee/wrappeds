@@ -1,9 +1,11 @@
 /** Longest text of each kind, in graphemes (an emoji counts as one). */
 export const LIMITS = { title: 16, subtitle: 24, caption: 20 } as const;
 
-const segmenter = new Intl.Segmenter();
+// Made on first use: at load time it would break the page before it can say the browser is too old.
+let segmenter: Intl.Segmenter | undefined;
 
-export const graphemes = (text: string): string[] => Array.from(segmenter.segment(text), (part) => part.segment);
+export const graphemes = (text: string): string[] =>
+  Array.from((segmenter ??= new Intl.Segmenter()).segment(text), (part) => part.segment);
 
 /** Control and format characters. The joiner and the tag characters stay: emoji are built from them. */
 const INVISIBLE = /(?![\u200d\u{e0020}-\u{e007f}])[\p{Cc}\p{Cf}]/gu;

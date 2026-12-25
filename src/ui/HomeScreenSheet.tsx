@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { BRAND } from '../config/brand';
+import { STORAGE_NS } from '../config/storage';
 import type { Dictionary } from '../i18n';
 import { isIosSafari, isStandalone } from '../platform/env';
 import Icon from './Icon';
 
-const MADE = 'pw1.madeVideo';
-const DISMISSED = 'pw1.homeScreenSheetDismissed';
+const MADE = `${STORAGE_NS}.madeVideo`;
+const DISMISSED = `${STORAGE_NS}.homeScreenSheetDismissed`;
 
 // Storage can be refused, in private browsing for one. The sheet is a hint, so it then stays away.
 function read(key: string) {

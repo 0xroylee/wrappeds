@@ -35,8 +35,6 @@ function cardsAt(frame: number, scene: Scene) {
 
 export const polaroid: Template = {
   id: 'polaroid',
-  showsCaptions: true,
-  maxLPerFrame: 1,
   frames,
   durationFor: (n) => frames(n) / FPS,
   assetsAt: (frame, scene) => cardsAt(frame, scene).cards.map(({ photo, tier }) => ({ id: photo.id, tier })),

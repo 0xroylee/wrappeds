@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { type Dictionary, fill } from '../../i18n';
+import { detectInApp } from '../../platform/env';
 import { canShareVideo, type ShareOutcome, shareVideo, VIDEO_FILE_NAME, videoFile } from '../../platform/share';
 import type { Result } from '../editor-state';
 import Icon from '../Icon';
+import InAppBanner from '../InAppBanner';
 
 const PILL = 'mx-4 mt-3 flex h-13 items-center justify-center gap-2 rounded-full text-base font-semibold active:scale-[0.96]';
 const BLACK = `${PILL} bg-black text-white`;
@@ -28,6 +30,7 @@ export default function DoneScreen({
   const sharing = useRef(false);
   const file = useMemo(() => videoFile(result.blob), [result.blob]);
   const [canShare] = useState(() => canShareVideo(file));
+  const [inApp] = useState(() => detectInApp(navigator.userAgent) !== null);
   // Downloading is the main action when saving through the share sheet is not on offer or did not work.
   const downloadFirst = !canShare || outcome === 'failed';
 
@@ -42,7 +45,8 @@ export default function DoneScreen({
 
   return (
     <div className="fixed inset-0 flex justify-center bg-black text-white">
-      <div className="flex w-full max-w-md flex-col">
+      {/* Scrolls where the banner leaves too little room. */}
+      <div className="flex w-full max-w-md flex-col overflow-y-auto">
         <div className="flex h-12 shrink-0 items-center justify-between px-2 text-[15px] font-semibold">
           <button type="button" onClick={onBack} className="flex h-11 items-center gap-0.5 px-2">
             <Icon name="chevronLeft" className="size-5.5" />
@@ -53,7 +57,7 @@ export default function DoneScreen({
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 justify-center py-3">
+        <div className="flex min-h-32 flex-1 justify-center py-3">
           <div className="relative aspect-9/16 h-full max-w-full overflow-hidden rounded-[14px] bg-neutral-900">
             <video
               ref={video}
@@ -104,6 +108,8 @@ export default function DoneScreen({
               {notice}
             </p>
           )}
+          {/* Saving often fails inside another app, so the way out is said here too. */}
+          <InAppBanner t={t} canStay={false} note={t.inAppDoneNote} />
           {canShare && (
             <button type="button" onClick={share} className={downloadFirst ? OUTLINE : BLACK}>
               <Icon name="share" className="size-5" />
@@ -121,7 +127,7 @@ export default function DoneScreen({
           </a>
           <p role="status" className="px-4 pt-2 text-center text-[13px] text-neutral-500 empty:hidden">
             {outcome === 'shared' && t.shared}
-            {outcome === 'failed' && t.shareFailed}
+            {outcome === 'failed' && (inApp ? t.inAppShareFailed : t.shareFailed)}
           </p>
           <p className="flex items-center gap-2 px-4 pt-3 text-[13.5px] text-neutral-700">
             <Icon name="music" className="size-4.5" />

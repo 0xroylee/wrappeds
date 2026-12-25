@@ -1,3 +1,4 @@
+import { untilAborted } from '../core/abort';
 import type { AssetLookup, AssetProvider, AssetReq, PhotoId, Tier } from '../templates/contract';
 
 /** Decoded large photos kept at once: up to 4 in one frame and 4 prefetched. */
@@ -5,7 +6,10 @@ const LARGE_LIMIT = 8;
 
 const keyOf = (id: PhotoId, tier: Tier) => `${tier}:${id}`;
 
-/** Decodes the JPEG tiers on demand. Small bitmaps stay; large ones are dropped, oldest use first. */
+/**
+ * Decodes the JPEG tiers on demand. Small bitmaps stay until their photo leaves; large ones are dropped,
+ * oldest use first.
+ */
 export class BitmapCache implements AssetProvider {
   /** A Map iterates in insertion order, so re-inserting on use makes it the LRU list. */
   private entries = new Map<string, Promise<ImageBitmap>>();
@@ -16,7 +20,14 @@ export class BitmapCache implements AssetProvider {
     const key = keyOf(id, tier);
     let bitmap = this.entries.get(key);
     if (bitmap) this.entries.delete(key);
-    else bitmap = createImageBitmap(this.blobOf(id, tier));
+    else {
+      const decoding = createImageBitmap(this.blobOf(id, tier));
+      // A failed decode is not kept: the next frame asks again.
+      decoding.catch(() => {
+        if (this.entries.get(key) === decoding) this.entries.delete(key);
+      });
+      bitmap = decoding;
+    }
     this.entries.set(key, bitmap);
     this.evict();
     return bitmap;
@@ -35,15 +46,30 @@ export class BitmapCache implements AssetProvider {
     this.entries.delete(key);
   }
 
-  async ensure(reqs: readonly AssetReq[]): Promise<AssetLookup> {
+  /** A decode may never settle, so the wait for it ends with the signal. */
+  async ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup> {
     const found = new Map<string, ImageBitmap>();
-    await Promise.all(reqs.map(async (req) => found.set(keyOf(req.id, req.tier), await this.load(req))));
+    const all = Promise.all(reqs.map(async (req) => found.set(keyOf(req.id, req.tier), await this.load(req))));
+    try {
+      await (signal ? untilAborted(all, signal) : all);
+    } catch (error) {
+      // A decode given up on is not kept either: the next ask must not wait on it again.
+      if (signal?.aborted) {
+        for (const { id, tier } of reqs) if (!found.has(keyOf(id, tier))) this.drop(keyOf(id, tier));
+      }
+      throw error;
+    }
     return (id, tier) => found.get(keyOf(id, tier))!;
   }
 
   prefetch(reqs: readonly AssetReq[]) {
     // A failure surfaces when `ensure` asks for the same photo.
     for (const req of reqs) void this.load(req).catch(() => {});
+  }
+
+  /** Closes the bitmaps of every other photo. */
+  retain(ids: ReadonlySet<PhotoId>) {
+    for (const key of [...this.entries.keys()]) if (!ids.has(key.slice(key.indexOf(':') + 1))) this.drop(key);
   }
 
   clear() {

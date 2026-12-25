@@ -43,8 +43,6 @@ const small = (photos: readonly ScenePhoto[]) =>
 
 export const grid: Template = {
   id: 'grid',
-  showsCaptions: false,
-  maxLPerFrame: 0,
   frames,
   durationFor: (n) => frames(n) / FPS,
   assetsAt: (frame, scene) => small(pageAt(frame, scene)?.photos ?? scene.photos.slice(0, LIT.length)),

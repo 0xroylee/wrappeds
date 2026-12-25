@@ -1,7 +1,5 @@
 import { FPS } from '../core/timeline';
 
-export const EXPORT_SIZE = { width: 720, height: 1280 } as const;
-
 /** One output file from one canvas. A new attempt needs a new encoder. */
 export async function openEncoder(
   canvas: HTMLCanvasElement,
@@ -21,6 +19,21 @@ export async function openEncoder(
       await output.finalize();
       return new Blob([output.target.buffer!], { type: 'video/mp4' });
     },
-    cancel: () => output.cancel(),
+    cancel() {
+      const cancelled = output.cancel();
+      // During a finalize, Mediabunny's cancel only waits for it, and a stalled encoder never ends it. So the
+      // WebCodecs encoder is closed here. A private field of the pinned version; `export.pw.ts` checks it.
+      const native = (source as unknown as { _encoder?: { encoder?: VideoEncoder | null } })._encoder?.encoder;
+      if (native && native.state !== 'closed') native.close();
+      return cancelled;
+    },
   };
+}
+
+/**
+ * Cancels an encoder, open already or still opening. Nothing waits: a stalled encoder may never settle, and one
+ * that arrives after its caller gave up is cancelled when it does.
+ */
+export function discardEncoder(opening: ReturnType<typeof openEncoder>) {
+  void opening.then((encoder) => encoder.cancel()).catch(() => {});
 }

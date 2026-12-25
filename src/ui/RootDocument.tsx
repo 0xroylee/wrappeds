@@ -1,21 +1,21 @@
 import '@fontsource/anton/latin-400.css';
-import './globals.css';
+import '../../app/globals.css';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { WEB_ANALYTICS_TOKEN } from '../src/config/analytics';
-import { BRAND, DOMAIN } from '../src/config/brand';
-import { dictionaries } from '../src/i18n';
+import { WEB_ANALYTICS_TOKEN } from '../config/analytics';
+import { BRAND, DOMAIN } from '../config/brand';
+import { dictionaries, type Locale } from '../i18n';
 
-export const metadata: Metadata = {
+/** What every document shares. Each language has its own root layout, so `<html lang>` is right in the file. */
+export const metadataFor = (locale: Locale): Metadata => ({
   metadataBase: new URL(`https://${DOMAIN}`),
   title: BRAND,
-  description: dictionaries['zh-Hant'].tagline,
-  manifest: '/manifest.webmanifest',
-};
+  description: dictionaries[locale].tagline,
+});
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
   return (
-    <html lang="zh-Hant">
+    <html lang={locale}>
       <body className="bg-white font-sans text-black antialiased">
         {children}
         {WEB_ANALYTICS_TOKEN && (

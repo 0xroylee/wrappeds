@@ -2,14 +2,14 @@
  * The videos made in this browser: their settings and downscaled photos, never the MP4. One IndexedDB database
  * with two stores, and every change is one transaction over both, so a project is never half there.
  */
+import { STORAGE_NS } from '../config/storage';
 import { LIMITS, sanitizeLine } from '../core/text';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import type { PhotoAsset } from '../media/photo-pipeline';
 import type { TemplateId } from '../templates/contract';
 
-/** Not derived from the product name, so a rename does not lose the history. */
-const DB_NAME = 'pw1';
+const DB_NAME = STORAGE_NS;
 export const HISTORY_CAP = 10;
 
 export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string };
@@ -80,6 +80,18 @@ function parseProject(value: unknown): Project | null {
   };
 }
 
+/**
+ * The records that can be used: readable, and with every photo there. `photoKeys` are the keys of the photo
+ * store, so no picture is read. Any other record is hidden and never deleted.
+ */
+function usable(records: unknown[], photoKeys: IDBValidKey[]): Project[] {
+  const kept = new Set(photoKeys.map((key) => JSON.stringify(key)));
+  return records
+    .map(parseProject)
+    .filter((project) => project !== null)
+    .filter((project) => project.photos.every((photo) => kept.has(JSON.stringify([project.id, photo.id]))));
+}
+
 const photosOf = (projectId: string) => IDBKeyRange.bound([projectId], [projectId, []]);
 const jpeg = (bytes: ArrayBuffer) => new Blob([bytes], { type: 'image/jpeg' });
 
@@ -132,9 +144,10 @@ export function listProjects(): Promise<ListedProject[]> {
   return transact('readonly', (projects, photos) => {
     const listed: ListedProject[] = [];
     const all = projects.getAll();
-    all.onsuccess = () => {
-      for (const project of all.result.map(parseProject)) {
-        if (!project) continue;
+    const keys = photos.getAllKeys();
+    // Requests answer in order, so `all` is there too.
+    keys.onsuccess = () => {
+      for (const project of usable(all.result, keys.result)) {
         const cover = photos.get([project.id, project.photos[0]!.id]);
         cover.onsuccess = () => {
           const row = cover.result as PhotoRow | undefined;
@@ -186,10 +199,10 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
     photos.delete(photosOf(project.id));
     for (const row of rows) photos.put(row);
     const all = projects.getAll();
-    all.onsuccess = () => {
-      const others = all.result
-        .map(parseProject)
-        .filter((other) => other !== null)
+    const keys = photos.getAllKeys();
+    keys.onsuccess = () => {
+      // Hidden records take no place in the cap, so they are never dropped by it.
+      const others = usable(all.result, keys.result)
         .filter((other) => other.id !== project.id)
         .sort((a, b) => b.updatedAt - a.updatedAt);
       // The one just saved always stays, whatever the device clock says.

@@ -1,5 +1,4 @@
 import type { TEMPLATE_IDS } from '../core/count';
-import type { Locale } from '../i18n';
 
 /** Logical drawing space. Templates draw in these units; the compositor scales to the output size. */
 export const STAGE = { width: 1080, height: 1920 } as const;
@@ -16,7 +15,7 @@ export interface AssetProvider {
   prefetch?(reqs: readonly AssetReq[]): void;
 }
 
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; takenAt: number | null };
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string };
 
 export type Scene = {
   templateId: TemplateId;
@@ -24,7 +23,6 @@ export type Scene = {
   subtitle: string;
   photos: readonly ScenePhoto[];
   seed: number;
-  locale: Locale;
   strings: { outro: string; months: readonly string[] };
   fontStack: string;
 };
@@ -37,8 +35,6 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
  */
 export interface Template {
   id: TemplateId;
-  showsCaptions: boolean;
-  maxLPerFrame: number;
   frames(n: number): number;
   durationFor(n: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];

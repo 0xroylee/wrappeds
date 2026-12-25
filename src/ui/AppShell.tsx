@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
-import { detectFullRange } from '../media/color-range';
+import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
@@ -34,6 +34,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
+  /** Counts the wishes to open something, so that a record read too late is dropped. */
+  const opening = useRef(0);
   const history = useHistory(state.phase === 'home');
   const url = state.result?.url;
   const { templateId, title, subtitle, photos, seed } = state;
@@ -45,14 +47,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const captioned = photos.findIndex((photo) => photo.id === captionId);
 
   useEffect(() => {
-    // The root layout is shared, so the /zh-cn document language is set here.
-    document.documentElement.lang = locale;
     setReady(true);
     return () => {
       reading.current?.abort();
       exporting.current?.abort();
     };
-  }, [locale]);
+  }, []);
   useEffect(() => {
     if (url) return () => URL.revokeObjectURL(url);
   }, [url]);
@@ -60,13 +60,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
   // Preflight: find out before any photo is picked whether this browser can make the video.
   useEffect(() => {
     let live = true;
-    probeExport().then((probe) => {
+    let stopCalibration: (() => void) | undefined;
+    void probeExport().then((probe) => {
       if (!live) return;
-      if (probe.ok) void detectFullRange();
+      if (probe.ok) stopCalibration = calibrateColorRange();
       else dispatch({ type: 'unsupported' });
-    }, console.error);
+    });
     return () => {
       live = false;
+      stopCalibration?.();
     };
   }, []);
 
@@ -77,6 +79,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     if (files.length === 0 || reading.current) return;
     const controller = new AbortController();
     reading.current = controller;
+    opening.current++;
     const existingCount = state.photos.length;
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
@@ -128,6 +131,16 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
     const assets = new BitmapCache((id, tier) => byId.get(id)![tier === 'L' ? 'large' : 'small']);
+    let tidied = false;
+    const tidy = () => {
+      if (tidied) return;
+      tidied = true;
+      assets.clear();
+      allowSleep();
+      document.removeEventListener('visibilitychange', watch);
+    };
+    // At once on cancel: a job stuck on something that never settles must not keep the screen awake.
+    controller.signal.addEventListener('abort', tidy, { once: true });
     try {
       const tpl = templates[scene.templateId];
       const outcome = await exportVideo({
@@ -158,9 +171,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       const stalled = error instanceof EncoderError && error.stalled;
       dispatch({ type: 'exportFailed', failure: !stalled ? 'error' : wasHidden ? 'restart' : 'stalled' });
     } finally {
-      assets.clear();
-      allowSleep();
-      document.removeEventListener('visibilitychange', watch);
+      tidy();
       if (exporting.current === controller) exporting.current = null;
     }
   }
@@ -178,8 +189,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   async function reopen(id: string) {
+    const turn = ++opening.current;
     const saved = await history.load(id);
-    if (!saved) return;
+    // Asked before any thumbnail URL is made: a record that is not shown must leave none behind.
+    if (!saved || turn !== opening.current) return;
     const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
@@ -226,7 +239,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
                   <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
                 )
               }
-              notice={history.unavailable ? t.historyUnavailable : history.openFailed ? t.historyOpenFailed : null}
+              notice={
+                history.unavailable
+                  ? t.historyUnavailable
+                  : history.openFailed
+                    ? t.historyOpenFailed
+                    : history.deleteFailed
+                      ? t.historyDeleteFailed
+                      : null
+              }
             />
           )}
           {state.phase === 'preparing' && (

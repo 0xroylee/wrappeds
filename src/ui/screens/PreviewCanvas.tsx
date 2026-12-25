@@ -57,7 +57,13 @@ export default function PreviewCanvas({
         role="img"
         className="size-full"
       />
-      <div aria-hidden="true" data-testid="segments" className="pointer-events-none absolute inset-x-2 top-2 flex gap-0.5">
+      {/* The controls are white and some templates are light, so each sits on a dark plate. They are part of the
+          page only: the video has none. */}
+      <div
+        aria-hidden="true"
+        data-testid="segments"
+        className="pointer-events-none absolute inset-x-2 top-2 flex gap-0.5 rounded-full bg-black/55 p-0.5"
+      >
         {photos.map((photo, i) => (
           <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/40">
             <i className="block h-full bg-white" style={{ width: `${Math.min(1, Math.max(0, played - i)) * 100}%` }} />
@@ -65,12 +71,12 @@ export default function PreviewCanvas({
         ))}
       </div>
       {/* Above the watermark, which stays readable. */}
-      <div className="absolute inset-x-1 bottom-6 flex items-center gap-1">
+      <div className="absolute inset-x-2 bottom-6 flex items-center gap-1 rounded-full bg-black/55 pr-3">
         <button
           type="button"
           aria-label={playing ? t.pause : t.play}
           onClick={() => setPlaying(!playing)}
-          className="grid size-11 shrink-0 place-items-center drop-shadow-md"
+          className="grid size-11 shrink-0 place-items-center"
         >
           {playing ? (
             <span aria-hidden="true" className="h-3.5 w-3 border-x-4 border-white" />

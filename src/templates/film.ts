@@ -38,8 +38,6 @@ function stampOf(index: number, n: number) {
 
 export const film: Template = {
   id: 'film',
-  showsCaptions: false,
-  maxLPerFrame: 3,
   frames,
   durationFor: (n) => frames(n) / FPS,
   assetsAt: (frame, scene) =>

@@ -1,3 +1,4 @@
+import { untilAborted } from '../core/abort';
 import { FPS } from '../core/timeline';
 import { BitmapCache } from '../media/bitmap-cache';
 import { type PhotoId, type Scene, STAGE, type Template, type Tier } from '../templates/contract';
@@ -20,6 +21,8 @@ export class PreviewPlayer {
   private hold: Hold = 'none';
   /** Changes whenever a draw in flight becomes stale. */
   private generation = 0;
+  /** Ends the wait of the draw in flight: a decode that never settles must not stop every later draw. */
+  private pending: AbortController | null = null;
   private busy = false;
   private again = false;
   private raf = 0;
@@ -40,7 +43,8 @@ export class PreviewPlayer {
   setScene(scene: Scene, tpl: Template) {
     this.scene = scene;
     this.tpl = tpl;
-    this.generation++;
+    this.drop();
+    this.cache.retain(new Set(scene.photos.map((photo) => photo.id)));
     this.moveTo(this.frame % this.total);
     this.run();
   }
@@ -54,7 +58,7 @@ export class PreviewPlayer {
     if (hold === this.hold) return;
     this.hold = hold;
     if (hold === 'frozen') {
-      this.generation++;
+      this.drop();
       // The export decodes its own photos.
       this.cache.clear();
     } else void this.draw();
@@ -67,10 +71,15 @@ export class PreviewPlayer {
   }
 
   destroy() {
-    this.generation++;
+    this.drop();
     this.hold = 'frozen';
     cancelAnimationFrame(this.raf);
     this.cache.clear();
+  }
+
+  private drop() {
+    this.generation++;
+    this.pending?.abort();
   }
 
   private moveTo(frame: number) {
@@ -101,14 +110,15 @@ export class PreviewPlayer {
       return;
     }
     this.busy = true;
-    try {
-      do {
-        this.again = false;
-        const { scene, tpl, frame, generation } = this;
-        if (!scene || !tpl || this.hold === 'frozen' || scene.photos.length === 0) break;
+    do {
+      this.again = false;
+      const { scene, tpl, frame, generation } = this;
+      if (!scene || !tpl || this.hold === 'frozen' || scene.photos.length === 0) break;
+      const pending = (this.pending = new AbortController());
+      try {
         // Text measured before its font arrives would differ from the export.
-        await document.fonts.load('400 120px Anton');
-        const assets = await this.cache.ensure(tpl.assetsAt(frame, scene));
+        await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
+        const assets = await this.cache.ensure(tpl.assetsAt(frame, scene), pending.signal);
         if (generation !== this.generation) {
           this.again = true;
           continue;
@@ -117,12 +127,12 @@ export class PreviewPlayer {
         this.canvas.dataset.frame = String(frame);
         this.canvas.dataset.template = tpl.id;
         this.cache.prefetch(tpl.assetsAt((frame + FPS / 2) % this.total, scene));
-      } while (this.again);
-    } catch (error) {
-      // A photo dropped from the cache mid-load: the next frame asks again.
-      if (this.hold !== 'frozen') console.error(error);
-    } finally {
-      this.busy = false;
-    }
+      } catch (error) {
+        // Dropped on purpose: go round again with what is current.
+        if (pending.signal.aborted) this.again = true;
+        else console.error(error);
+      }
+    } while (this.again);
+    this.busy = false;
   }
 }

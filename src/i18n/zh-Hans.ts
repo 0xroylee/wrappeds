@@ -1,21 +1,25 @@
 import { YEAR } from '../config/brand';
+import { TEMPLATE_IDS } from '../core/count';
+import { EXPORT_SIZE } from '../core/export-size';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
 
 export const zhHans: Record<keyof typeof zhHant, string> = {
   tagline: `把 ${YEAR} 的照片做成一支回顾短片`,
+  language: '语言',
 
   headline: `把你的 ${YEAR}，\n做成一支短片`,
   free: '免费',
   noSignup: '免注册',
   noUpload: '照片不会上传',
-  templatesHeading: '5 种模板',
+  templatesHeading: `${TEMPLATE_IDS.length} 种模板`,
   swipeMore: '左右滑看更多',
   templateFlash: '快闪',
   templatePolaroid: '拍立得',
   templateFilm: '胶片',
   templateGrid: '九宫格',
   templateMonths: '十二个月',
-  stepPick: '选 6–30 张',
+  stepPick: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张`,
   stepPreview: '马上看到成品',
   stepSave: '存进相册',
   pickFromAlbum: '从相册选照片',
@@ -26,20 +30,20 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   preparingPrivacy: '照片只在这部手机里处理，不会上传',
   preparingHint: '好了会自动打开编辑画面',
   unreadable: '有 {n} 张无法读取，已略过',
-  truncated: '已保留前 30 张',
+  truncated: `已保留前 ${MAX_PHOTOS} 张`,
 
   photos: '照片',
   photosCount: '{n} 张',
   photoCount: '{n} 张照片',
-  length: '约 {n} 秒 · 720p',
-  atLeast: '至少要 6 张',
+  length: `约 {n} 秒 · ${EXPORT_SIZE.width}p`,
+  atLeast: `至少要 ${MIN_PHOTOS} 张`,
   needMore: '还差 {n} 张',
   needMoreToPreview: '再选 {n} 张就能预览',
-  range: '至少 6 张，最多 30 张',
+  range: `至少 ${MIN_PHOTOS} 张，最多 ${MAX_PHOTOS} 张`,
   pickMore: '再选照片',
   addPhotos: '加照片',
   sheetDone: '完成',
-  sheetHint: '长按拖动排序 · 点一张写一句话 · 至少 6 张',
+  sheetHint: `长按拖动排序 · 点一张写一句话 · 至少 ${MIN_PHOTOS} 张`,
   removePhoto: '删除第 {n} 张',
   writeCaption: '第 {n} 张，写一句话',
   captionHeading: '第 {n} 张 · 写一句话',
@@ -69,7 +73,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   dontSwitch: '先别切到别的 App',
 
   videoReady: '视频做好了',
-  quality: '720p · {n} 秒',
+  quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '保存到相册',
   downloadFile: '下载视频文件',
   shared: '已分享',
@@ -91,8 +95,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   unsupportedTitle: '这个浏览器无法制作视频',
   unsupportedBody: '请复制网址，改用下面任一个浏览器打开：',
   supportedIos: 'iPhone、iPad：Safari（iOS 16.4 以上）',
-  supportedAndroid: 'Android：Chrome 94 以上',
-  supportedDesktop: '电脑：Chrome 94 或 Firefox 130 以上',
+  supportedAndroid: 'Android：Chrome 111 以上',
+  supportedDesktop: '电脑：Chrome 111 或 Firefox 130 以上',
 
   monthNames: '1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月',
   videoTitle: `${YEAR}`,
@@ -106,6 +110,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   inAppSteps: '这里可能没办法把视频存进相册。点右上角 ⋯ → 用浏览器打开，改用 Safari 或 Chrome 继续。',
   inAppOpenExternal: '用浏览器打开',
   inAppStay: '继续在这里做',
+  inAppDoneNote: '视频不会带过去，换浏览器后要重选照片。',
+  inAppShareFailed: '分享没有成功。这个 App 里可能也下载不了，请改用 Safari 或 Chrome 打开。',
   homeSheetTitle: '添加到主屏幕，记录不会丢',
   homeSheetBody: '记录只存在这台设备的这个浏览器里。超过 7 天没回来，Safari 会清掉它，添加到主屏幕就不会。',
   homeSheetStepShare: '点下方的「分享」',
@@ -129,6 +135,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   historyHowToAdd: '怎么添加到主屏幕？',
   historyUnavailable: '这个浏览器没办法保存记录，视频照样可以做。',
   historyOpenFailed: '这条记录打不开。',
+  historyDeleteFailed: '没能删除，这条记录还在。请再试一次。',
   historyNotSavedFull: '视频已做好，记录已满，这次没有存进记录。',
   historyNotSaved: '视频已做好，但这次没能存进记录。',
 };

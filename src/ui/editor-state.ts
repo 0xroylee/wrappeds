@@ -203,10 +203,8 @@ export function buildScene(
       id,
       aspect: width / height,
       caption,
-      takenAt: null,
     })),
     seed: state.seed,
-    locale,
     strings: words.strings,
     fontStack: words.fontStack,
   };

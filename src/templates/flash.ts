@@ -27,8 +27,6 @@ function cutAt(frame: number, scene: Scene) {
 
 export const flash: Template = {
   id: 'flash',
-  showsCaptions: false,
-  maxLPerFrame: 2,
   frames,
   durationFor: (n) => frames(n) / FPS,
   assetsAt(frame, scene) {

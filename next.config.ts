@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Stops `next dev` from writing AGENTS.md into the repository.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  // With a root layout per language, the 404 page has none to sit in.
+  experimental: { agentUpgrade: false, globalNotFound: true },
 };
 
 export default nextConfig;

@@ -18,13 +18,13 @@ function Mark() {
   );
 }
 
-function LanguageSwitch({ locale }: { locale: Locale }) {
+function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
   const options = [
     { id: 'zh-Hant', href: '/', label: '繁' },
     { id: 'zh-Hans', href: '/zh-cn', label: '简' },
   ] as const;
   return (
-    <nav aria-label="Language" className="flex rounded-2xl bg-fill p-0.5 text-[13px] font-semibold">
+    <nav aria-label={t.language} className="flex rounded-2xl bg-fill p-0.5 text-[13px] font-semibold">
       {options.map(({ id, href, label }) => (
         <a
           key={id}
@@ -76,7 +76,7 @@ export default function HomeScreen({
           <Mark />
           {BRAND}
         </p>
-        <LanguageSwitch locale={locale} />
+        <LanguageSwitch t={t} locale={locale} />
       </header>
 
       <h1 className="px-4 pt-4 text-[30px] tall:pt-6 leading-[1.22] font-extrabold tracking-tight text-balance whitespace-pre-line">

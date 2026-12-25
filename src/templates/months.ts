@@ -31,8 +31,6 @@ function pageAt(frame: number, scene: Scene) {
 
 export const months: Template = {
   id: 'months',
-  showsCaptions: true,
-  maxLPerFrame: 1,
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene) {

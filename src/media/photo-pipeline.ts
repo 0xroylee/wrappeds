@@ -1,3 +1,4 @@
+import { untilAborted } from '../core/abort';
 import { MAX_PHOTOS } from '../core/timeline';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
@@ -17,7 +18,8 @@ export class PhotoDecodeError extends Error {
   }
 }
 
-export type IngestResult = { added: PhotoAsset[]; failed: PhotoDecodeError[]; truncated: number };
+/** The photos themselves arrive one by one through `onProgress`. */
+export type IngestResult = { failed: PhotoDecodeError[]; truncated: number };
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 
@@ -111,13 +113,13 @@ export async function ingestFiles(
   },
 ): Promise<IngestResult> {
   const batch = files.slice(0, Math.max(0, MAX_PHOTOS - existingCount));
-  const result: IngestResult = { added: [], failed: [], truncated: files.length - batch.length };
+  const result: IngestResult = { failed: [], truncated: files.length - batch.length };
   for (const [index, file] of batch.entries()) {
     signal.throwIfAborted();
     let asset: PhotoAsset | null = null;
     try {
-      asset = await toAsset(file);
-      result.added.push(asset);
+      // A decode may never settle, so cancel does not wait for it.
+      asset = await untilAborted(toAsset(file), signal);
     } catch (error) {
       result.failed.push(new PhotoDecodeError(file.name, error));
     }

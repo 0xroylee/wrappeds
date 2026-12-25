@@ -1,14 +1,16 @@
+import { untilAborted } from '../core/abort';
+import { EXPORT_SIZE } from '../core/export-size';
 import { FPS } from '../core/timeline';
 import { renderFrame } from '../render/compositor';
 import { type AssetProvider, type Scene, STAGE, type Template } from '../templates/contract';
 import { detectFullRange, labelColorRange } from './color-range';
-import { EXPORT_SIZE, openEncoder } from './encoder';
+import { discardEncoder, openEncoder } from './encoder';
 
-export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'no-avc';
+export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'old-browser' | 'no-avc';
 export type Probe = { ok: true } | { ok: false; reason: UnsupportedReason };
 
 export type ExportOutcome =
-  | { kind: 'ok'; blob: Blob; frames: number; durationSec: number }
+  | { kind: 'ok'; blob: Blob; durationSec: number }
   | { kind: 'cancelled' }
   | { kind: 'unsupported'; reason: UnsupportedReason };
 
@@ -28,12 +30,29 @@ export class EncoderError extends Error {
   }
 }
 
+/** What the code and its styles need beyond WebCodecs. Chrome 111 and Safari 16.4 have all of it. */
+const hasNeededFeatures = () =>
+  typeof Array.prototype.findLast === 'function' &&
+  typeof AbortSignal.prototype.throwIfAborted === 'function' &&
+  typeof CanvasRenderingContext2D.prototype.roundRect === 'function' &&
+  'inert' in HTMLElement.prototype &&
+  typeof Intl.Segmenter === 'function' &&
+  CSS.supports('color', 'color-mix(in oklab, red, blue)');
+
+/** Never rejects. */
 export async function probeExport(): Promise<Probe> {
-  if (!window.isSecureContext) return { ok: false, reason: 'insecure-context' };
-  if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs' };
-  const { canEncodeVideo, Quality } = await import('mediabunny');
-  const ok = await canEncodeVideo('avc', { ...EXPORT_SIZE, quality: new Quality('high'), frameRate: FPS });
-  return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
+  try {
+    if (!window.isSecureContext) return { ok: false, reason: 'insecure-context' };
+    if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs' };
+    if (!hasNeededFeatures()) return { ok: false, reason: 'old-browser' };
+    const { canEncodeVideo, Quality } = await import('mediabunny');
+    const ok = await canEncodeVideo('avc', { ...EXPORT_SIZE, quality: new Quality('high'), frameRate: FPS });
+    return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
+  } catch (error) {
+    // The library did not load, or the browser threw when asked. Either way no video can be made here.
+    console.warn(error);
+    return { ok: false, reason: 'no-avc' };
+  }
 }
 
 const STALLED = new Error('the encoder stopped answering');
@@ -80,10 +99,9 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress }: ExportRequ
   const scale = EXPORT_SIZE.width / STAGE.width;
   const total = tpl.frames(scene.photos.length);
 
-  let encoder: Awaited<ReturnType<typeof openEncoder>> | undefined;
+  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange));
   try {
-    const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange));
-    encoder = await encoderCall('setup', opening, signal);
+    const encoder = await encoderCall('setup', opening, signal);
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted();
       const lookup = await assets.ensure(tpl.assetsAt(frame, scene), signal);
@@ -93,30 +111,34 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress }: ExportRequ
       onProgress?.(frame + 1, total);
     }
     const blob = await encoderCall('finalize', encoder.finish(), signal);
-    return { kind: 'ok' as const, blob, frames: total, durationSec: total / FPS };
+    return { kind: 'ok' as const, blob, durationSec: total / FPS };
   } catch (error) {
-    // Not awaited: a stalled encoder may never settle.
-    void encoder?.cancel().catch(() => {});
+    // Also when the setup wait gave up, before the encoder arrived.
+    discardEncoder(opening);
     throw error;
   }
 }
 
+/** Every wait in here races the cancel signal, so a cancelled job always ends. */
 export async function exportVideo(request: ExportRequest): Promise<ExportOutcome> {
-  const probe = await probeExport();
-  if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
+  const { signal } = request;
+  try {
+    const probe = await untilAborted(probeExport(), signal);
+    if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
+    await untilAborted(document.fonts.load('400 120px Anton'), signal);
 
-  await document.fonts.load('400 120px Anton');
-  const fullRange = await detectFullRange();
-
-  for (let attempt = 1; ; attempt++) {
-    try {
-      request.signal.throwIfAborted();
-      return await encodeOnce(request, fullRange);
-    } catch (error) {
-      if (request.signal.aborted) return { kind: 'cancelled' };
-      // A stall gets one more try with a fresh encoder.
-      if (attempt > 1 || !(error instanceof EncoderError && error.stalled)) throw error;
-      console.warn(error.message, '- retrying');
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // Inside the loop: an answer the first attempt did not get is asked for again.
+        return await encodeOnce(request, await detectFullRange(signal));
+      } catch (error) {
+        // A stall gets one more try with a fresh encoder.
+        if (signal.aborted || attempt > 1 || !(error instanceof EncoderError && error.stalled)) throw error;
+        console.warn(error.message, '- retrying');
+      }
     }
+  } catch (error) {
+    if (signal.aborted) return { kind: 'cancelled' };
+    throw error;
   }
 }

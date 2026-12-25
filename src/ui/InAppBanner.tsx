@@ -17,7 +17,16 @@ const appName = (app: InApp, t: Dictionary) =>
   })[app];
 
 /** Inside another app's browser the video may not save, so say how to leave. The flow stays usable. */
-export default function InAppBanner({ t, canStay = true }: { t: Dictionary; canStay?: boolean }) {
+export default function InAppBanner({
+  t,
+  canStay = true,
+  note,
+}: {
+  t: Dictionary;
+  canStay?: boolean;
+  /** What else leaving would mean on this screen. */
+  note?: string;
+}) {
   const [found, setFound] = useState<{ app: InApp; href: string } | null>(null);
   useEffect(() => {
     const app = detectInApp(navigator.userAgent);
@@ -34,6 +43,7 @@ export default function InAppBanner({ t, canStay = true }: { t: Dictionary; canS
       </p>
       {/* UNVERIFIED: each app's real menu wording needs a check on a phone, so the steps stay neutral. */}
       <p className="pt-1.5 text-sm leading-relaxed text-neutral-700">{t.inAppSteps}</p>
+      {note && <p className="pt-1.5 text-sm leading-relaxed font-semibold">{note}</p>}
       <div className="flex flex-wrap items-center gap-2 pt-3">
         {found.app === 'line' && (
           <a href={lineExternalUrl(found.href)} className={`${button} bg-black text-white`}>
