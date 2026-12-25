@@ -74,6 +74,17 @@ const done = (page: Page) => page.getByRole('heading', { name: '影片做好了'
 const downloadLink = (page: Page) => page.getByRole('link', { name: '下載影片檔' });
 const alert = (page: Page) => page.getByRole('alertdialog');
 
+/** Every count the page sends from here on, as the parsed body. */
+function watchCounts(page: Page) {
+  const sent: unknown[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/count') sent.push(JSON.parse(request.postData() ?? 'null'));
+  });
+  return sent;
+}
+
+const COUNT = { v: 1, res: 720, tpl: 'flash', n: 6, loc: 'zh-Hant' };
+
 async function openEditor(page: Page) {
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page));
@@ -101,14 +112,19 @@ test('shows rising progress in the button slot, keeps the screen awake, and ends
       if (text) log.percents.push(parseInt(text, 10));
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
+  const sent = watchCounts(page);
   await openEditor(page);
   const slot = await make(page).boundingBox();
+  const answered = page.waitForResponse('**/api/count');
   await make(page).click();
 
   await expect(page.getByRole('progressbar')).toBeVisible();
   expect(await page.getByRole('progressbar').boundingBox()).toEqual(slot);
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('720p · 10 秒')).toBeVisible();
+  // The real Worker took it.
+  expect((await answered).status()).toBe(204);
+  expect(sent).toEqual([COUNT]);
 
   const log = await page.evaluate(
     () => (window as unknown as { __log: { requested: number; released: number; percents: number[] } }).__log,
@@ -124,6 +140,8 @@ test('shows rising progress in the button slot, keeps the screen awake, and ends
   await expect(page.getByText('6 張照片')).toBeVisible();
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  // One more for the second video, and none for going back and forth.
+  await expect.poll(() => sent).toEqual([COUNT, COUNT]);
   await page.getByRole('button', { name: '做新的' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
@@ -144,6 +162,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await injectFaults(page, { stall: 1 });
   let downloads = 0;
   page.on('download', () => downloads++);
+  const sent = watchCounts(page);
   await openEditor(page);
   await make(page).click();
   // Stuck: the number has stopped moving.
@@ -157,11 +176,14 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await expect(make(page)).toBeEnabled({ timeout: 2000 });
   await expect(alert(page)).toHaveCount(0);
   await expect(downloadLink(page)).toHaveCount(0);
+  expect(sent).toEqual([]);
 
   // The next job works.
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   expect(downloads).toBe(0);
+  // Only the finished job is counted.
+  await expect.poll(() => sent).toEqual([COUNT]);
 });
 
 test('retries a stalled encoder once with a fresh one', async ({ page }) => {
@@ -206,10 +228,12 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
     });
   });
   await injectFaults(page, { throwAtFrame: 40 });
+  const sent = watchCounts(page);
   await openEditor(page);
   await make(page).click();
 
   await expect(alert(page)).toContainText('這次沒做成功');
+  expect(sent).toEqual([]);
   // A thrown error is not retried by itself, so the text does not say it was.
   await expect(alert(page)).not.toContainText('自動重試');
   expect((await counts(page)).encoders).toBe(1);
@@ -221,6 +245,7 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
 
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  await expect.poll(() => sent).toEqual([COUNT]);
 });
 
 test('"try again" in the alert starts a new export', async ({ page }) => {
@@ -229,6 +254,21 @@ test('"try again" in the alert starts a new export', async ({ page }) => {
   await make(page).click();
   await page.getByRole('button', { name: '再試一次' }).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
+});
+
+test('still finishes the export when the counter answers 500', async ({ page }) => {
+  // Without beacons the client falls back to `fetch`, which every engine lets a test answer.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'sendBeacon', { value: () => false }));
+  await page.route('**/api/count', (route) => route.fulfill({ status: 500 }));
+  const sent = watchCounts(page);
+  await openEditor(page);
+  const answered = page.waitForResponse('**/api/count');
+  await make(page).click();
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  expect((await answered).status()).toBe(500);
+  await expect(downloadLink(page)).toBeVisible();
+  await expect(alert(page)).toHaveCount(0);
+  expect(sent).toEqual([COUNT]);
 });
 
 test('shows the unsupported screen without VideoEncoder', async ({ page }) => {

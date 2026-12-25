@@ -7,6 +7,7 @@ import { BitmapCache } from '../media/bitmap-cache';
 import { detectFullRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
+import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { templates } from '../templates/registry';
 import { buildScene, initialState, reducer } from './editor-state';
@@ -142,6 +143,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       if (outcome.kind === 'ok') {
         const result = { blob: outcome.blob, url: URL.createObjectURL(outcome.blob), seconds: outcome.durationSec };
         dispatch({ type: 'exportSucceeded', result });
+        reportExport({ tpl: scene.templateId, n: scene.photos.length, loc: locale });
       } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported' });
     } catch (error) {
       if (controller.signal.aborted) return;

@@ -2,20 +2,22 @@ import { type Ctx2D, STAGE } from '../templates/contract';
 
 export function drawWatermark(ctx: Ctx2D, text: string): void {
   ctx.save();
-  ctx.globalAlpha = 0.7;
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = 'transparent';
   ctx.font = '600 28px system-ui, sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
+  const right = STAGE.width - 38;
+  const baseline = STAGE.height - 32;
+  const width = ctx.measureText(text).width;
+  // A dark pill keeps the white letters readable on the light templates.
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(right - width - 14, baseline - 31, width + 28, 43, 21.5);
+  ctx.fill();
+  ctx.globalAlpha = 0.9;
   ctx.fillStyle = '#fff';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-  ctx.shadowBlur = 6;
-  // A dark edge keeps the white letters legible on the light templates.
-  ctx.lineWidth = 5;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.strokeText(text, STAGE.width - 32, STAGE.height - 32);
-  ctx.shadowColor = 'transparent';
-  ctx.fillText(text, STAGE.width - 32, STAGE.height - 32);
+  ctx.fillText(text, right, baseline);
   ctx.restore();
 }

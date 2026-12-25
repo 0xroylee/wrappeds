@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "preview": "WRANGLER_SEND_METRICS=false wrangler dev --port ${E2E_PORT:-4317} --ip 127.0.0.1",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc -p worker",
     "e2e": "playwright test",
     "verify": "bun run typecheck && bun run build && bun run e2e"
   },
