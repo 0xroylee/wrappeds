@@ -233,6 +233,17 @@ textarea:focus-visible {
     #0a0c10;
   color: var(--color-cream);
 }
+/* Beside the column of a wide window, a little more of the dusk: the stars across the top and a wider glow. */
+@media (min-width: 1024px) {
+  .dusk-editor {
+    background:
+      url('/art/desk-stars.webp') top center / 1440px 360px no-repeat,
+      url('/art/editor-stars.webp') bottom center / 390px 264px no-repeat,
+      radial-gradient(75% 60% at 50% 108%, rgb(241 168 116 / 0.34), rgb(122 83 129 / 0.56) 32%, rgb(42 60 91 / 0.42) 62%, rgb(11 38 36 / 0) 88%),
+      radial-gradient(70% 40% at 50% -6%, rgb(17 51 50 / 0.8), rgb(11 38 36 / 0) 72%),
+      #0a0c10;
+  }
+}
 .dusk-box {
   background: linear-gradient(#113332, #2a3c5b 55%, #57457a);
 }
