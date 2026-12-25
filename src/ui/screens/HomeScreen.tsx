@@ -50,12 +50,27 @@ function useCovering() {
   const marker = useRef<HTMLDivElement>(null);
   const [covering, setCovering] = useState(false);
   useEffect(() => {
+    const node = marker.current!;
     const observer = new IntersectionObserver(
-      ([entry]) => setCovering(!entry!.isIntersecting && entry!.boundingClientRect.top > 0),
+      (entries) => {
+        const { isIntersecting, boundingClientRect } = entries.at(-1)!;
+        setCovering(!isIntersecting && boundingClientRect.top > 0);
+      },
       { rootMargin: '0px 0px -72px' },
     );
-    observer.observe(marker.current!);
-    return () => observer.disconnect();
+    // An observer reports only a change, and a resize can take the marker from where it does not count (no box on the
+    // wide page, or scrolled past) to below the button with no change in between. So it is asked afresh: a turned
+    // tablet, a zoom, a resized window.
+    const askAfresh = () => {
+      observer.unobserve(node);
+      observer.observe(node);
+    };
+    observer.observe(node);
+    addEventListener('resize', askAfresh);
+    return () => {
+      removeEventListener('resize', askAfresh);
+      observer.disconnect();
+    };
   }, []);
   return [marker, covering] as const;
 }

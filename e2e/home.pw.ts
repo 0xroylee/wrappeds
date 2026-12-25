@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { hold, installHolds } from './helpers/hold';
+import { copyRecord } from './helpers/stored';
 
 /** The home page: the pick button that floats over a long page, and the template cards. */
 
@@ -108,45 +109,67 @@ for (const [name, userAgent, windows] of [
   });
 }
 
+/** Eight videos in the history, the home page on screen. */
+async function longHistory(page: Page) {
+  await page.goto('/');
+  await pickPhotos(page, await makePhotos(page, SMALL));
+  await page.getByRole('button', { name: '製作影片' }).click();
+  await page.getByRole('button', { name: '做新的' }).click({ timeout: 90_000 });
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  // Seven more like it.
+  await copyRecord(page, 7);
+  await page.reload();
+  await expect(page.getByTestId('history-row')).toHaveCount(8);
+}
+
+const toFoot = (page: Page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+
 test.describe('with a long history', () => {
   test.use({ userAgent: SAFARI });
   test('the pick button has a backdrop over the list', async ({ page }) => {
-    await page.goto('/');
-    await pickPhotos(page, await makePhotos(page, SMALL));
-    await page.getByRole('button', { name: '製作影片' }).click();
-    await page.getByRole('button', { name: '做新的' }).click({ timeout: 90_000 });
-    await expect(page.getByTestId('history-row')).toHaveCount(1);
-    // Seven more like it.
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          const open = indexedDB.open('pw1');
-          open.onsuccess = () => {
-            const tx = open.result.transaction(['projects', 'photos'], 'readwrite');
-            const projects = tx.objectStore('projects');
-            const photos = tx.objectStore('photos');
-            const made = projects.getAll();
-            made.onsuccess = () => {
-              const all = photos.getAll();
-              all.onsuccess = () => {
-                for (let i = 1; i <= 7; i++) {
-                  projects.put({ ...made.result[0], id: `copy-${i}`, updatedAt: made.result[0].updatedAt - i });
-                  for (const row of all.result) photos.put({ ...row, projectId: `copy-${i}` });
-                }
-              };
-            };
-            tx.oncomplete = () => resolve();
-          };
-        }),
-    );
     await page.setViewportSize({ width: 390, height: 664 });
-    await page.reload();
-    await expect(page.getByTestId('history-row')).toHaveCount(8);
+    await longHistory(page);
     await expectPickBar(page, 'history 390×664', true);
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await toFoot(page);
     await expectPickBar(page, 'history 390×664, scrolled to the foot', false);
   });
 });
+
+/** A window to go to, whether to scroll to the page's foot there before leaving it, and what is expected on it. */
+type Step = readonly [width: number, height: number, covers: boolean, leaveAtFoot?: boolean];
+
+for (const [name, userAgent, history, steps] of [
+  [
+    'with a long history',
+    SAFARI,
+    true,
+    // A wide window zoomed to 200%, a turned tablet, a resized desktop window, and each the other way round.
+    [[1440, 900, false], [720, 450, true], [1440, 900, false, true], [375, 500, true], [1112, 834, false], [834, 1112, false], [390, 664, true]],
+  ],
+  [
+    'inside Threads',
+    THREADS,
+    false,
+    [[1440, 900, false], [390, 700, true], [1280, 600, false], [375, 600, true], [390, 844, false], [700, 390, true]],
+  ],
+] as const satisfies readonly (readonly [string, string, boolean, readonly Step[]])[]) {
+  test.describe(name, () => {
+    test.use({ userAgent });
+    test('the backdrop follows the window from wide to narrow and back', async ({ page }) => {
+      // Only resized, never scrolled in between: the backdrop must not wait for a scroll.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      if (history) await longHistory(page);
+      else await page.goto('/');
+      for (const [width, height, covers, leaveAtFoot] of steps) {
+        await page.setViewportSize({ width, height });
+        const where = `${name}, to ${width}×${height}`;
+        await expect.poll(() => backdrop(page).isVisible(), { message: where }).toBe(covers);
+        if (covers) expect((await pickBar(page)).reaches, `${where}: words under the button`).toBe(true);
+        if (leaveAtFoot) await toFoot(page);
+      }
+    });
+  });
+}
 
 test('the wide page has a button in its own place and no backdrop', async ({ page }) => {
   await page.goto('/');
