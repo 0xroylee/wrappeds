@@ -5,7 +5,7 @@ export function ExportOverlay({ t, percent }: { t: Dictionary; percent: number }
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 text-center">
       {/* The invisible widest value reserves the width, so nothing shifts while counting. */}
-      <p className="grid text-[54px] font-extrabold tracking-tight tabular-nums">
+      <p className="grid font-serif text-[64px] tabular-nums">
         <span aria-hidden="true" className="invisible col-start-1 row-start-1">
           100%
         </span>
@@ -13,7 +13,7 @@ export function ExportOverlay({ t, percent }: { t: Dictionary; percent: number }
           {percent}%
         </span>
       </p>
-      <h1 className="mt-1 text-base font-bold">{t.exporting}</h1>
+      <h1 className="mt-1 font-hand text-lg font-medium">{t.exporting}</h1>
       <p className="mt-1.5 text-[13px] leading-normal text-white/80">
         {t.keepOpen}
         <br />
@@ -36,7 +36,7 @@ export function ExportBar({ t, percent, onCancel }: { t: Dictionary; percent: nu
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="relative grid h-11.5 w-37 place-items-center overflow-hidden rounded-full bg-neutral-700 text-[15px] font-bold"
+        className="relative grid h-11.5 w-37 place-items-center overflow-hidden rounded-full bg-cream/70 text-[15px] font-bold text-ink"
       >
         <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
         <span className="relative">{t.making}</span>

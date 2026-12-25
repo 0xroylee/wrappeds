@@ -110,6 +110,18 @@ section:lang(zh-Hans) {
     --horizon: 0.65;
   }
 }
+@media (min-width: 1024px) {
+  .sky {
+    background:
+      url('/art/grain.webp') 0 0 / 96px 96px,
+      radial-gradient(42% 234px at 50% calc(100% + 15px), rgb(255 216 150 / 0.92), rgb(248 176 122 / 0.5) 40%, rgb(240 150 120 / 0) 74%),
+      linear-gradient(
+        #0b2624, #113332 126px, #19394a 270px, #2a3c5b calc(100% - 444px), #3c3f69 calc(100% - 336px),
+        #544479 calc(100% - 237px), #6c4b7c calc(100% - 165px), #9a5d80 calc(100% - 102px), #d38279 calc(100% - 48px),
+        #f1aa74 calc(100% - 12px), #f6c27a
+      );
+  }
+}
 .ground {
   position: relative;
   background: var(--color-navy);
@@ -137,6 +149,12 @@ section:lang(zh-Hans) {
   .meadow .left,
   .meadow .right { width: 84px; }
 }
+@media (min-width: 1024px) {
+  /* No wider than the margin beside the 780px card row, nor so tall on a low window that they reach the stars. */
+  .meadow .left,
+  .meadow .right { width: clamp(132px, min(50vw - 380px, 40vh), 340px); }
+}
+
 /* The sheet over the finished video, the Home Screen dialog. */
 .dusk-sheet {
   background: linear-gradient(#123534, #1b3a4a 34%, #2c3d5c 68%, #3d3f69);
@@ -161,6 +179,47 @@ section:lang(zh-Hans) {
     #0a0c10;
   color: var(--color-cream);
 }
+.dusk-box {
+  background: linear-gradient(#113332, #2a3c5b 55%, #57457a);
+}
+
+/* The preview's scrubber, amber up to where the video is. Drawn here because WebKit ignores `accent-color`. */
+.scrubber {
+  appearance: none;
+  background: transparent;
+}
+.scrubber::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--color-accent) var(--played), rgb(255 255 255 / 0.35) var(--played));
+}
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: var(--color-cream);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.scrubber::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.35);
+}
+.scrubber::-moz-range-progress {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.scrubber::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-cream);
+}
+
 /* ---------- home ---------- */
 
 /* The year in the headline, with the crayon lines under it. */
@@ -186,6 +245,9 @@ section:lang(zh-Hans) {
 :root { --card: 96px; }
 @media (min-height: 701px) {
   :root { --card: 118px; }
+}
+@media (min-width: 1024px) {
+  :root { --card: 140px; }
 }
 .template-card { width: var(--card); }
 .template-thumb {
@@ -226,6 +288,17 @@ section:lang(zh-Hans) {
   height: 100%;
   object-fit: cover;
   pointer-events: none;
+}
+
+/* On the wide page the three steps are one line, a small star between them. */
+@media (min-width: 1024px) {
+  .step + .step::before {
+    content: '✦';
+    margin-right: 14px;
+    color: var(--color-accent);
+    font-size: 12px;
+    opacity: 0.7;
+  }
 }
 
 /* The failed alert grows into place. */

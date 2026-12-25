@@ -215,6 +215,13 @@ test('the words of the home page stand out from the sky', async ({ page }) => {
   await expectReadable(page, homeParts(page));
 });
 
+test('and on a wide screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(pickButton(page)).toBeEnabled();
+  await expectReadable(page, homeParts(page));
+});
+
 test('the words around the history list stand out too', async ({ page }, testInfo) => {
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page, SMALL));

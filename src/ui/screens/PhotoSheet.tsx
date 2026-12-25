@@ -21,7 +21,7 @@ const IMAGE = 'size-full rounded-lg object-cover outline-1 -outline-offset-1 out
 
 function Badge({ number }: { number: number }) {
   return (
-    <span className="pointer-events-none absolute top-1 right-1 grid size-5.5 place-items-center rounded-full bg-accent text-xs font-bold text-white tabular-nums ring-[1.5px] ring-white">
+    <span className="pointer-events-none absolute top-1 right-1 grid size-5.5 place-items-center rounded-full bg-accent text-xs font-bold text-ink tabular-nums ring-[1.5px] ring-white">
       {number}
     </span>
   );

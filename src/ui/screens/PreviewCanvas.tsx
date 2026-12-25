@@ -94,7 +94,8 @@ export default function PreviewCanvas({
             setPlaying(false);
             player.current!.seek(Number(event.target.value));
           }}
-          className="h-11 min-w-0 flex-1 accent-white opacity-80"
+          className="scrubber h-11 min-w-0 flex-1"
+          style={{ '--played': `${(Math.min(frame, total - 1) / (total - 1)) * 100}%` } as React.CSSProperties}
         />
       </div>
     </>
