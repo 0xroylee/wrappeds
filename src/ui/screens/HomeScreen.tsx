@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { BRAND, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
@@ -41,6 +41,25 @@ const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, 
 const CARD_ROW =
   'tablet:w-[min(100vw,calc(var(--card)*5+88px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*5+80px)]';
 
+/**
+ * Whether the page's content reaches under the sticky pick button: the marker at the content's end is then below the
+ * button's top, which is 72px above the foot of the window (`bottom-4` and `h-14`). A button that floats over the
+ * empty room above the flowers covers nothing.
+ */
+function useCovering() {
+  const marker = useRef<HTMLDivElement>(null);
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => setCovering(!entry!.isIntersecting && entry!.boundingClientRect.top > 0),
+      { rootMargin: '0px 0px -72px' },
+    );
+    observer.observe(marker.current!);
+    return () => observer.disconnect();
+  }, []);
+  return [marker, covering] as const;
+}
+
 export default function HomeScreen({
   t,
   locale,
@@ -58,6 +77,7 @@ export default function HomeScreen({
   history: ReactNode;
   notice: string | null;
 }) {
+  const [contentEnd, covering] = useCovering();
   const steps = [
     ['pick', t.stepPick],
     ['preview', t.stepPreview],
@@ -190,12 +210,21 @@ export default function HomeScreen({
         ))}
       </ol>
 
+      <div ref={contentEnd} aria-hidden="true" className="desk:hidden" />
+
       {/* At least the flowers' height, less the button and its margin, so no words end up among them. On the wide
           page, as high as the horizon's glow, so the card names stay above it. */}
       <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-25 desk:order-4 desk:min-h-[calc(var(--horizon)*130px)]" />
 
       {/* Sticky, so a long list never takes the button out of reach. */}
-      <div className="sticky bottom-4 z-20 mb-6 flex justify-center tall:mb-13.5 desk:static desk:order-1 desk:mt-7.5 desk:mb-0 short-desk:mt-4">
+      <div className="pick-bar sticky bottom-4 z-20 flex justify-center desk:static desk:order-1 desk:mt-7.5 short-desk:mt-4">
+        {/* While the page's content is under the button, it fades out there, as under a bottom bar. Solid from above
+            the button to past the foot of the window, and it takes the taps meant for what it hides. */}
+        <div
+          aria-hidden="true"
+          data-testid="pick-backdrop"
+          className={`absolute -top-8 -bottom-5 left-1/2 w-[calc(100vw+4px)] -translate-x-1/2 bg-[linear-gradient(transparent,var(--color-navy)_28px)] desk:hidden ${covering ? '' : 'invisible'}`}
+        />
         <button
           type="button"
           disabled={!ready}
@@ -206,6 +235,8 @@ export default function HomeScreen({
           {t.pickFromAlbum}
         </button>
       </div>
+      {/* The room kept under the button. A spacer, so that the sticky box is the button's own. */}
+      <div aria-hidden="true" className="h-6 shrink-0 tall:h-13.5 desk:hidden" />
     </DuskPage>
   );
 }

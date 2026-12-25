@@ -63,10 +63,11 @@ export async function textContrast(page: Page, root = 'body'): Promise<Measured[
   const measured: Measured[] = [];
   while (pending.size > 0) {
     const [first] = pending;
-    await page.evaluate(
-      (id) => document.querySelector(`[data-contrast="${id}"]`)!.scrollIntoView({ block: 'center', inline: 'center' }),
-      first!,
-    );
+    await page.evaluate(async (id) => {
+      document.querySelector(`[data-contrast="${id}"]`)!.scrollIntoView({ block: 'center', inline: 'center' });
+      // The page answers a scroll a frame later, the home page with the backdrop under its pick button.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, first!);
     const found = await page.evaluate(
       ({ ids, first }) => {
         const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;

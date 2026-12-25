@@ -1,0 +1,212 @@
+import { expect, type Page, test } from '@playwright/test';
+import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { hold, installHolds } from './helpers/hold';
+
+/** The home page: the pick button that floats over a long page, and the template cards. */
+
+let pageErrors: Error[];
+
+test.beforeEach(async ({ page }) => {
+  pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+  // On an iPhone this sheet would cover the home page after the first video.
+  await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+});
+test.afterEach(() => {
+  expect(pageErrors).toEqual([]);
+});
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const SAFARI = `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`;
+const THREADS = `${IPHONE} Mobile/15E148 Barcelona 390.0.0.28.85`;
+
+const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
+const backdrop = (page: Page) => page.getByTestId('pick-backdrop');
+
+/**
+ * Where the pick button is, the words that cross the strip it lies in, and whether any word of the page reaches
+ * under its top, on screen or further down.
+ */
+const pickBar = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.pick-bar')!;
+    const now = bar.querySelector('button')!.getBoundingClientRect();
+    const column = bar.parentElement!;
+    const under: string[] = [];
+    let reaches = false;
+    const walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const element = node.parentElement!;
+      if (!node.textContent!.trim() || bar.contains(element)) continue;
+      if (!element.checkVisibility({ visibilityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const lines = [...range.getClientRects()].filter((line) => line.right > 0 && line.left < innerWidth);
+      if (lines.some((line) => line.bottom > now.top)) reaches = true;
+      if (lines.some((line) => line.bottom > now.top && line.top < now.bottom)) under.push(node.textContent!.trim());
+    }
+    return { reaches, top: now.top, under };
+  });
+
+/** Whether anything of the page shows in the strip from the button's top to the foot of the window. */
+async function hidesThePage(page: Page, top: number) {
+  const { width, height } = page.viewportSize()!;
+  // Short of the very last row: at Pixel 7's 2.625 pixels per point it is half outside the window.
+  const clip = { x: 0, y: Math.ceil(top), width, height: height - Math.ceil(top) - 1 };
+  const shoot = () => page.screenshot({ clip, animations: 'disabled' });
+  const shown = await shoot();
+  const off = await page.addStyleTag({
+    content: '.sky > div:first-child > :not(.pick-bar), .meadow, .ground > * { visibility: hidden !important; }',
+  });
+  const bare = await shoot();
+  await off.evaluate((style) => (style as Element).remove());
+  return shown.equals(bare);
+}
+
+/** The rule at one window: words under the button have the backdrop over them; with none there, it is not drawn. */
+async function expectPickBar(page: Page, where: string, covers: boolean) {
+  await expect(pickButton(page)).toBeEnabled();
+  await expect.poll(async () => (await pickBar(page)).reaches, { message: `${where}: words under the button` }).toBe(covers);
+  const bar = await pickBar(page);
+  console.log(`pick bar (${test.info().project.name}) ${where}: covers ${bar.reaches}, words in its strip ${bar.under.length}`);
+  if (!covers) {
+    await expect(backdrop(page), where).toBeHidden();
+    expect(bar.under, `${where}: words beside the button`).toEqual([]);
+    return;
+  }
+  await expect(backdrop(page), where).toBeVisible();
+  const box = (await backdrop(page).boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(box.x, `${where}: the backdrop starts at the left edge`).toBeLessThanOrEqual(0);
+  expect(box.x + box.width, `${where}: and reaches the right one`).toBeGreaterThanOrEqual(width);
+  expect(box.y, `${where}: it starts above the button`).toBeLessThan(bar.top);
+  expect(box.y + box.height, `${where}: and reaches the foot of the window`).toBeGreaterThanOrEqual(height);
+  expect(await hidesThePage(page, bar.top), `${where}: nothing shows through under the button`).toBe(true);
+}
+
+/** Width, height, and whether the page's words reach under the button there. */
+type Window = readonly [number, number, boolean];
+
+for (const [name, userAgent, windows] of [
+  ['inside Threads', THREADS, [[390, 700, true], [375, 600, true], [390, 844, false]]],
+  ['in Safari', SAFARI, [[375, 500, true], [390, 664, false], [390, 844, false]]],
+] as const satisfies readonly (readonly [string, string, readonly Window[]])[]) {
+  test.describe(name, () => {
+    test.use({ userAgent });
+    test('the pick button has a backdrop only while words are under it', async ({ page }) => {
+      await page.goto('/');
+      for (const [width, height, covers] of windows) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => scrollTo(0, 0));
+        await expectPickBar(page, `${name} ${width}×${height}`, covers);
+        if (!covers) continue;
+        // At the foot of the page the button is back at its own place.
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        await expectPickBar(page, `${name} ${width}×${height}, scrolled to the foot`, false);
+      }
+    });
+  });
+}
+
+test.describe('with a long history', () => {
+  test.use({ userAgent: SAFARI });
+  test('the pick button has a backdrop over the list', async ({ page }) => {
+    await page.goto('/');
+    await pickPhotos(page, await makePhotos(page, SMALL));
+    await page.getByRole('button', { name: '製作影片' }).click();
+    await page.getByRole('button', { name: '做新的' }).click({ timeout: 90_000 });
+    await expect(page.getByTestId('history-row')).toHaveCount(1);
+    // Seven more like it.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open('pw1');
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['projects', 'photos'], 'readwrite');
+            const projects = tx.objectStore('projects');
+            const photos = tx.objectStore('photos');
+            const made = projects.getAll();
+            made.onsuccess = () => {
+              const all = photos.getAll();
+              all.onsuccess = () => {
+                for (let i = 1; i <= 7; i++) {
+                  projects.put({ ...made.result[0], id: `copy-${i}`, updatedAt: made.result[0].updatedAt - i });
+                  for (const row of all.result) photos.put({ ...row, projectId: `copy-${i}` });
+                }
+              };
+            };
+            tx.oncomplete = () => resolve();
+          };
+        }),
+    );
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.reload();
+    await expect(page.getByTestId('history-row')).toHaveCount(8);
+    await expectPickBar(page, 'history 390×664', true);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expectPickBar(page, 'history 390×664, scrolled to the foot', false);
+  });
+});
+
+test('the wide page has a button in its own place and no backdrop', async ({ page }) => {
+  await page.goto('/');
+  await expect(pickButton(page)).toBeEnabled();
+  for (const [width, height] of [
+    [1024, 600],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(backdrop(page)).toBeHidden();
+    expect(await page.locator('.pick-bar').evaluate((bar) => getComputedStyle(bar).position)).toBe('static');
+  }
+});
+
+const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月'];
+const card = (page: Page, name: string) => page.getByRole('button', { name: `用${name}模板選照片` });
+const chosen = (page: Page) => page.getByRole('group', { name: '模板' }).locator('[aria-pressed="true"]');
+
+async function leave(page: Page) {
+  await page.getByRole('button', { name: '回首頁' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '回首頁' }).click();
+}
+
+test('a template card opens the picker and the editor starts with that template', async ({ page }) => {
+  await page.goto('/');
+  const photos = await makePhotos(page, SMALL);
+  const cards = page.getByTestId('template-card');
+  // The badge says how long, and no longer looks like something to play.
+  await expect(cards.locator('svg[data-icon]')).toHaveCount(0);
+  await expect(cards).toContainText(NAMES.map(() => /0:\d\d/));
+
+  for (const name of NAMES) {
+    await pickPhotos(page, photos, `用${name}模板選照片`);
+    await expect(chosen(page)).toHaveText(new RegExp(`${name}$`));
+    await leave(page);
+  }
+  // The main button keeps the default.
+  await pickPhotos(page, photos);
+  await expect(chosen(page)).toHaveText(/快閃$/);
+});
+
+test('a card whose photos were cancelled leaves the default for the main button', async ({ page }) => {
+  await installHolds(page);
+  await page.goto('/');
+  const photos = await makePhotos(page, SMALL);
+  await hold(page, 'reading');
+  await pickPhotos(page, photos, '用拍立得模板選照片');
+  await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
+  await page.getByRole('button', { name: '取消' }).click();
+  await hold(page, null);
+  await pickPhotos(page, photos);
+  await expect(chosen(page)).toHaveText(/快閃$/);
+});
+
+test('a template card answers the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await expect(card(page, '底片')).toBeEnabled();
+  await card(page, '底片').focus();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Enter');
+  await (await chooser).setFiles(await makePhotos(page, SMALL));
+  await expect(chosen(page)).toHaveText(/底片$/);
+});
