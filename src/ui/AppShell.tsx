@@ -10,6 +10,7 @@ import { ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { templates } from '../templates/registry';
+import AlertDialog, { ALERT_ROW } from './AlertDialog';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
@@ -31,6 +32,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [titleOpen, setTitleOpen] = useState(false);
+  /** The close button, while the question it asks is up. */
+  const [leaving, setLeaving] = useState<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
@@ -197,10 +200,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
-  function close() {
-    if (window.confirm(t.confirmDiscard)) startOver();
-  }
-
   // Photos being added count after the ones already there.
   const before = state.photos.length;
 
@@ -264,13 +263,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
-              covered={sheetOpen || titleOpen || state.failure !== null}
+              covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
               percent={state.phase === 'exporting' ? state.percent : null}
               onAdd={pick}
               onOpenPhotos={() => setSheetOpen(true)}
               onEditTitle={() => setTitleOpen(true)}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
-              onClose={close}
+              onClose={setLeaving}
               onMake={make}
               onCancel={cancelExport}
             />
@@ -331,6 +330,25 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onRetry={make}
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
+          )}
+          {state.phase === 'edit' && leaving && (
+            <AlertDialog title={t.confirmDiscard} trigger={leaving} onCancel={() => setLeaving(null)}>
+              <div className="grid grid-cols-2 divide-x divide-ink/15">
+                <button type="button" onClick={() => setLeaving(null)} className={ALERT_ROW}>
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeaving(null);
+                    startOver();
+                  }}
+                  className={`${ALERT_ROW} font-bold text-danger`}
+                >
+                  {t.closeEditor}
+                </button>
+              </div>
+            </AlertDialog>
           )}
           <HomeScreenSheet t={t} phase={state.phase} />
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />

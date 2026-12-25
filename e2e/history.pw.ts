@@ -3,6 +3,7 @@ import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
 import { type Stored, stored } from './helpers/stored';
+import { pictureUrls, watchPictureUrls } from './helpers/urls';
 
 let pageErrors: Error[];
 
@@ -30,6 +31,9 @@ const closePhotos = (page: Page) => page.getByRole('dialog', { name: '照片' })
 const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張，寫一句話` });
 const titleField = (page: Page) => page.getByRole('textbox', { name: '標題', exact: true });
 const subtitleField = (page: Page) => page.getByRole('textbox', { name: '副標' });
+/** The answer to the question a delete asks. */
+const answer = (page: Page, choice: '取消' | '刪除') =>
+  page.getByRole('alertdialog').getByRole('button', { name: choice }).click();
 const artifact = (testInfo: TestInfo, name: string) => `artifacts/history/${testInfo.project.name}-${name}.png`;
 
 /** `[id, caption]` of every photo in the sheet, in order. */
@@ -239,21 +243,31 @@ test('deletes a video after asking, and leaves no key of it in either store', as
   } else await expect(howTo).toHaveCount(0);
 
   const remove = page.getByRole('button', { name: '刪除「2026」' });
-  page.once('dialog', (dialog) => void dialog.dismiss());
+  // A bin, not the dots that look like a menu.
+  await expect(remove.locator('svg[data-icon]')).toHaveAttribute('data-icon', 'bin');
   await remove.click();
+  const question = page.getByRole('alertdialog', { name: '刪除這筆紀錄？照片和設定會一起清掉。' });
+  await expect(question.locator(':focus')).toContainText('刪除這筆紀錄？');
+  await answer(page, '取消');
+  await expect(question).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(remove).toBeFocused();
   await expect(rows(page)).toHaveCount(2);
   expect(await stored(page)).toEqual(both);
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await remove.click();
+  await answer(page, '刪除');
   await expect(rows(page)).toHaveCount(1);
   const one = await stored(page);
   expect(one.projects).toEqual([newer]);
   expect(photosOf(one, older!.id)).toEqual([]);
   expect(one.photos).toEqual(photosOf(both, newer!.id));
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: '刪除「第二支」' }).click();
+  await answer(page, '刪除');
   await expect(rows(page)).toHaveCount(0);
   expect(await stored(page)).toEqual({ projects: [], photos: [] });
   // With nothing left, the introduction is back.
@@ -476,8 +490,8 @@ test('keeps nothing from a cancelled or failed export', async ({ page }) => {
   await make(page).click();
   await page.getByRole('alertdialog').getByRole('button', { name: '關閉' }).click();
 
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: '回首頁' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '回首頁' }).click();
   await expect(page.getByRole('heading', { name: '5 種模板' })).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   expect(await stored(page)).toEqual({ projects: [], photos: [] });
@@ -535,8 +549,8 @@ test('a record with a photo missing is not listed, takes no place among the 10, 
 });
 
 for (const [home, words] of [
-  ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', remove: '刪除「2026」', failed: '沒能刪除，這筆紀錄還在' }],
-  ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', remove: '删除「2026」', failed: '没能删除，这条记录还在' }],
+  ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
+  ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
 ] as const) {
   test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {
     await page.addInitScript(() => {
@@ -557,38 +571,21 @@ for (const [home, words] of [
     const kept = await stored(page);
 
     await page.evaluate(() => Object.assign(window, { __locked: true }));
-    page.on('dialog', (dialog) => void dialog.accept());
-    await page.getByRole('button', { name: words.remove }).click();
+    const remove = async () => {
+      await page.getByRole('button', { name: words.remove }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: words.sure, exact: true }).click();
+    };
+    await remove();
     await expect(notice(page)).toContainText(words.failed);
     await expect(rows(page)).toHaveCount(1);
     expect(await stored(page)).toEqual(kept);
 
     await page.evaluate(() => Object.assign(window, { __locked: false }));
-    await page.getByRole('button', { name: words.remove }).click();
+    await remove();
     await expect(rows(page)).toHaveCount(0);
     await expect(notice(page)).toHaveCount(0);
   });
 }
-
-/** Counts the object URLs of pictures that are in use. The video's own URL is not a picture. */
-async function watchPictureUrls(page: Page) {
-  await page.addInitScript(() => {
-    const live = new Set<string>();
-    Object.assign(window, { __urls: live });
-    const { createObjectURL, revokeObjectURL } = URL;
-    URL.createObjectURL = (object) => {
-      const url = createObjectURL.call(URL, object);
-      if (object instanceof Blob && object.type === 'image/jpeg' && !(object instanceof File)) live.add(url);
-      return url;
-    };
-    URL.revokeObjectURL = (url) => {
-      live.delete(url);
-      revokeObjectURL.call(URL, url);
-    };
-  });
-}
-
-const pictureUrls = (page: Page) => page.evaluate(() => (window as unknown as { __urls: Set<string> }).__urls.size);
 
 test('a double tap on a video opens it once and leaves no thumbnail behind', async ({ page }) => {
   await watchPictureUrls(page);

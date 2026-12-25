@@ -47,6 +47,7 @@ export const zhHant = {
   sheetDone: '完成',
   sheetHint: `長按拖曳排序 · 點一張寫一句話 · 至少 ${MIN_PHOTOS} 張`,
   removePhoto: '刪除第 {n} 張',
+  delete: '刪除',
   writeCaption: '第 {n} 張，寫一句話',
   captionHeading: '第 {n} 張 · 寫一句話',
   captionNote: '只有「拍立得」和「十二個月」會顯示這句話',

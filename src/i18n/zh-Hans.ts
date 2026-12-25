@@ -48,6 +48,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   sheetDone: '完成',
   sheetHint: `长按拖动排序 · 点一张写一句话 · 至少 ${MIN_PHOTOS} 张`,
   removePhoto: '删除第 {n} 张',
+  delete: '删除',
   writeCaption: '第 {n} 张，写一句话',
   captionHeading: '第 {n} 张 · 写一句话',
   captionNote: '只有「拍立得」和「十二个月」会显示这句话',

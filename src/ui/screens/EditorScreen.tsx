@@ -12,13 +12,13 @@ import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 
 /** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
-function Tool({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+function Tool({ label, onClick, children }: { label: string; onClick: (button: HTMLElement) => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-label={label}
-      onClick={onClick}
-      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]"
+      onClick={(event) => onClick(event.currentTarget)}
+      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)] hover:bg-black/40"
     >
       {children}
     </button>
@@ -51,7 +51,7 @@ export default function EditorScreen({
   onOpenPhotos: () => void;
   onEditTitle: () => void;
   onTemplate: (id: TemplateId) => void;
-  onClose: () => void;
+  onClose: (button: HTMLElement) => void;
   onMake: () => void;
   onCancel: () => void;
 }) {

@@ -50,7 +50,7 @@ function Tile({
       data-photo-id={photo.id}
       data-caption={photo.caption}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
-      className={`relative aspect-square ${isDragging ? 'rounded-lg border-2 border-dashed border-neutral-300 *:invisible' : ''}`}
+      className={`relative aspect-square ${isDragging ? 'rounded-lg border-2 border-dashed border-cream/45 *:invisible' : ''}`}
     >
       <button
         type="button"
@@ -66,7 +66,7 @@ function Tile({
       {photo.caption && (
         <span
           data-testid="caption-mark"
-          className="pointer-events-none absolute bottom-1 left-1 grid h-4.5 place-items-center rounded-[5px] bg-white/90 px-1 text-[10px] font-extrabold"
+          className="pointer-events-none absolute bottom-1 left-1 grid h-4.5 place-items-center rounded-[5px] bg-cream px-1 text-[10px] font-extrabold text-ink"
         >
           Aa
         </span>
@@ -125,18 +125,20 @@ export default function PhotoSheet({
   }
 
   return (
-    <div inert={covered} aria-hidden={covered || undefined} className="fixed inset-0 z-20 flex justify-center bg-black/50">
+    <div inert={covered} aria-hidden={covered || undefined} className="fixed inset-0 z-20 flex justify-center">
+      {/* On its own, so that it can fade while the sheet slides. */}
+      <div aria-hidden="true" className="enter-fade absolute inset-0 bg-black/50" />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t.photos}
-        className="mt-16 flex w-full max-w-md flex-col rounded-t-2xl bg-white text-black"
+        className="enter-sheet dusk-sheet relative mt-16 flex w-full max-w-md flex-col rounded-t-2xl shadow-[0_-10px_40px_rgb(0_0_0/0.4)]"
       >
-        <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-neutral-300" />
+        <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-cream/40" />
         <div className="flex items-center justify-between pr-2 pl-4">
           <h2 className="text-[17px] font-extrabold">
             {t.photos}
-            <span className="ml-1.5 text-[15px] font-normal text-neutral-600 tabular-nums">
+            <span className="ml-1.5 text-[15px] font-normal text-cream/86 tabular-nums">
               {fill(t.photosCount, photos.length)}
             </span>
           </h2>
@@ -144,7 +146,7 @@ export default function PhotoSheet({
             {t.sheetDone}
           </button>
         </div>
-        <p className="px-4 text-[13px] text-neutral-600">{t.sheetHint}</p>
+        <p className="px-4 text-[13px] text-cream/86">{t.sheetHint}</p>
         <DndContext
           id="photos"
           sensors={sensors}
@@ -168,7 +170,7 @@ export default function PhotoSheet({
                 <button
                   type="button"
                   onClick={onAdd}
-                  className="flex size-full flex-col items-center justify-center gap-1 rounded-lg bg-fill text-xs font-semibold text-neutral-700"
+                  className="flex size-full flex-col items-center justify-center gap-1 rounded-lg bg-cream/12 text-xs font-semibold hover:bg-cream/20"
                 >
                   <Icon name="plus" />
                   {t.addPhotos}

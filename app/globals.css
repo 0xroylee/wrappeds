@@ -47,7 +47,10 @@
   --color-ink: #1d1b2a;
   --color-ink-2: #5a5368;
   --color-accent: #f6b765;
-  --color-fill: #efefef;
+  /* A cream button under the pointer: a little lighter, so its words only gain contrast. */
+  --color-cream-hi: #fffbf2;
+  /* The choice that throws something away, on cream. */
+  --color-danger: #a3271c;
 }
 
 /* `inline`, so that the hand face follows the language of the part it is used in. */
@@ -83,6 +86,11 @@ section:lang(zh-Hans) {
   outline: 2px solid var(--color-cream);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--color-ink);
+}
+/* For what is given the focus only so that the keyboard starts there, and is no control. */
+.quiet-focus:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 /* For what sits flush inside something that clips. */
 .focus-inset:focus-visible {

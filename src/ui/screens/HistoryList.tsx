@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Dictionary, fill, videoStrings } from '../../i18n';
 import { isIosSafari, isStandalone } from '../../platform/env';
 import { HISTORY_CAP, type ListedProject } from '../../storage/history';
+import AlertDialog, { ALERT_ROW } from '../AlertDialog';
 import { HomeScreenDialog } from '../HomeScreenSheet';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
@@ -30,6 +31,8 @@ export default function HistoryList({
   onDelete: (id: string) => void;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
+  /** The record asked about, and the button that asked. */
+  const [doomed, setDoomed] = useState<{ id: string; trigger: HTMLElement } | null>(null);
   const [canAdd] = useState(() => isIosSafari() && !isStandalone());
 
   return (
@@ -69,10 +72,8 @@ export default function HistoryList({
               <button
                 type="button"
                 aria-label={t.historyDelete.replace('{title}', () => title)}
-                onClick={() => {
-                  if (window.confirm(t.historyDeleteConfirm)) onDelete(project.id);
-                }}
-                className="grid size-11 shrink-0 place-items-center text-ink-2"
+                onClick={(event) => setDoomed({ id: project.id, trigger: event.currentTarget })}
+                className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-ink/8"
               >
                 <Icon name="bin" className="size-5" />
               </button>
@@ -96,6 +97,25 @@ export default function HistoryList({
         </p>
       </div>
       {helpOpen && <HomeScreenDialog t={t} onDismiss={() => setHelpOpen(false)} />}
+      {doomed && (
+        <AlertDialog title={t.historyDeleteConfirm} trigger={doomed.trigger} onCancel={() => setDoomed(null)}>
+          <div className="grid grid-cols-2 divide-x divide-ink/15">
+            <button type="button" onClick={() => setDoomed(null)} className={ALERT_ROW}>
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDoomed(null);
+                onDelete(doomed.id);
+              }}
+              className={`${ALERT_ROW} font-bold text-danger`}
+            >
+              {t.delete}
+            </button>
+          </div>
+        </AlertDialog>
+      )}
     </section>
   );
 }
