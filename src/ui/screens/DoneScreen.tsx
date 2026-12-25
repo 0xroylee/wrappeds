@@ -8,8 +8,8 @@ import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
 
 const BUTTON = 'mx-5 mt-3 flex h-13 shrink-0 items-center justify-center gap-2.25 rounded-2xl text-base font-semibold active:scale-[0.96]';
-const CREAM = `${BUTTON} bg-cream text-ink shadow-[0_10px_24px_rgb(0_0_0/0.3)]`;
-const OUTLINE = `${BUTTON} border-[1.5px] border-cream/55 text-cream`;
+const CREAM = `${BUTTON} bg-cream text-ink shadow-[0_10px_24px_rgb(0_0_0/0.3)] hover:bg-cream-hi`;
+const OUTLINE = `${BUTTON} border-[1.5px] border-cream/55 text-cream hover:bg-cream/12`;
 
 export default function DoneScreen({
   t,
@@ -49,11 +49,11 @@ export default function DoneScreen({
       {/* Scrolls where the banner leaves too little room. */}
       <div className="focus-inset flex w-full max-w-md flex-col overflow-y-auto">
         <div className="flex h-12 shrink-0 items-center justify-between px-2 text-[15px] font-semibold">
-          <button type="button" onClick={onBack} className="focus-inset flex h-11 items-center gap-0.5 px-2">
+          <button type="button" onClick={onBack} className="focus-inset flex h-11 items-center gap-0.5 rounded-xl px-2 hover:bg-cream/12">
             <Icon name="chevronLeft" className="size-5.5" />
             {t.backToEdit}
           </button>
-          <button type="button" onClick={onStartOver} className="focus-inset h-11 px-2">
+          <button type="button" onClick={onStartOver} className="focus-inset h-11 rounded-xl px-2 hover:bg-cream/12">
             {t.startOver}
           </button>
         </div>
@@ -70,14 +70,14 @@ export default function DoneScreen({
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               onClick={() => video.current?.pause()}
-              className="size-full object-cover"
+              className="size-full cursor-pointer object-cover"
             />
             {!playing && (
               <button
                 type="button"
                 aria-label={t.play}
                 onClick={() => void video.current?.play()}
-                className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full bg-black/40"
+                className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full bg-black/40 hover:bg-black/60"
               >
                 <Icon name="play" filled className="size-6" />
               </button>

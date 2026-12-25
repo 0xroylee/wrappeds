@@ -78,10 +78,18 @@ section:lang(zh-Hans) {
   html {
     background: var(--color-night);
   }
+  a[href],
+  button:not(:disabled),
+  input[type='range']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 /* The pick button's bar covers the foot of a phone's window, so what takes the focus is scrolled clear of it. */
 @media (max-width: 1023px) {
   html:has(.pick-bar) {
     scroll-padding-bottom: 5rem;
+  }
 }
 
 /* One focus ring for every surface: cream between two dark edges, so that one of the two stands out on the night

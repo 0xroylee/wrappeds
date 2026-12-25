@@ -83,7 +83,7 @@ function Screen({
         <img src={background} alt="" className="absolute inset-0 size-full object-cover opacity-45" />
         <div className="relative flex h-14 items-center justify-between pr-2 pl-4">
           <h2 className="text-[15px] font-bold drop-shadow-md">{heading}</h2>
-          <button type="button" onClick={onDone} className="h-11 px-2 text-base font-bold drop-shadow-md">
+          <button type="button" onClick={onDone} className="h-11 rounded-xl px-2 text-base font-bold drop-shadow-md hover:bg-white/15">
             {t.sheetDone}
           </button>
         </div>

@@ -57,7 +57,7 @@ export default function HistoryList({
               <button
                 type="button"
                 onClick={() => onOpen(project.id)}
-                className="flex h-20 min-w-0 flex-1 items-center gap-3.25 pl-3 text-left"
+                className="flex h-20 min-w-0 flex-1 items-center gap-3.25 rounded-[14px] pl-3 text-left hover:bg-ink/6"
               >
                 <Cover photo={project.cover} />
                 <span className="min-w-0">
@@ -89,7 +89,7 @@ export default function HistoryList({
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="block py-1 font-semibold underline underline-offset-3"
+              className="block py-1 font-semibold underline underline-offset-3 hover:decoration-2"
             >
               {t.historyHowToAdd}
             </button>

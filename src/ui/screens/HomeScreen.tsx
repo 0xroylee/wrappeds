@@ -23,7 +23,7 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
           href={href}
           lang={id}
           aria-current={id === locale ? 'page' : undefined}
-          className="relative grid h-9 w-11 place-items-center rounded-full font-hand text-[15px] text-cream/86 after:absolute after:inset-x-0 after:-inset-y-1 aria-[current=page]:bg-cream aria-[current=page]:text-ink"
+          className="relative grid h-9 w-11 place-items-center rounded-full font-hand text-[15px] text-cream/86 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-cream/16 aria-[current=page]:bg-cream aria-[current=page]:text-ink aria-[current=page]:hover:bg-cream-hi"
         >
           {label}
         </a>
@@ -90,7 +90,7 @@ export default function HomeScreen({
       footer={
         <a
           href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
-          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 desk:h-10"
+          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10"
         >
           {t.licensesLink}
         </a>

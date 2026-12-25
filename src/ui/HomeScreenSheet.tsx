@@ -78,7 +78,7 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
           </li>
         ))}
       </ol>
-      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-2xl border-[1.5px] border-cream/55 text-base font-semibold">
+      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-2xl border-[1.5px] border-cream/55 text-base font-semibold hover:bg-cream/12">
         {t.homeSheetDismiss}
       </button>
     </dialog>

@@ -21,7 +21,7 @@ export default function PreparingScreen({
   return (
     <DuskPage>
       <div className="relative flex h-13 items-center justify-center px-2">
-        <button type="button" onClick={onCancel} className="absolute left-2 h-11 min-w-11 px-2 text-base">
+        <button type="button" onClick={onCancel} className="absolute left-2 h-11 min-w-11 rounded-xl px-2 text-base hover:bg-cream/12">
           {t.cancel}
         </button>
         <p className="font-hand text-lg">{t.preparingTitle}</p>

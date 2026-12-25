@@ -76,7 +76,7 @@ export default function EditorScreen({
         <button
           type="button"
           onClick={onAdd}
-          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-cream px-4 text-[15px] font-bold text-ink active:scale-[0.96]"
+          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-cream px-4 text-[15px] font-bold text-ink hover:bg-cream-hi active:scale-[0.96]"
         >
           <Icon name="plus" className="size-4.5" />
           {t.pickMore}
@@ -121,7 +121,7 @@ export default function EditorScreen({
     <ExportBar t={t} percent={percent} onCancel={onCancel} />
   ) : (
     <>
-      <button type="button" onClick={onOpenPhotos} className="flex h-12 items-center gap-2.5 text-left">
+      <button type="button" onClick={onOpenPhotos} className="flex h-12 items-center gap-2.5 rounded-xl text-left hover:bg-cream/10">
         <span aria-hidden="true" className="relative h-10.5 w-10">
           {photos.slice(0, 2).map((photo, i) => (
             <img
@@ -146,7 +146,7 @@ export default function EditorScreen({
         type="button"
         disabled={missing > 0}
         onClick={onMake}
-        className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-cream text-base font-bold text-ink shadow-[0_8px_22px_rgb(246_183_101/0.25)] tabular-nums active:scale-[0.96] disabled:bg-cream/15 disabled:text-cream/70 disabled:shadow-none"
+        className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-cream text-base font-bold text-ink shadow-[0_8px_22px_rgb(246_183_101/0.25)] tabular-nums enabled:hover:bg-cream-hi active:scale-[0.96] disabled:bg-cream/15 disabled:text-cream/70 disabled:shadow-none"
       >
         {missing > 0 ? (
           fill(t.needMore, missing)

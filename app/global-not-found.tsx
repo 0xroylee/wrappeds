@@ -21,7 +21,7 @@ export default function NotFound() {
               <p className="pb-4 font-hand text-xl">{dictionaries[locale].notFound}</p>
               <a
                 href={LOCALE_PATH[locale]}
-                className="flex h-14 items-center justify-center rounded-2xl bg-cream text-base font-semibold text-ink"
+                className="flex h-14 items-center justify-center rounded-2xl bg-cream text-base font-semibold text-ink hover:bg-cream-hi"
               >
                 {dictionaries[locale].backHome.replace('{brand}', BRAND)}
               </a>

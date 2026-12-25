@@ -81,7 +81,7 @@ function Tile({
         {...listeners}
         aria-label={fill(t.writeCaption, number)}
         onClick={onCaption}
-        className="block size-full touch-manipulation select-none"
+        className="block size-full touch-manipulation rounded-lg select-none hover:brightness-110"
       >
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
@@ -99,7 +99,7 @@ function Tile({
         type="button"
         aria-label={fill(t.removePhoto, number)}
         onClick={onRemove}
-        className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center rounded-full"
+        className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center rounded-full hover:bg-black/30"
       >
         <span className="grid size-5.5 place-items-center rounded-full bg-black/55 text-white">
           <Icon name="cross" className="size-3 stroke-3" />
@@ -172,7 +172,7 @@ export default function PhotoSheet({
               {fill(t.photosCount, photos.length)}
             </span>
           </h2>
-          <button type="button" onClick={onClose} className="h-11 px-2 text-base font-bold">
+          <button type="button" onClick={onClose} className="h-11 rounded-xl px-2 text-base font-bold hover:bg-cream/12">
             {t.sheetDone}
           </button>
         </div>
