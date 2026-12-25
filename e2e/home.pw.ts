@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { settle } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
 import { copyRecord } from './helpers/stored';
 
@@ -77,7 +78,28 @@ async function leavesTheRestAlone(page: Page, top: number) {
   const off = await page.addStyleTag({ content: '[data-testid="pick-backdrop"] { display: none !important; }' });
   const bare = await shoot();
   await off.evaluate((style) => (style as Element).remove());
-  return shown.equals(bare);
+  // Not byte for byte: taking a layer away redraws an icon's soft edge a few levels differently. A fade over words
+  // is tens of levels.
+  const most = await page.evaluate(
+    async (shots) => {
+      const [a, b] = await Promise.all(
+        shots.map(async (shot) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${shot}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const ctx = canvas.getContext('2d')!;
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, image.width, image.height).data;
+        }),
+      );
+      return a!.reduce((most, value, i) => Math.max(most, Math.abs(value - b![i]!)), 0);
+    },
+    [shown.toString('base64'), bare.toString('base64')],
+  );
+  return most <= 8;
 }
 
 /** What a tap meets, at points over, beside and under the button, when it is something of the pick bar. */
@@ -108,6 +130,8 @@ async function expectPickBar(page: Page, where: string, covers: boolean) {
     return;
   }
   await expect(backdrop(page), where).toBeVisible();
+  // Two pictures of the page are compared below, so nothing may still be loading.
+  await settle(page);
   const box = (await backdrop(page).boundingBox())!;
   const { width, height } = page.viewportSize()!;
   expect(box.x, `${where}: the backdrop starts at the left edge`).toBeLessThanOrEqual(0);
