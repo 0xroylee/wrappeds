@@ -1,5 +1,55 @@
 @import 'tailwindcss';
 
+@custom-variant tall (@media (min-height: 701px));
+
 @theme {
   --font-display: 'Anton', ui-sans-serif, sans-serif;
+  --font-sans: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
+  --color-accent: #ff5b2e;
+  --color-fill: #efefef;
 }
+
+:lang(zh-Hans) {
+  --font-sans: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* A tile standing in for a photo. */
+.ph {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: linear-gradient(140deg, hsl(var(--h) 72% 80%), hsl(calc(var(--h) + 38) 58% 60%));
+}
+
+/* Template drawings on the home screen, in a 104×185 box scaled to the card. */
+:root { --art-zoom: 1.5385; }
+/* A short phone screen still shows the three steps above the button. */
+@media (max-height: 700px) {
+  :root { --art-zoom: 1.2; }
+}
+.art-card { width: calc(104px * var(--art-zoom)); }
+.art-card > div { height: calc(185px * var(--art-zoom)); }
+.art { position: relative; width: 104px; height: 185px; zoom: var(--art-zoom); }
+.art-flash { background: #17171b; }
+.art-flash .ph { position: absolute; left: 12%; top: 16%; width: 76%; height: 46%; border-radius: 6px; rotate: -4deg; }
+.art-flash .yy { position: absolute; left: 10px; bottom: 26px; font: 40px/1 var(--font-display); color: #fff; letter-spacing: 1px; }
+.art-flash .ss { position: absolute; left: 11px; bottom: 12px; font-size: 10px; color: rgb(255 255 255 / 0.7); }
+.art-pola { background: #eadfce; }
+.art-pola .cardp { position: absolute; width: 66px; height: 80px; background: #fff; border-radius: 3px; padding: 5px 5px 0; box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.35); }
+.art-pola .cardp .ph { width: 56px; height: 54px; border-radius: 1px; }
+.art-pola .cardp i { display: block; margin: 6px 4px 0; height: 4px; border-radius: 2px; background: #c9c3b9; }
+.art-film { background: #1a1a1a; }
+.art-film .strip { position: absolute; left: 14px; right: 14px; top: 0; bottom: 0; background: #2b2723; }
+.art-film .strip::before,
+.art-film .strip::after { content: ''; position: absolute; top: 0; bottom: 0; width: 8px; background: repeating-linear-gradient(#2b2723 0 6px, #e9e2d6 6px 11px, #2b2723 11px 16px); }
+.art-film .strip::before { left: 2px; }
+.art-film .strip::after { right: 2px; }
+.art-film .fr { position: absolute; left: 13px; right: 13px; height: 70px; border-radius: 2px; }
+.art-grid { background: #f3efe9; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 26px 8px; align-content: center; }
+.art-grid .ph { aspect-ratio: 1; border-radius: 2px; }
+.art-months { background: #fff6ec; }
+.art-months .mo { position: absolute; left: 10px; top: 12px; font-size: 21px; font-weight: 800; }
+.art-months .en { position: absolute; right: 10px; top: 14px; font: 15px/1 var(--font-display); color: var(--color-accent); letter-spacing: 1px; }
+.art-months .ph { position: absolute; left: 10px; right: 10px; top: 48px; height: 104px; border-radius: 6px; }
+.art-months i { position: absolute; left: 10px; bottom: 14px; height: 4px; width: 52px; border-radius: 2px; background: #d9cfc2; }

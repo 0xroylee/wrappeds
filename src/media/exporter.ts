@@ -92,6 +92,7 @@ export async function exportVideo({
       signal.throwIfAborted();
       const lookup = await assets.ensure(tpl.assetsAt(frame, scene), signal);
       renderFrame(ctx, frame, scene, tpl, lookup, scale);
+      assets.prefetch?.(tpl.assetsAt(frame + FPS / 2, scene));
       await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS));
       onProgress?.(frame + 1, total);
     }

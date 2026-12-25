@@ -1,5 +1,5 @@
-import Home from '../src/ui/Home';
+import AppShell from '../src/ui/AppShell';
 
 export default function Page() {
-  return <Home locale="zh-Hant" />;
+  return <AppShell locale="zh-Hant" />;
 }

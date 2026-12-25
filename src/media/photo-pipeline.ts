@@ -1,36 +1,128 @@
-import type { AssetProvider, PhotoId, ScenePhoto } from '../templates/contract';
+import { MAX_PHOTOS } from '../core/timeline';
 
+/** Long edge of the two JPEG tiers kept for each photo. */
 const LARGE_EDGE = 1600;
+const SMALL_EDGE = 480;
+const JPEG_QUALITY = 0.9;
 
-async function downscale(file: File): Promise<ImageBitmap> {
-  const full = await createImageBitmap(file);
-  const ratio = Math.min(1, LARGE_EDGE / Math.max(full.width, full.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(full.width * ratio);
-  canvas.height = Math.round(full.height * ratio);
-  canvas.getContext('2d')!.drawImage(full, 0, 0, canvas.width, canvas.height);
-  full.close();
-  const resized = await createImageBitmap(canvas);
-  canvas.width = canvas.height = 0;
-  return resized;
+export type PhotoAsset = { id: string; name: string; width: number; height: number; large: Blob; small: Blob };
+
+export class PhotoDecodeError extends Error {
+  constructor(
+    readonly fileName: string,
+    cause: unknown,
+  ) {
+    super(`cannot read ${fileName}`, { cause });
+    this.name = 'PhotoDecodeError';
+  }
 }
 
-/** Happy path only: decodes one at a time, in selection order, and keeps every bitmap in memory. */
-export async function loadPhotos(files: readonly File[]) {
-  const bitmaps = new Map<PhotoId, ImageBitmap>();
-  const photos: ScenePhoto[] = [];
-  const dispose = () => bitmaps.forEach((bitmap) => bitmap.close());
+export type IngestResult = { added: PhotoAsset[]; failed: PhotoDecodeError[]; truncated: number };
+
+type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
+
+async function decode(file: File): Promise<Decoded> {
   try {
-    for (const file of files) {
-      const id = crypto.randomUUID();
-      const bitmap = await downscale(file);
-      bitmaps.set(id, bitmap);
-      photos.push({ id, aspect: bitmap.width / bitmap.height, caption: '', takenAt: null });
+    const bitmap = await createImageBitmap(file);
+    return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
+  } catch {
+    // Some formats open in <img> only.
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = url;
+    try {
+      await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error('the image has no size');
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
     }
-  } catch (error) {
-    dispose();
-    throw error;
+    return {
+      source: image,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      release: () => URL.revokeObjectURL(url),
+    };
   }
-  const assets: AssetProvider = { ensure: async () => (id) => bitmaps.get(id)! };
-  return { photos, assets, dispose };
+}
+
+/** Never upscales. Transparent areas become white, because JPEG has no alpha. */
+function shrink(source: CanvasImageSource, width: number, height: number, maxEdge: number) {
+  const ratio = Math.min(1, maxEdge / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * ratio));
+  canvas.height = Math.max(1, Math.round(height * ratio));
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+const toJpeg = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('cannot write JPEG'))),
+      'image/jpeg',
+      JPEG_QUALITY,
+    );
+  });
+
+async function toAsset(file: File): Promise<PhotoAsset> {
+  const full = await decode(file);
+  let large: HTMLCanvasElement;
+  try {
+    large = shrink(full.source, full.width, full.height, LARGE_EDGE);
+  } finally {
+    // The full-size decode is the biggest allocation, so it goes first.
+    full.release();
+  }
+  const small = shrink(large, large.width, large.height, SMALL_EDGE);
+  try {
+    return {
+      id: crypto.randomUUID(),
+      name: file.name,
+      width: large.width,
+      height: large.height,
+      large: await toJpeg(large),
+      small: await toJpeg(small),
+    };
+  } finally {
+    // iOS counts canvas memory until the canvas is emptied.
+    large.width = large.height = small.width = small.height = 0;
+  }
+}
+
+/**
+ * Reads photos one at a time, in the order picked. A file that cannot be read is reported and skipped.
+ * Throws the signal's reason on abort.
+ */
+export async function ingestFiles(
+  files: readonly File[],
+  {
+    existingCount,
+    signal,
+    onProgress,
+  }: {
+    existingCount: number;
+    signal: AbortSignal;
+    onProgress?: (done: number, total: number, added: PhotoAsset | null) => void;
+  },
+): Promise<IngestResult> {
+  const batch = files.slice(0, Math.max(0, MAX_PHOTOS - existingCount));
+  const result: IngestResult = { added: [], failed: [], truncated: files.length - batch.length };
+  for (const [index, file] of batch.entries()) {
+    signal.throwIfAborted();
+    let asset: PhotoAsset | null = null;
+    try {
+      asset = await toAsset(file);
+      result.added.push(asset);
+    } catch (error) {
+      result.failed.push(new PhotoDecodeError(file.name, error));
+    }
+    signal.throwIfAborted();
+    onProgress?.(index + 1, batch.length, asset);
+  }
+  return result;
 }

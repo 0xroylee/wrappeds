@@ -4,6 +4,10 @@ import { zhHant } from './zh-Hant';
 export type Locale = 'zh-Hant' | 'zh-Hans';
 
 export const dictionaries = { 'zh-Hant': zhHant, 'zh-Hans': zhHans } as const;
+export type Dictionary = typeof zhHans;
+
+/** Puts a number where the text says `{n}`. */
+export const fill = (text: string, n: number) => text.replace('{n}', String(n));
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 const FONT_STACKS: Record<Locale, string> = {

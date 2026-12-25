@@ -11,6 +11,8 @@ export type AssetReq = { id: PhotoId; tier: Tier };
 export type AssetLookup = (id: PhotoId, tier: Tier) => CanvasImageSource;
 export interface AssetProvider {
   ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup>;
+  /** Starts loading what a coming frame needs. */
+  prefetch?(reqs: readonly AssetReq[]): void;
 }
 
 export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; takenAt: number | null };

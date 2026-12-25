@@ -10,29 +10,56 @@ export const PHOTOS = [
   { width: 2000, height: 1500, color: '#117a65' },
 ];
 
-/** Draws the photos in the page, so no binary file lives in the repository. */
-export async function makePhotos(page: Page) {
+export type PhotoSpec = { width: number; height: number; color: string; png?: boolean };
+export type PhotoFile = { name: string; mimeType: string; buffer: Buffer };
+
+/**
+ * Draws the photos in the page, so no binary file lives in the repository. A JPEG is filled with its
+ * colour; a PNG is transparent except for a disc of that colour.
+ */
+export async function makePhotos(page: Page, specs: readonly PhotoSpec[] = PHOTOS): Promise<PhotoFile[]> {
   const encoded = await page.evaluate(
     (specs) =>
-      specs.map(({ width, height, color }, i) => {
+      specs.map(({ width, height, color, png }, i) => {
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d')!;
         ctx.fillStyle = color;
-        ctx.fillRect(0, 0, width, height);
-        ctx.fillStyle = '#fff';
-        ctx.font = `700 ${Math.min(width, height) / 3}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(i + 1), width / 2, height / 2);
-        return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]!;
+        if (png) {
+          ctx.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(0, 0, width, height);
+          ctx.fillStyle = '#fff';
+          ctx.font = `700 ${Math.min(width, height) / 3}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(i + 1), width / 2, height / 2);
+        }
+        return canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9).split(',')[1]!;
       }),
-    PHOTOS,
+    specs,
   );
-  return encoded.map((base64, i) => ({
-    name: `photo-${i + 1}.jpg`,
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from(base64, 'base64'),
-  }));
+  return encoded.map((base64, i) => {
+    const type = specs[i]!.png ? 'png' : 'jpeg';
+    return {
+      name: `photo-${i + 1}.${type === 'png' ? 'png' : 'jpg'}`,
+      mimeType: `image/${type}`,
+      buffer: Buffer.from(base64, 'base64'),
+    };
+  });
+}
+
+/** `count` files made from the drawings above, named `photo-1.jpg` upwards. */
+export async function makeMany(page: Page, count: number) {
+  const base = await makePhotos(page);
+  return Array.from({ length: count }, (_, i) => ({ ...base[i % base.length]!, name: `photo-${i + 1}.jpg` }));
+}
+
+/** Opens the picker the way a user does: a button on screen. */
+export async function pickPhotos(page: Page, files: PhotoFile[], button: string | RegExp = '從相簿選照片') {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (await chooser).setFiles(files);
 }
