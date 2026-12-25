@@ -25,29 +25,61 @@ async function makeVideo(page: Page, path: string, share: boolean) {
   await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件/ })).toBeVisible({ timeout: 90_000 });
 }
 
-for (const [path, save, hint, tip] of [
-  ['/', '儲存到相簿', '在打開的選單裡選「儲存影片」', '想加音樂？'],
-  ['/zh-cn', '保存到相册', '在打开的菜单里选「存储视频」', '想加音乐？'],
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
+const SAFARI = `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`;
+
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: SAFARI });
+  for (const [path, save, hint, tip] of [
+    ['/', '儲存到相簿', '在打開的選單裡選「儲存影片」', '想加音樂？'],
+    ['/zh-cn', '保存到相册', '在打开的菜单里选「存储视频」', '想加音乐？'],
+  ] as const) {
+    test(`${path} says what to choose in the share sheet, and the sheet still fits`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 664 });
+      await makeVideo(page, path, true);
+      const button = page.getByRole('button', { name: save });
+      const line = page.getByTestId('save-hint');
+      await expect(line).toHaveText(hint);
+      const [above, below] = [(await button.boundingBox())!, (await line.boundingBox())!];
+      expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+      for (const part of [button, line, page.getByRole('link'), page.getByText(tip)]) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+      const overflow = await page
+        .locator('section.dusk-sheet')
+        .evaluate((section) => {
+          const column = section.parentElement!.parentElement!;
+          return column.scrollHeight - column.clientHeight;
+        });
+      expect(overflow, 'the column scrolls').toBeLessThanOrEqual(0);
+      await page.screenshot({ path: `artifacts/done/${test.info().project.name}${path === '/' ? '' : '-cn'}.png` });
+    });
+  }
+});
+
+/**
+ * «儲存影片» is what the share sheet of an iPhone or iPad calls it, in whatever app or browser. Elsewhere the menu
+ * may well have no such item, so nothing is said. `touch` is what `navigator.maxTouchPoints` says.
+ */
+for (const [name, userAgent, touch, told] of [
+  ['Threads on an iPhone', `${IPHONE} Mobile/15E148 Barcelona 390.0.0.28.85`, 5, true],
+  ['Chrome on an iPhone', `${IPHONE} CriOS/141.0 Mobile/15E148 Safari/604.1`, 5, true],
+  ['an iPad, which calls itself a Mac', MAC, 5, true],
+  ['a Mac', MAC, 0, false],
+  ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36', 5, false],
+  ['Edge on Windows', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36 Edg/141.0', 0, false],
 ] as const) {
-  test(`${path} says what to choose in the share sheet, and the sheet still fits`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
-    await makeVideo(page, path, true);
-    const button = page.getByRole('button', { name: save });
-    const line = page.getByTestId('save-hint');
-    await expect(line).toHaveText(hint);
-    const [above, below] = [(await button.boundingBox())!, (await line.boundingBox())!];
-    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
-    for (const part of [button, line, page.getByRole('link'), page.getByText(tip)]) {
-      await expect(part).toBeInViewport({ ratio: 1 });
-    }
-    const overflow = await page
-      .locator('section.dusk-sheet')
-      .evaluate((section) => {
-        const column = section.parentElement!.parentElement!;
-        return column.scrollHeight - column.clientHeight;
-      });
-    expect(overflow, 'the column scrolls').toBeLessThanOrEqual(0);
-    await page.screenshot({ path: `artifacts/done/${test.info().project.name}${path === '/' ? '' : '-cn'}.png` });
+  test.describe(name, () => {
+    test.use({ userAgent });
+    test(`the line about «儲存影片» is ${told ? 'there' : 'left out'}`, async ({ page }) => {
+      await page.addInitScript((touch) => {
+        Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => touch });
+      }, touch);
+      await makeVideo(page, '/', true);
+      await expect(page.getByRole('button', { name: '儲存到相簿' })).toBeVisible();
+      await expect(page.getByTestId('save-hint')).toHaveCount(told ? 1 : 0);
+    });
   });
 }
 
@@ -87,6 +119,8 @@ test('a wide window has a little of the dusk beside the column, a phone does not
   const editor = await brightness();
   console.log(`beside the column (${test.info().project.name}): home ${home.map(Math.round)}, editor ${editor.map(Math.round)}`);
   editor.forEach((value, i) => expect(value, 'darker than the home page').toBeLessThan(home[i]!));
+  // The glow at the foot: well above the near black (#0a0c10, about 12) the whole page once was there.
+  expect(editor[2], 'the dusk shows low beside the column').toBeGreaterThan(20);
   await page.screenshot({ path: `artifacts/done/${test.info().project.name}-desk-editor.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await background()).not.toContain('desk-stars');

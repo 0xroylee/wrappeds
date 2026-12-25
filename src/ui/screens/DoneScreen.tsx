@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { type Dictionary, fill } from '../../i18n';
-import { detectInApp } from '../../platform/env';
+import { detectInApp, isIos } from '../../platform/env';
 import { canShareVideo, type ShareOutcome, shareVideo, VIDEO_FILE_NAME, videoFile } from '../../platform/share';
 import { Art } from '../Dusk';
 import type { Result } from '../editor-state';
@@ -31,6 +31,8 @@ export default function DoneScreen({
   const sharing = useRef(false);
   const file = useMemo(() => videoFile(result.blob), [result.blob]);
   const [canShare] = useState(() => canShareVideo(file));
+  // «儲存影片» is what the share sheet of an iPhone or iPad calls it. Elsewhere the menu may have no such item.
+  const [namesSaveItem] = useState(isIos);
   const [inApp] = useState(() => detectInApp(navigator.userAgent) !== null);
   // Downloading is the main action when saving through the share sheet is not on offer or did not work.
   const downloadFirst = !canShare || outcome === 'failed';
@@ -118,9 +120,11 @@ export default function DoneScreen({
                   {t.saveToAlbum}
                 </button>
                 {/* UNVERIFIED: the share sheet's wording needs a check on a phone. */}
-                <p data-testid="save-hint" className="px-5 pt-1.5 text-center text-[13px] leading-4.5 text-cream/90">
-                  {t.saveVideoHint}
-                </p>
+                {namesSaveItem && (
+                  <p data-testid="save-hint" className="px-5 pt-1.5 text-center text-[13px] leading-4.5 text-cream/90">
+                    {t.saveVideoHint}
+                  </p>
+                )}
               </>
             )}
             <a
