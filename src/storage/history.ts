@@ -1,0 +1,211 @@
+/**
+ * The videos made in this browser: their settings and downscaled photos, never the MP4. One IndexedDB database
+ * with two stores, and every change is one transaction over both, so a project is never half there.
+ */
+import { LIMITS, sanitizeLine } from '../core/text';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
+import { dictionaries, type Locale } from '../i18n';
+import type { PhotoAsset } from '../media/photo-pipeline';
+import type { TemplateId } from '../templates/contract';
+
+/** Not derived from the product name, so a rename does not lose the history. */
+const DB_NAME = 'pw1';
+export const HISTORY_CAP = 10;
+
+export type ProjectPhoto = { id: string; name: string; width: number; height: number; caption: string };
+
+export type Project = {
+  v: 1;
+  id: string;
+  updatedAt: number;
+  /** The language of the words in the video, which need not be that of the page it is reopened on. */
+  locale: Locale;
+  templateId: TemplateId;
+  title: string | null;
+  subtitle: string | null;
+  seed: number;
+  /** In video order. */
+  photos: readonly ProjectPhoto[];
+};
+
+export type ListedProject = Project & { cover: Blob };
+export type SavedProject = { project: Project; photos: (PhotoAsset & { caption: string })[] };
+
+/** Bytes, not Blobs: WebKit cannot store a Blob in a private or ephemeral session. */
+type PhotoRow = { projectId: string; photoId: string; large: ArrayBuffer; small: ArrayBuffer };
+
+export class StorageError extends Error {
+  constructor(
+    readonly reason: 'unavailable' | 'quota' | 'failed',
+    cause?: unknown,
+  ) {
+    super(`history storage: ${reason}`, { cause });
+    this.name = 'StorageError';
+  }
+}
+
+const TEMPLATE_IDS: Record<TemplateId, true> = { flash: true, polaroid: true, film: true, grid: true, months: true };
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isSize = (value: unknown): value is number => Number.isFinite(value) && (value as number) > 0;
+const isTextOrNull = (value: unknown): value is string | null => value === null || isText(value);
+
+function parsePhoto(value: unknown): ProjectPhoto | null {
+  const { id, name, width, height, caption } = (value ?? {}) as Partial<Record<keyof ProjectPhoto, unknown>>;
+  if (!isText(id) || !isText(name) || !isText(caption) || !isSize(width) || !isSize(height)) return null;
+  return { id, name, width, height, caption: sanitizeLine(caption, LIMITS.caption) };
+}
+
+/** `null` for a record this version cannot use. Such a record is skipped, never deleted. */
+function parseProject(value: unknown): Project | null {
+  const record = (value ?? {}) as Partial<Record<keyof Project, unknown>>;
+  const { v, id, updatedAt, locale, templateId, title, subtitle, seed } = record;
+  if (v !== 1 || !isText(id) || !Number.isFinite(updatedAt) || !Number.isInteger(seed)) return null;
+  if (!isText(locale) || !Object.hasOwn(dictionaries, locale)) return null;
+  if (!isText(templateId) || !Object.hasOwn(TEMPLATE_IDS, templateId)) return null;
+  if (!isTextOrNull(title) || !isTextOrNull(subtitle) || !Array.isArray(record.photos)) return null;
+  const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
+  if (photos.length !== record.photos.length || photos.length < MIN_PHOTOS || photos.length > MAX_PHOTOS) return null;
+  if (new Set(photos.map((photo) => photo.id)).size !== photos.length) return null;
+  return {
+    v,
+    id,
+    updatedAt: updatedAt as number,
+    locale: locale as Locale,
+    templateId: templateId as TemplateId,
+    title: title === null ? null : sanitizeLine(title, LIMITS.title),
+    subtitle: subtitle === null ? null : sanitizeLine(subtitle, LIMITS.subtitle),
+    seed: seed as number,
+    photos,
+  };
+}
+
+const photosOf = (projectId: string) => IDBKeyRange.bound([projectId], [projectId, []]);
+const jpeg = (bytes: ArrayBuffer) => new Blob([bytes], { type: 'image/jpeg' });
+
+const failure = (error: unknown) =>
+  new StorageError((error as DOMException | null)?.name === 'QuotaExceededError' ? 'quota' : 'failed', error);
+
+function open() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('projects', { keyPath: 'id' });
+      request.result.createObjectStore('photos', { keyPath: ['projectId', 'photoId'] });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }).catch((error: unknown) => {
+    throw new StorageError('unavailable', error);
+  });
+}
+
+/**
+ * Runs one transaction over both stores: all of it happens or none of it. `run` issues the requests and returns
+ * how to read the answer once they are committed. The connection is not kept: Safari drops idle ones.
+ */
+async function transact<T>(
+  mode: IDBTransactionMode,
+  run: (projects: IDBObjectStore, photos: IDBObjectStore) => () => T,
+): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(['projects', 'photos'], mode);
+      try {
+        const answer = run(tx.objectStore('projects'), tx.objectStore('photos'));
+        tx.oncomplete = () => resolve(answer());
+        tx.onabort = () => reject(failure(tx.error));
+      } catch (error) {
+        // A `put` that throws leaves the earlier requests queued. Without this they would commit.
+        tx.abort();
+        reject(failure(error));
+      }
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Newest first. */
+export function listProjects(): Promise<ListedProject[]> {
+  return transact('readonly', (projects, photos) => {
+    const listed: ListedProject[] = [];
+    const all = projects.getAll();
+    all.onsuccess = () => {
+      for (const project of all.result.map(parseProject)) {
+        if (!project) continue;
+        const cover = photos.get([project.id, project.photos[0]!.id]);
+        cover.onsuccess = () => {
+          const row = cover.result as PhotoRow | undefined;
+          if (row?.small instanceof ArrayBuffer) listed.push({ ...project, cover: jpeg(row.small) });
+        };
+      }
+    };
+    return () => listed.sort((a, b) => b.updatedAt - a.updatedAt);
+  });
+}
+
+/** `null` when the record or one of its photos is damaged or gone. */
+export function loadProject(id: string): Promise<SavedProject | null> {
+  return transact('readonly', (projects, photos) => {
+    const record = projects.get(id);
+    const rows = photos.getAll(photosOf(id));
+    return () => {
+      const project = parseProject(record.result);
+      if (!project) return null;
+      const byId = new Map((rows.result as PhotoRow[]).map((row) => [row.photoId, row]));
+      const assets: SavedProject['photos'] = [];
+      for (const photo of project.photos) {
+        const row = byId.get(photo.id);
+        if (!(row?.large instanceof ArrayBuffer && row.small instanceof ArrayBuffer)) return null;
+        assets.push({ ...photo, large: jpeg(row.large), small: jpeg(row.small) });
+      }
+      return { project, photos: assets };
+    };
+  });
+}
+
+/**
+ * Writes the project, over an earlier save of it if there is one, and drops the oldest beyond the cap.
+ * Resolves to true when it is the only one kept.
+ */
+export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
+  // Read before the transaction opens: it would commit while waiting for these.
+  const rows: PhotoRow[] = await Promise.all(
+    assets.map(async ({ id, large, small }) => ({
+      projectId: project.id,
+      photoId: id,
+      large: await large.arrayBuffer(),
+      small: await small.arrayBuffer(),
+    })),
+  );
+  return transact('readwrite', (projects, photos) => {
+    projects.put(project);
+    // Photos taken out since the last save go too.
+    photos.delete(photosOf(project.id));
+    for (const row of rows) photos.put(row);
+    const all = projects.getAll();
+    all.onsuccess = () => {
+      const others = all.result
+        .map(parseProject)
+        .filter((other) => other !== null)
+        .filter((other) => other.id !== project.id)
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      // The one just saved always stays, whatever the device clock says.
+      for (const old of others.slice(HISTORY_CAP - 1)) {
+        projects.delete(old.id);
+        photos.delete(photosOf(old.id));
+      }
+    };
+    return () => all.result.length === 1;
+  });
+}
+
+export function deleteProject(id: string): Promise<void> {
+  return transact('readwrite', (projects, photos) => {
+    projects.delete(id);
+    photos.delete(photosOf(id));
+    return () => {};
+  });
+}

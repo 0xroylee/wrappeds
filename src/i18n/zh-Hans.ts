@@ -118,4 +118,16 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   privacyHeading: '隐私',
   privacyBody: '照片不会离开你的设备。我们只收集匿名的访问次数（不使用 Cookie），以及成功导出视频的次数。',
   mediabunnySource: '本站使用 Mediabunny 制作视频文件，源代码在这里获取：',
+
+  // History.
+  historyHeading: '最近做的',
+  historyCap: '最多保留 {n} 个',
+  historyDelete: '删除「{title}」',
+  historyDeleteConfirm: '删除这条记录？照片和设置会一起清掉。',
+  historyLimits: '记录只存在这台设备的这个浏览器里，App 内置浏览器的记录是分开的。Safari 7 天没打开会清掉，添加到主屏幕就不会。',
+  historyHowToAdd: '怎么添加到主屏幕？',
+  historyUnavailable: '这个浏览器没办法保存记录，视频照样可以做。',
+  historyOpenFailed: '这条记录打不开。',
+  historyNotSavedFull: '视频已做好，记录已满，这次没有存进记录。',
+  historyNotSaved: '视频已做好，但这次没能存进记录。',
 };

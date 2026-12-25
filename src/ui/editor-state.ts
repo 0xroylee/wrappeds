@@ -1,6 +1,7 @@
 import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { PhotoAsset } from '../media/photo-pipeline';
+import type { Project } from '../storage/history';
 import type { Scene, TemplateId } from '../templates/contract';
 
 /**
@@ -32,6 +33,10 @@ export type EditorState = {
   subtitle: string | null;
   /** Every random-looking choice a template makes comes from this. */
   seed: number;
+  /** The history record this video is kept in; `null` until it is first made. */
+  projectId: string | null;
+  /** The language of the video's words when it was reopened from history; `null` means the page's. */
+  videoLocale: Locale | null;
   /** The batch being read. It joins `photos` only when the whole batch is done. */
   incoming: readonly Photo[];
   progress: { done: number; total: number };
@@ -52,7 +57,8 @@ export type Action =
   | { type: 'unsupported' }
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
-  | { type: 'exportSucceeded'; result: Result }
+  | { type: 'exportSucceeded'; result: Result; projectId: string }
+  | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
   | { type: 'exportCancelled' }
   | { type: 'failureDismissed' }
@@ -71,6 +77,8 @@ export const initialState: EditorState = {
   title: null,
   subtitle: null,
   seed: 1,
+  projectId: null,
+  videoLocale: null,
   incoming: [],
   progress: { done: 0, total: 0 },
   toasts: [],
@@ -85,6 +93,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
         phase: 'preparing',
         // Kept while adding more, so the video does not reshuffle.
         seed: state.photos.length > 0 ? state.seed : action.seed,
+        // With no photos left it is a new video, not a change to the one kept.
+        projectId: state.photos.length > 0 ? state.projectId : null,
+        videoLocale: state.photos.length > 0 ? state.videoLocale : null,
         incoming: [],
         progress: { done: 0, total: action.total },
         toasts: [],
@@ -144,7 +155,25 @@ export function reducer(state: EditorState, action: Action): EditorState {
       // A retry starts again from the first frame; the number shown never goes back.
       return { ...state, percent: Math.max(state.percent, action.percent) };
     case 'exportSucceeded':
-      return { ...state, phase: 'done', result: action.result };
+      return { ...state, phase: 'done', result: action.result, projectId: action.projectId };
+    case 'restored': {
+      // Only from the home page: a slow read must not replace what was started meanwhile.
+      if (state.phase !== 'home') return state;
+      const { id, locale, templateId, title, subtitle, seed } = action.project;
+      return {
+        ...initialState,
+        unsupported: state.unsupported,
+        phase: 'edit',
+        photos: action.photos,
+        templateId,
+        title,
+        subtitle,
+        seed,
+        projectId: id,
+        videoLocale: locale,
+        nextToastId: state.nextToastId,
+      };
+    }
     case 'exportFailed':
       return { ...state, phase: 'edit', failure: action.failure };
     case 'exportCancelled':
@@ -181,4 +210,11 @@ export function buildScene(
     strings: words.strings,
     fontStack: words.fontStack,
   };
+}
+
+/** What history keeps of the video just made. */
+export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
+  const { templateId, title, subtitle, seed } = state;
+  const photos = state.photos.map(({ id, name, width, height, caption }) => ({ id, name, width, height, caption }));
+  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, seed, photos };
 }

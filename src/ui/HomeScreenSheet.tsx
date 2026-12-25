@@ -27,21 +27,24 @@ function write(key: string) {
  */
 export default function HomeScreenSheet({ t, phase }: { t: Dictionary; phase: string }) {
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (phase === 'done') write(MADE);
     setOpen(phase === 'home' && !!read(MADE) && !read(DISMISSED) && isIosSafari() && !isStandalone());
   }, [phase]);
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
   if (!open) return null;
 
   const dismiss = () => {
     write(DISMISSED);
     setOpen(false);
   };
+  return <HomeScreenDialog t={t} onDismiss={dismiss} />;
+}
+
+/** How to add the site to the Home Screen. Open for as long as it is mounted. */
+export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
   const tile = 'grid size-11 shrink-0 place-items-center rounded-xl';
   // UNVERIFIED: where Safari puts Share, and its menu wording, differ between iOS versions.
   const steps = [
@@ -55,7 +58,7 @@ export default function HomeScreenSheet({ t, phase }: { t: Dictionary; phase: st
       ref={dialog}
       aria-labelledby="home-sheet-title"
       // Escape closes a dialog without a click.
-      onClose={dismiss}
+      onClose={onDismiss}
       className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-2xl bg-white p-5 pb-8 text-black backdrop:bg-black/50"
     >
       <h2 id="home-sheet-title" className="text-xl font-extrabold">
@@ -73,7 +76,7 @@ export default function HomeScreenSheet({ t, phase }: { t: Dictionary; phase: st
           </li>
         ))}
       </ol>
-      <button type="button" onClick={dismiss} className="h-13 w-full rounded-full border border-neutral-200 text-base font-semibold">
+      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-full border border-neutral-200 text-base font-semibold">
         {t.homeSheetDismiss}
       </button>
     </dialog>

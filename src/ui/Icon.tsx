@@ -11,6 +11,7 @@ const PATHS = {
   share: 'M12 15V4M8 7.5L12 3.5l4 4M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2',
   music: 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
 export default function Icon({ name, className = 'size-6' }: { name: keyof typeof PATHS; className?: string }) {

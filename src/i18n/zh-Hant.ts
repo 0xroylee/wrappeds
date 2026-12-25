@@ -117,4 +117,16 @@ export const zhHant = {
   privacyHeading: '隱私',
   privacyBody: '照片不會離開你的裝置。我們只收集匿名的瀏覽次數（不使用 Cookie），以及成功匯出影片的次數。',
   mediabunnySource: '本站使用 Mediabunny 製作影片檔，原始碼在這裡取得：',
+
+  // History.
+  historyHeading: '最近做的',
+  historyCap: '最多保留 {n} 支',
+  historyDelete: '刪除「{title}」',
+  historyDeleteConfirm: '刪除這筆紀錄？照片和設定會一起清掉。',
+  historyLimits: '紀錄只存在這台裝置的這個瀏覽器，App 內建瀏覽器的紀錄是分開的。Safari 7 天沒打開會清掉，加到主畫面就不會。',
+  historyHowToAdd: '怎麼加到主畫面？',
+  historyUnavailable: '這個瀏覽器沒辦法儲存紀錄，影片照樣可以做。',
+  historyOpenFailed: '這筆紀錄打不開。',
+  historyNotSavedFull: '影片已做好，紀錄已滿，這次沒有存進紀錄。',
+  historyNotSaved: '影片已做好，但這次沒能存進紀錄。',
 };

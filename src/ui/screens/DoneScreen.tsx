@@ -11,11 +11,14 @@ const OUTLINE = `${PILL} text-black ring-1 ring-neutral-300 ring-inset`;
 export default function DoneScreen({
   t,
   result,
+  notice,
   onBack,
   onStartOver,
 }: {
   t: Dictionary;
   result: Result;
+  /** Why the video was not kept in history. */
+  notice: string | null;
   onBack: () => void;
   onStartOver: () => void;
 }) {
@@ -92,6 +95,15 @@ export default function DoneScreen({
               {fill(t.quality, Math.round(result.seconds))}
             </span>
           </div>
+          {notice && (
+            <p
+              role="alert"
+              data-testid="history-notice"
+              className="mx-4 mt-3 rounded-xl bg-fill px-3 py-2.5 text-[13px] leading-relaxed text-neutral-700"
+            >
+              {notice}
+            </p>
+          )}
           {canShare && (
             <button type="button" onClick={share} className={downloadFirst ? OUTLINE : BLACK}>
               <Icon name="share" className="size-5" />
