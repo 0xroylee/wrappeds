@@ -98,7 +98,8 @@ export default function EditorScreen({
           </Tool>
           <div className="flex">
             <Tool label={t.titleTool} onClick={onEditTitle}>
-              <span aria-hidden="true" className="font-serif text-2xl leading-none">
+              {/* A line box as low as the icons beside it: a taller one reaches the heading in the preview. */}
+              <span aria-hidden="true" className="font-serif text-[21px] leading-4.5">
                 Aa
               </span>
             </Tool>
