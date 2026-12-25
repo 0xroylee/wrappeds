@@ -47,10 +47,11 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   const tile = 'grid size-11 shrink-0 place-items-center rounded-xl';
+  const icon = `${tile} bg-cream/12`;
   // UNVERIFIED: where Safari puts Share, and its menu wording, differ between iOS versions.
   const steps = [
-    [t.homeSheetStepShare, <span className={`${tile} bg-fill`}><Icon name="share" /></span>],
-    [t.homeSheetStepAdd, <span className={`${tile} bg-fill`}><Icon name="plus" /></span>],
+    [t.homeSheetStepShare, <span className={icon}><Icon name="share" /></span>],
+    [t.homeSheetStepAdd, <span className={icon}><Icon name="plus" /></span>],
     [t.homeSheetStepOpen, <img src="/icons/icon-192.png" alt={BRAND} className={tile} />],
   ] as const;
 
@@ -60,16 +61,16 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
       aria-labelledby="home-sheet-title"
       // Escape closes a dialog without a click.
       onClose={onDismiss}
-      className="mx-auto mt-auto mb-0 w-full max-w-md rounded-t-2xl bg-white p-5 pb-8 text-black backdrop:bg-black/50"
+      className="dusk-sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-[30px] p-5 pb-8 backdrop:bg-black/60"
     >
-      <h2 id="home-sheet-title" className="text-xl font-extrabold">
+      <h2 id="home-sheet-title" className="font-hand text-[22px] font-medium">
         {t.homeSheetTitle}
       </h2>
-      <p className="pt-2 text-sm leading-relaxed text-neutral-500">{t.homeSheetBody}</p>
+      <p className="pt-2 text-sm leading-relaxed text-cream/86">{t.homeSheetBody}</p>
       <ol className="py-3">
         {steps.map(([label, art], i) => (
           <li key={label} className="flex items-center gap-3 py-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black text-sm font-bold text-white">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-ink">
               {i + 1}
             </span>
             <span className="flex-1 text-[15px]">{label}</span>
@@ -77,7 +78,7 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
           </li>
         ))}
       </ol>
-      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-full border border-neutral-200 text-base font-semibold">
+      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-2xl border-[1.5px] border-cream/55 text-base font-semibold">
         {t.homeSheetDismiss}
       </button>
     </dialog>

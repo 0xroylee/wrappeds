@@ -11,8 +11,8 @@ export const manifestResponse = (locale: Locale) =>
       start_url: LOCALE_PATH[locale],
       scope: '/',
       display: 'standalone',
-      background_color: '#ffffff',
-      theme_color: '#ffffff',
+      background_color: '#0b2624',
+      theme_color: '#0b2624',
       icons: [192, 512].map((size) => ({
         src: `/icons/icon-${size}.png`,
         sizes: `${size}x${size}`,

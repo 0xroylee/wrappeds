@@ -82,7 +82,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
 }, testInfo) => {
   await page.goto('/');
   await expect(make(page)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '最近做的' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '我做過的影片' })).toHaveCount(0);
   await pickSix(page);
 
   await openPhotos(page);
@@ -102,7 +102,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await page.reload();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText('家庭旅行');
-  await expect(rows(page)).toContainText(/快閃 · 6 張 · \d{1,2}\/\d{1,2}/);
+  await expect(rows(page)).toContainText(/\d{1,2}\/\d{1,2} · 6 張 · 快閃/);
   await expect(page.getByText('最多保留 10 支')).toBeVisible();
   await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
   // The list takes the place of the introduction.
@@ -163,7 +163,7 @@ test('lists a video after a reload, reopens it as it was, and re-exports into th
   await startNew(page);
   await expect(rows(page)).toHaveCount(1);
   await page.goto('/zh-cn');
-  await expect(rows(page)).toContainText('快闪 · 6 张');
+  await expect(rows(page)).toContainText('6 张 · 快闪');
   await expect(page.getByText(/记录只存在这台设备的这个浏览器里.*7 天.*添加到主屏幕/)).toBeVisible();
 });
 

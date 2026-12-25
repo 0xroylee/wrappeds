@@ -129,7 +129,7 @@
 ### S17. 紀錄還在
 
 - **操作：** 把 Safari 這一頁重新整理。
-- **要看：** 首頁出現「最近做的」，有剛剛那支：模板、張數、日期正確。
+- **要看：** 首頁出現「我做過的影片」，有剛剛那支：模板、張數、日期正確。
 
 <img src="iphone-test/12-home-with-history.png" width="300" alt="12-home-with-history">
 

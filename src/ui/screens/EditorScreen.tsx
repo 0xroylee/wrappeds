@@ -63,19 +63,20 @@ export default function EditorScreen({
 
   const tooFew = (
     <>
-      <div aria-hidden="true" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 opacity-40">
+      <div aria-hidden="true" className="dusk-box absolute inset-0" />
+      <div aria-hidden="true" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 opacity-30">
         {photos.slice(0, 4).map((photo) => (
           <img key={photo.id} src={photo.thumb} alt="" className="size-full min-h-0 object-cover" />
         ))}
       </div>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
-        <p className="mt-2.5 text-lg font-extrabold tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
+        <p className="mt-2.5 font-hand text-xl font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
         <p className="mt-1 text-[13px] text-white/80">{t.range}</p>
         <button
           type="button"
           onClick={onAdd}
-          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[15px] font-bold text-black active:scale-[0.96]"
+          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-cream px-4 text-[15px] font-bold text-ink active:scale-[0.96]"
         >
           <Icon name="plus" className="size-4.5" />
           {t.pickMore}
@@ -97,7 +98,7 @@ export default function EditorScreen({
           </Tool>
           <div className="flex">
             <Tool label={t.titleTool} onClick={onEditTitle}>
-              <span aria-hidden="true" className="text-lg leading-none font-bold tracking-tight">
+              <span aria-hidden="true" className="font-serif text-2xl leading-none">
                 Aa
               </span>
             </Tool>
@@ -129,10 +130,13 @@ export default function EditorScreen({
               className={`absolute h-9.5 w-7.5 rounded-md object-cover ring-[1.5px] ring-black ${i ? 'top-0.5 left-2 rotate-6' : 'top-1 left-0 -rotate-6'}`}
             />
           ))}
+          <span className="absolute -right-1 bottom-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-ink tabular-nums">
+            {photos.length}
+          </span>
         </span>
         <span>
-          <span className="block text-sm font-semibold tabular-nums">{fill(t.photoCount, photos.length)}</span>
-          <span data-testid="duration" className="block text-xs text-neutral-400 tabular-nums">
+          <span className="block font-hand text-lg leading-6 tabular-nums">{fill(t.photoCount, photos.length)}</span>
+          <span data-testid="duration" className="block text-[13px] leading-4.5 text-cream/78 tabular-nums">
             {missing > 0 ? t.atLeast : fill(t.length, seconds)}
           </span>
         </span>
@@ -141,7 +145,7 @@ export default function EditorScreen({
         type="button"
         disabled={missing > 0}
         onClick={onMake}
-        className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-white text-base font-bold text-black tabular-nums active:scale-[0.96] disabled:bg-neutral-700 disabled:text-neutral-400"
+        className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-cream text-base font-bold text-ink shadow-[0_8px_22px_rgb(246_183_101/0.25)] tabular-nums active:scale-[0.96] disabled:bg-cream/15 disabled:text-cream/70 disabled:shadow-none"
       >
         {missing > 0 ? (
           fill(t.needMore, missing)
@@ -156,7 +160,7 @@ export default function EditorScreen({
   );
 
   return (
-    <div inert={covered} aria-hidden={covered || undefined} className="fixed inset-0 flex justify-center bg-black text-white">
+    <div inert={covered} aria-hidden={covered || undefined} className="dusk-editor fixed inset-0 flex justify-center">
       <EditorFrame
         preview={preview}
         picker={<TemplatePicker t={t} selected={scene.templateId} disabled={exporting} onSelect={onTemplate} />}

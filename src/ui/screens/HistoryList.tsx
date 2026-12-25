@@ -14,7 +14,7 @@ function Cover({ photo }: { photo: Blob }) {
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [photo]);
-  return <img src={url} alt="" className="h-20.5 w-11.5 shrink-0 rounded-lg bg-fill object-cover" />;
+  return <img src={url} alt="" className="h-15.5 w-9.5 shrink-0 rounded bg-ink/10 object-cover shadow-[0_2px_5px_rgb(0_0_0/0.25)]" />;
 }
 
 /** The videos made in this browser, newest first. Shown after the page has loaded, never prerendered. */
@@ -33,14 +33,14 @@ export default function HistoryList({
   const [canAdd] = useState(() => isIosSafari() && !isStandalone());
 
   return (
-    <section aria-labelledby="history-heading" className="pt-4 pb-4 tall:pt-6">
-      <div className="flex items-baseline justify-between px-4">
-        <h2 id="history-heading" className="text-[15px] font-bold">
+    <section aria-labelledby="history-heading" className="mt-6 tall:mt-5.5">
+      <div className="flex items-baseline justify-between px-5">
+        <h2 id="history-heading" className="font-hand text-lg">
           {t.historyHeading}
         </h2>
-        <span className="text-[13px] text-neutral-400 tabular-nums">{fill(t.historyCap, HISTORY_CAP)}</span>
+        <span className="text-[13px] text-cream/90 tabular-nums">{fill(t.historyCap, HISTORY_CAP)}</span>
       </div>
-      <ul className="mt-2 border-t border-neutral-200">
+      <ul className="mt-2.5 flex flex-col gap-2.5 px-5">
         {projects.map((project) => {
           const title = project.title || videoStrings(project.locale).title;
           const date = new Date(project.updatedAt);
@@ -49,19 +49,20 @@ export default function HistoryList({
               key={project.id}
               data-testid="history-row"
               data-project-id={project.id}
-              className="flex items-center border-b border-neutral-200 pr-1"
+              className="flex items-center rounded-[14px] bg-cream pr-1 text-ink shadow-[0_8px_20px_rgb(8_10_30/0.3)]"
             >
               <button
                 type="button"
                 onClick={() => onOpen(project.id)}
-                className="flex h-24 min-w-0 flex-1 items-center gap-3 pl-4 text-left"
+                className="flex h-20 min-w-0 flex-1 items-center gap-3.25 pl-3 text-left"
               >
                 <Cover photo={project.cover} />
                 <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-semibold">{title}</span>
-                  <span className="block pt-0.5 text-[13px] text-neutral-400 tabular-nums">
-                    {templateName(t, project.templateId)} · {fill(t.photosCount, project.photos.length)} ·{' '}
-                    {date.getMonth() + 1}/{date.getDate()}
+                  {/* Typed by the user, so in the system face: the hand face holds only the site's own words. */}
+                  <span className="block truncate text-[17px] leading-6 font-medium">{title}</span>
+                  <span className="block pt-0.5 text-[13px] leading-4.5 text-ink-2 tabular-nums">
+                    {date.getMonth() + 1}/{date.getDate()} · {fill(t.photosCount, project.photos.length)} ·{' '}
+                    {templateName(t, project.templateId)}
                   </span>
                 </span>
               </button>
@@ -71,7 +72,7 @@ export default function HistoryList({
                 onClick={() => {
                   if (window.confirm(t.historyDeleteConfirm)) onDelete(project.id);
                 }}
-                className="grid size-11 shrink-0 place-items-center text-neutral-400"
+                className="grid size-11 shrink-0 place-items-center text-ink-2"
               >
                 <Icon name="more" className="size-6 stroke-3" />
               </button>
@@ -79,15 +80,15 @@ export default function HistoryList({
           );
         })}
       </ul>
-      <div className="flex gap-2 px-4 pt-3 text-[13px] leading-relaxed text-neutral-500">
-        <Icon name="info" className="mt-0.5 size-4" />
+      <div className="mt-3 flex gap-1.75 px-5 text-[13px] leading-4.5">
+        <Icon name="info" className="mt-0.5 size-3.75" />
         <p>
           {t.historyLimits}
           {canAdd && (
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="block py-1 font-semibold text-black underline underline-offset-3"
+              className="block py-1 font-semibold underline underline-offset-3"
             >
               {t.historyHowToAdd}
             </button>

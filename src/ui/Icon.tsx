@@ -19,7 +19,7 @@ export default function Icon({ name, className = 'size-6' }: { name: keyof typeo
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className={`shrink-0 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
+      className={`shrink-0 ${className.includes('fill-') ? '' : 'fill-none'} stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
     >
       <path d={PATHS[name]} />
     </svg>
