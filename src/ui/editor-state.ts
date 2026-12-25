@@ -1,7 +1,13 @@
+import { LIMITS, sanitizeLine } from '../core/text';
+import { type Locale, videoStrings } from '../i18n';
 import type { PhotoAsset } from '../media/photo-pipeline';
+import type { Scene, TemplateId } from '../templates/contract';
 
-/** `thumb` is an object URL of the small tier. The shell creates and revokes it. */
-export type Photo = PhotoAsset & { thumb: string };
+/**
+ * `thumb` is an object URL of the small tier. The shell creates and revokes it.
+ * The caption lives on the photo, so it moves with it and goes when it goes.
+ */
+export type Photo = PhotoAsset & { thumb: string; caption: string };
 
 export type Toast = { id: number; kind: 'unreadable' | 'truncated'; count: number };
 
@@ -18,7 +24,14 @@ export type EditorState = {
   result: Result | null;
   /** Shown as an alert over the editor. */
   failure: Failure | null;
+  /** In video order. */
   photos: readonly Photo[];
+  templateId: TemplateId;
+  /** `null` until edited: the video then shows the words of its language. */
+  title: string | null;
+  subtitle: string | null;
+  /** Every random-looking choice a template makes comes from this. */
+  seed: number;
   /** The batch being read. It joins `photos` only when the whole batch is done. */
   incoming: readonly Photo[];
   progress: { done: number; total: number };
@@ -27,7 +40,11 @@ export type EditorState = {
 };
 
 export type Action =
-  | { type: 'ingestStarted'; total: number }
+  | { type: 'ingestStarted'; total: number; seed: number }
+  | { type: 'reordered'; from: string; to: string }
+  | { type: 'captionSet'; id: string; caption: string }
+  | { type: 'textSet'; title: string; subtitle: string }
+  | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photoRead'; done: number; photo: Photo | null }
   | { type: 'ingestFinished'; failed: number; truncated: number }
   | { type: 'ingestCancelled' }
@@ -50,6 +67,10 @@ export const initialState: EditorState = {
   result: null,
   failure: null,
   photos: [],
+  templateId: 'flash',
+  title: null,
+  subtitle: null,
+  seed: 1,
   incoming: [],
   progress: { done: 0, total: 0 },
   toasts: [],
@@ -59,7 +80,38 @@ export const initialState: EditorState = {
 export function reducer(state: EditorState, action: Action): EditorState {
   switch (action.type) {
     case 'ingestStarted':
-      return { ...state, phase: 'preparing', incoming: [], progress: { done: 0, total: action.total }, toasts: [] };
+      return {
+        ...state,
+        phase: 'preparing',
+        // Kept while adding more, so the video does not reshuffle.
+        seed: state.photos.length > 0 ? state.seed : action.seed,
+        incoming: [],
+        progress: { done: 0, total: action.total },
+        toasts: [],
+      };
+    case 'reordered': {
+      const from = state.photos.findIndex((photo) => photo.id === action.from);
+      const to = state.photos.findIndex((photo) => photo.id === action.to);
+      if (from < 0 || to < 0 || from === to) return state;
+      const photos = [...state.photos];
+      photos.splice(to, 0, ...photos.splice(from, 1));
+      return { ...state, photos };
+    }
+    case 'captionSet':
+      return {
+        ...state,
+        photos: state.photos.map((photo) =>
+          photo.id === action.id ? { ...photo, caption: sanitizeLine(action.caption, LIMITS.caption) } : photo,
+        ),
+      };
+    case 'textSet':
+      return {
+        ...state,
+        title: sanitizeLine(action.title, LIMITS.title),
+        subtitle: sanitizeLine(action.subtitle, LIMITS.subtitle),
+      };
+    case 'templateSet':
+      return { ...state, templateId: action.templateId };
     case 'photoRead':
       return {
         ...state,
@@ -106,4 +158,27 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'toastExpired':
       return { ...state, toasts: state.toasts.filter((toast) => toast.id !== action.id) };
   }
+}
+
+/** The one description of the video. The preview and the export both draw from it. */
+export function buildScene(
+  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'photos' | 'seed'>,
+  locale: Locale,
+): Scene {
+  const words = videoStrings(locale);
+  return {
+    templateId: state.templateId,
+    title: state.title ?? words.title,
+    subtitle: state.subtitle ?? words.subtitle,
+    photos: state.photos.map(({ id, width, height, caption }) => ({
+      id,
+      aspect: width / height,
+      caption,
+      takenAt: null,
+    })),
+    seed: state.seed,
+    locale,
+    strings: words.strings,
+    fontStack: words.fontStack,
+  };
 }

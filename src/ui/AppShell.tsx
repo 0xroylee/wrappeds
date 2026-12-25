@@ -1,22 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
-import { dictionaries, type Locale, videoStrings } from '../i18n';
+import { dictionaries, type Locale } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
 import { detectFullRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
-import { templates } from '../templates/registry';
-import { initialState, reducer } from './editor-state';
+import { templateOf } from '../templates/registry';
+import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
-import ExportScreen from './screens/ExportScreen';
 import FailedAlert from './screens/FailedAlert';
 import HomeScreen from './screens/HomeScreen';
 import PhotoSheet from './screens/PhotoSheet';
 import PreparingScreen from './screens/PreparingScreen';
+import { CaptionMode, TitleMode } from './screens/TextMode';
 import UnsupportedScreen from './screens/UnsupportedScreen';
 import Toasts from './Toasts';
 
@@ -25,10 +25,18 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [captionId, setCaptionId] = useState<string | null>(null);
+  const [titleOpen, setTitleOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
   const url = state.result?.url;
+  const { templateId, title, subtitle, photos, seed } = state;
+  const scene = useMemo(
+    () => buildScene({ templateId, title, subtitle, photos, seed }, locale),
+    [templateId, title, subtitle, photos, seed, locale],
+  );
+  const captioned = photos.findIndex((photo) => photo.id === captionId);
 
   useEffect(() => {
     // The root layout is shared, so the /zh-cn document language is set here.
@@ -65,13 +73,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
     reading.current = controller;
     const existingCount = state.photos.length;
     setSheetOpen(false);
-    dispatch({ type: 'ingestStarted', total: Math.min(files.length, MAX_PHOTOS - existingCount) });
+    const [seed] = crypto.getRandomValues(new Uint32Array(1));
+    dispatch({ type: 'ingestStarted', total: Math.min(files.length, MAX_PHOTOS - existingCount), seed: seed! });
     try {
       const { failed, truncated } = await ingestFiles(files, {
         existingCount,
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
-          const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small) };
+          const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           dispatch({ type: 'photoRead', done, photo });
         },
       });
@@ -114,15 +123,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
     const assets = new BitmapCache((id, tier) => byId.get(id)![tier === 'L' ? 'large' : 'small']);
     try {
-      const tpl = templates.flash;
-      const photos = state.photos.map(({ id, width, height }) => ({
-        id,
-        aspect: width / height,
-        caption: '',
-        takenAt: null,
-      }));
+      const tpl = templateOf(scene.templateId);
       const outcome = await exportVideo({
-        scene: { templateId: tpl.id, photos, seed: 1, locale, ...videoStrings(locale) },
+        scene,
         tpl,
         assets,
         signal: controller.signal,
@@ -164,6 +167,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch({ type: 'startedOver' });
   }
 
+  function close() {
+    if (window.confirm(t.confirmDiscard)) startOver();
+  }
+
   // Photos being added count after the ones already there.
   const before = state.photos.length;
 
@@ -201,14 +208,59 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onCancel={cancelReading}
             />
           )}
-          {state.phase === 'edit' && (
-            <EditorScreen t={t} photos={state.photos} onAdd={pick} onOpenPhotos={() => setSheetOpen(true)} onMake={make} />
+          {(state.phase === 'edit' || state.phase === 'exporting') && (
+            <EditorScreen
+              t={t}
+              photos={photos}
+              scene={scene}
+              covered={sheetOpen || titleOpen || state.failure !== null}
+              percent={state.phase === 'exporting' ? state.percent : null}
+              onAdd={pick}
+              onOpenPhotos={() => setSheetOpen(true)}
+              onEditTitle={() => setTitleOpen(true)}
+              onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
+              onClose={close}
+              onMake={make}
+              onCancel={cancelExport}
+            />
           )}
           {state.phase === 'edit' && sheetOpen && (
-            <PhotoSheet t={t} photos={state.photos} onAdd={pick} onRemove={remove} onClose={() => setSheetOpen(false)} />
+            <PhotoSheet
+              t={t}
+              photos={photos}
+              covered={captioned >= 0}
+              onAdd={pick}
+              onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
+              onCaption={setCaptionId}
+              onRemove={remove}
+              onClose={() => setSheetOpen(false)}
+            />
           )}
-          {state.phase === 'exporting' && (
-            <ExportScreen t={t} cover={state.photos[0]!.thumb} percent={state.percent} onCancel={cancelExport} />
+          {state.phase === 'edit' && sheetOpen && captioned >= 0 && (
+            <CaptionMode
+              t={t}
+              photo={photos[captioned]!}
+              number={captioned + 1}
+              onDone={(caption) => {
+                dispatch({ type: 'captionSet', id: photos[captioned]!.id, caption });
+                setCaptionId(null);
+              }}
+            />
+          )}
+          {state.phase === 'edit' && titleOpen && (
+            <TitleMode
+              t={t}
+              background={photos[0]?.thumb ?? ''}
+              initialTitle={scene.title}
+              initialSubtitle={scene.subtitle}
+              onDone={(nextTitle, nextSubtitle) => {
+                // Unchanged words stay the language's own.
+                if (nextTitle !== scene.title || nextSubtitle !== scene.subtitle) {
+                  dispatch({ type: 'textSet', title: nextTitle, subtitle: nextSubtitle });
+                }
+                setTitleOpen(false);
+              }}
+            />
           )}
           {state.phase === 'done' && state.result && (
             <DoneScreen

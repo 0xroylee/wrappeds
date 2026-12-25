@@ -1,6 +1,7 @@
 import { BRAND, YEAR } from '../../config/brand';
 import type { Dictionary, Locale } from '../../i18n';
 import Icon from '../Icon';
+import TemplateArt from '../TemplateArt';
 
 /** The initials of the product name, the last one in the accent colour. */
 function Mark() {
@@ -32,59 +33,6 @@ function LanguageSwitch({ locale }: { locale: Locale }) {
         </a>
       ))}
     </nav>
-  );
-}
-
-const ph = (hue: number) => <span className="ph" style={{ '--h': hue } as React.CSSProperties} />;
-
-/** Drawings of the five templates, in a 104×185 box. */
-function Art({ kind, t }: { kind: 'flash' | 'polaroid' | 'film' | 'grid' | 'months'; t: Dictionary }) {
-  if (kind === 'flash')
-    return (
-      <div className="art art-flash">
-        {ph(12)}
-        <span className="yy">{YEAR}</span>
-        <span className="ss">{t.videoSubtitle}</span>
-      </div>
-    );
-  if (kind === 'polaroid')
-    return (
-      <div className="art art-pola">
-        <span className="cardp" style={{ left: 8, top: 30, rotate: '-9deg' }}>
-          {ph(205)}
-          <i />
-        </span>
-        <span className="cardp" style={{ left: 30, top: 84, rotate: '7deg' }}>
-          {ph(335)}
-          <i />
-        </span>
-      </div>
-    );
-  if (kind === 'film')
-    return (
-      <div className="art art-film">
-        <span className="strip">
-          {[40, 200, 110].map((hue, i) => (
-            <span key={hue} className="fr ph" style={{ '--h': hue, top: 18 + i * 76 } as React.CSSProperties} />
-          ))}
-        </span>
-      </div>
-    );
-  if (kind === 'grid')
-    return (
-      <div className="art art-grid">
-        {[20, 70, 120, 150, 190, 230, 270, 310, 350].map((hue) => (
-          <span key={hue} className="ph" style={{ '--h': hue } as React.CSSProperties} />
-        ))}
-      </div>
-    );
-  return (
-    <div className="art art-months">
-      <span className="mo">1月</span>
-      <span className="en">JAN</span>
-      {ph(30)}
-      <i />
-    </div>
   );
 }
 
@@ -147,7 +95,7 @@ export default function HomeScreen({
         {cards.map(([kind, name]) => (
           <li key={kind} className="art-card shrink-0">
             <div aria-hidden="true" className="overflow-hidden rounded-xl outline-1 -outline-offset-1 outline-black/10">
-              <Art kind={kind} t={t} />
+              <TemplateArt kind={kind} t={t} />
             </div>
             <p className="pt-2 text-sm font-semibold">{name}</p>
           </li>

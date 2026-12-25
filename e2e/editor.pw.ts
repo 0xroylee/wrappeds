@@ -199,3 +199,163 @@ test('exports 30 photos while holding at most 8 decoded large ones', async ({ pa
   // All closed once the export is over.
   expect(stats.live).toBe(0);
 });
+
+const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
+const canvas = (page: Page) => page.getByTestId('preview-canvas');
+const drawnFrame = async (page: Page) => Number(await canvas(page).getAttribute('data-frame'));
+const pixels = (page: Page) => canvas(page).evaluate((element: HTMLCanvasElement) => element.toDataURL());
+const handle = (page: Page, number: number) => page.getByRole('button', { name: `第 ${number} 張，寫一句話` });
+const captions = (page: Page) =>
+  tiles(page).evaluateAll((items) =>
+    items.map((item) => [item.getAttribute('data-name'), item.getAttribute('data-caption')]),
+  );
+
+async function openEditor(page: Page) {
+  await page.goto('/');
+  await pickPhotos(page, await makePhotos(page));
+  await expect(make(page)).toBeEnabled();
+}
+
+/** Space, an arrow, Space on the handle of a photo, waiting for each step to be announced. */
+async function keyboardMove(page: Page, from: number, key: 'ArrowRight' | 'ArrowLeft' | 'ArrowDown') {
+  const announced = page.getByRole('status').filter({ hasText: /第 \d+ (張|個位置)/ });
+  await handle(page, from).focus();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('lifted')).toBeVisible();
+  // The sensor starts listening for the arrows one tick after the pick-up.
+  await page.waitForTimeout(100);
+  await page.keyboard.press(key);
+  await expect(announced).not.toHaveText(`移到第 ${from} 個位置`);
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('lifted')).toHaveCount(0);
+}
+
+async function writeCaption(page: Page, number: number, text: string) {
+  await handle(page, number).click();
+  await page.getByRole('textbox', { name: '這張照片的一句話' }).fill(text);
+  await page.getByRole('dialog', { name: /寫一句話/ }).getByRole('button', { name: '完成' }).click();
+}
+
+test('reorders by keyboard and by dragging', async ({ page }) => {
+  await openEditor(page);
+  await openPhotos(page);
+  await keyboardMove(page, 1, 'ArrowRight');
+  const n = (i: number) => `photo-${i}.jpg`;
+  await expect.poll(() => names(page)).toEqual([2, 1, 3, 4, 5, 6].map(n));
+
+  const from = (await handle(page, 1).boundingBox())!;
+  const to = (await handle(page, 3).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await expect(page.getByTestId('lifted')).toBeVisible();
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-dragging.png` });
+  await page.mouse.up();
+  await expect.poll(() => names(page)).toEqual([1, 3, 2, 4, 5, 6].map(n));
+});
+
+test('keeps a caption with its photo, cuts it at 20 graphemes, and drops it with the photo', async ({ page }) => {
+  await openEditor(page);
+  await openPhotos(page);
+  await handle(page, 1).click();
+  await expect(page.getByText('只有「拍立得」和「十二個月」會顯示這句話')).toBeVisible();
+  const field = page.getByRole('textbox', { name: '這張照片的一句話' });
+  await field.fill('第一次\n去北海道');
+  await expect(field).toHaveValue('第一次 去北海道');
+  await expect(page.getByText('8 / 20')).toBeVisible();
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-caption.png` });
+  // A family and a flag are one grapheme each.
+  await field.fill('👨‍👩‍👧‍👦🇯🇵'.repeat(15));
+  await expect(field).toHaveValue('👨‍👩‍👧‍👦🇯🇵'.repeat(10));
+  await expect(page.getByText('20 / 20')).toBeVisible();
+  await field.fill('  北海道  ');
+  await field.press('Enter');
+  await expect(field).toHaveCount(0);
+  await writeCaption(page, 3, '生日');
+
+  await keyboardMove(page, 1, 'ArrowRight');
+  await expect
+    .poll(async () => (await captions(page)).slice(0, 3))
+    .toEqual([
+      ['photo-2.jpg', ''],
+      ['photo-1.jpg', '北海道'],
+      ['photo-3.jpg', '生日'],
+    ]);
+  await expect(page.getByTestId('caption-mark')).toHaveCount(2);
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-sheet.png` });
+
+  await page.getByRole('button', { name: '刪除第 2 張' }).click();
+  await expect(page.getByTestId('caption-mark')).toHaveCount(1);
+  expect((await captions(page)).map(([, caption]) => caption)).toEqual(['', '生日', '', '', '']);
+});
+
+test('keeps title and subtitle to one clean line within the limits', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: '標題' }).click();
+  const title = page.getByRole('textbox', { name: '標題', exact: true });
+  const subtitle = page.getByRole('textbox', { name: '副標' });
+  await expect(title).toHaveValue('2026');
+  await expect(subtitle).toHaveValue('我的這一年');
+
+  await title.fill('我的\n2026\u0007\u200b 🎉👨‍👩‍👧‍👦很長很長很長很長的標題');
+  // Newline to space, control and zero-width characters gone, 16 graphemes.
+  await expect(title).toHaveValue('我的 2026 🎉👨‍👩‍👧‍👦很長很長很長');
+  await expect(page.getByText('16 / 16')).toBeVisible();
+  await subtitle.fill('字'.repeat(30));
+  await expect(subtitle).toHaveValue('字'.repeat(24));
+  await subtitle.fill('  從   1 月到 12 月  ');
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-title.png` });
+  await page.getByRole('button', { name: '完成' }).click();
+
+  await page.getByRole('button', { name: '標題' }).click();
+  await expect(title).toHaveValue('我的 2026 🎉👨‍👩‍👧‍👦很長很長很長');
+  await expect(subtitle).toHaveValue('從 1 月到 12 月');
+});
+
+test('plays the preview at half size, pauses, and seeks with the scrubber', async ({ page }) => {
+  await openEditor(page);
+  await expect(canvas(page)).toHaveJSProperty('width', 540);
+  await expect(canvas(page)).toHaveJSProperty('height', 960);
+  await expect(page.getByTestId('segments').locator('> i')).toHaveCount(6);
+  await expect.poll(() => drawnFrame(page)).toBeGreaterThan(45);
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
+
+  await page.getByRole('button', { name: '暫停' }).click();
+  await page.waitForTimeout(200);
+  const held = await pixels(page);
+  await page.waitForTimeout(400);
+  expect(await pixels(page)).toBe(held);
+
+  const scrubber = page.getByRole('slider', { name: '預覽進度' });
+  await scrubber.fill('150');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '150');
+  expect(await pixels(page)).not.toBe(held);
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-scrubbed.png` });
+
+  await page.getByRole('button', { name: '播放' }).click();
+  await expect.poll(() => drawnFrame(page)).not.toBe(150);
+});
+
+test('freezes the preview pixels while exporting, and plays again after', async ({ page }) => {
+  await openEditor(page);
+  await expect.poll(() => drawnFrame(page)).toBeGreaterThan(60);
+  await make(page).click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  const frozen = await pixels(page);
+  const frame = await drawnFrame(page);
+  await expect.poll(async () => parseInt((await page.getByTestId('percent').textContent())!, 10)).toBeGreaterThan(30);
+  expect(await drawnFrame(page)).toBe(frame);
+  expect(await pixels(page)).toBe(frozen);
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect.poll(() => drawnFrame(page)).not.toBe(frame);
+});
+
+test('asks before going home from the editor', async ({ page }) => {
+  await openEditor(page);
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: '回首頁' }).click();
+  await expect(page.getByText('6 張照片')).toBeVisible();
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: '回首頁' }).click();
+  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+});

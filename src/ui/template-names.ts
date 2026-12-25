@@ -1,0 +1,12 @@
+import type { Dictionary } from '../i18n';
+import type { TemplateId } from '../templates/contract';
+
+const KEYS = {
+  flash: 'templateFlash',
+  polaroid: 'templatePolaroid',
+  film: 'templateFilm',
+  grid: 'templateGrid',
+  months: 'templateMonths',
+} as const satisfies Record<TemplateId, keyof Dictionary>;
+
+export const templateName = (t: Dictionary, id: TemplateId) => t[KEYS[id]];

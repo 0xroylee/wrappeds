@@ -54,6 +54,9 @@
 .art-months .ph { position: absolute; left: 10px; right: 10px; top: 48px; height: 104px; border-radius: 6px; }
 .art-months i { position: absolute; left: 10px; bottom: 14px; height: 4px; width: 52px; border-radius: 2px; background: #d9cfc2; }
 
+/* A template drawing cut to a circle. */
+.circ { --art-zoom: 0.5; }
+
 /* The failed alert grows into place. */
 .alert { animation: alert-in 0.18s ease-out; }
 @keyframes alert-in {

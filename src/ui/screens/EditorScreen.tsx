@@ -1,27 +1,66 @@
-import { MIN_PHOTOS } from '../../core/timeline';
+import type { ReactNode } from 'react';
+import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
-import { templates } from '../../templates/registry';
+import type { Hold } from '../../render/preview-player';
+import type { Scene, TemplateId } from '../../templates/contract';
+import { templateOf } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
-import CoverPreview from './CoverPreview';
 import EditorFrame from './EditorFrame';
+import { ExportBar, ExportOverlay } from './ExportScreen';
+import PreviewCanvas from './PreviewCanvas';
+import TemplatePicker from './TemplatePicker';
 
-/** The minimal editor: a still cover, the photo count and the make button. */
+function Tool({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="pointer-events-auto flex w-12 flex-col items-center text-[10.5px] font-semibold drop-shadow-[0_1px_2px_rgb(0_0_0/0.7)]"
+    >
+      <span aria-hidden="true" className="grid h-10 w-11 place-items-center">
+        {children}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/** The editor. It stays in place under an export, so the preview and the button do not move. */
 export default function EditorScreen({
   t,
   photos,
+  scene,
+  covered,
+  percent,
   onAdd,
   onOpenPhotos,
+  onEditTitle,
+  onTemplate,
+  onClose,
   onMake,
+  onCancel,
 }: {
   t: Dictionary;
   photos: readonly Photo[];
+  scene: Scene;
+  /** A sheet, a text mode or an alert is in front. */
+  covered: boolean;
+  /** `null` unless an export is running. */
+  percent: number | null;
   onAdd: () => void;
   onOpenPhotos: () => void;
+  onEditTitle: () => void;
+  onTemplate: (id: TemplateId) => void;
+  onClose: () => void;
   onMake: () => void;
+  onCancel: () => void;
 }) {
+  const exporting = percent !== null;
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
-  const seconds = Math.round(templates.flash.durationFor(Math.max(photos.length, MIN_PHOTOS)));
+  const tpl = templateOf(scene.templateId);
+  const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
+  const hold: Hold = exporting ? 'frozen' : covered ? 'covered' : 'none';
 
   const tooFew = (
     <>
@@ -46,7 +85,42 @@ export default function EditorScreen({
     </>
   );
 
-  const bar = (
+  const preview = (
+    <>
+      {missing > 0 ? tooFew : <PreviewCanvas t={t} scene={scene} tpl={tpl} photos={photos} hold={hold} />}
+      {exporting ? (
+        <ExportOverlay t={t} percent={percent} />
+      ) : (
+        <div className="pointer-events-none absolute inset-x-0.5 top-4 flex items-start justify-between">
+          <button
+            type="button"
+            aria-label={t.closeEditor}
+            onClick={onClose}
+            className="pointer-events-auto grid size-11 place-items-center drop-shadow-[0_1px_2px_rgb(0_0_0/0.7)]"
+          >
+            <Icon name="cross" />
+          </button>
+          <div className="flex">
+            <Tool label={t.titleTool} onClick={onEditTitle}>
+              <span className="text-xl font-bold tracking-tight">Aa</span>
+            </Tool>
+            <Tool label={t.photos} onClick={onOpenPhotos}>
+              <Icon name="squares" />
+            </Tool>
+            {photos.length < MAX_PHOTOS && (
+              <Tool label={t.addPhotos} onClick={onAdd}>
+                <Icon name="plus" />
+              </Tool>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const bar = exporting ? (
+    <ExportBar t={t} percent={percent} onCancel={onCancel} />
+  ) : (
     <>
       <button type="button" onClick={onOpenPhotos} className="flex h-12 items-center gap-2.5 text-left">
         <span aria-hidden="true" className="relative h-10.5 w-10">
@@ -61,7 +135,7 @@ export default function EditorScreen({
         </span>
         <span>
           <span className="block text-sm font-semibold tabular-nums">{fill(t.photoCount, photos.length)}</span>
-          <span className="block text-xs text-neutral-400 tabular-nums">
+          <span data-testid="duration" className="block text-xs text-neutral-400 tabular-nums">
             {missing > 0 ? t.atLeast : fill(t.length, seconds)}
           </span>
         </span>
@@ -84,5 +158,13 @@ export default function EditorScreen({
     </>
   );
 
-  return <EditorFrame preview={missing > 0 ? tooFew : <CoverPreview t={t} src={photos[0]!.thumb} />} bar={bar} />;
+  return (
+    <div inert={covered} aria-hidden={covered || undefined} className="fixed inset-0 flex justify-center bg-black text-white">
+      <EditorFrame
+        preview={preview}
+        picker={<TemplatePicker t={t} selected={scene.templateId} disabled={exporting} onSelect={onTemplate} />}
+        bar={bar}
+      />
+    </div>
+  );
 }

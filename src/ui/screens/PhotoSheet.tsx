@@ -1,23 +1,131 @@
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  type UniqueIdentifier,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 
+const IMAGE = 'size-full rounded-lg object-cover outline-1 -outline-offset-1 outline-black/10 [-webkit-touch-callout:none]';
+
+function Badge({ number }: { number: number }) {
+  return (
+    <span className="pointer-events-none absolute top-1 right-1 grid size-5.5 place-items-center rounded-full bg-accent text-xs font-bold text-white tabular-nums ring-[1.5px] ring-white">
+      {number}
+    </span>
+  );
+}
+
+/** A photo: hold and drag to move it, tap to write its caption. */
+function Tile({
+  t,
+  photo,
+  number,
+  onCaption,
+  onRemove,
+}: {
+  t: Dictionary;
+  photo: Photo;
+  number: number;
+  onCaption: () => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: photo.id });
+  return (
+    <li
+      ref={setNodeRef}
+      data-testid="photo-tile"
+      data-name={photo.name}
+      data-photo-id={photo.id}
+      data-caption={photo.caption}
+      style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
+      className={`relative aspect-square ${isDragging ? 'rounded-lg border-2 border-dashed border-neutral-300 *:invisible' : ''}`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        aria-label={fill(t.writeCaption, number)}
+        onClick={onCaption}
+        className="block size-full touch-manipulation select-none"
+      >
+        <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
+      </button>
+      <Badge number={number} />
+      {photo.caption && (
+        <span
+          data-testid="caption-mark"
+          className="pointer-events-none absolute bottom-1 left-1 grid h-4.5 place-items-center rounded-[5px] bg-white/90 px-1 text-[10px] font-extrabold"
+        >
+          Aa
+        </span>
+      )}
+      {/* A 44px hit area around a 22px mark. */}
+      <button
+        type="button"
+        aria-label={fill(t.removePhoto, number)}
+        onClick={onRemove}
+        className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center"
+      >
+        <span className="grid size-5.5 place-items-center rounded-full bg-black/55 text-white">
+          <Icon name="cross" className="size-3 stroke-3" />
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export default function PhotoSheet({
   t,
   photos,
+  covered,
   onAdd,
+  onReorder,
+  onCaption,
   onRemove,
   onClose,
 }: {
   t: Dictionary;
   photos: readonly Photo[];
+  covered: boolean;
   onAdd: () => void;
+  onReorder: (from: string, to: string) => void;
+  onCaption: (id: string) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
 }) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // A delay, so a swipe still scrolls the grid.
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
+    // Enter is left to the button, where it opens the caption.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
+    }),
+  );
+  const numberOf = (id: UniqueIdentifier) => photos.findIndex((photo) => photo.id === id) + 1;
+  const held = photos.find((photo) => photo.id === dragging);
+
+  function drop({ active, over }: DragEndEvent) {
+    setDragging(null);
+    if (over) onReorder(String(active.id), String(over.id));
+  }
+
   return (
-    <div className="fixed inset-0 z-20 flex justify-center bg-black/50">
+    <div inert={covered} aria-hidden={covered || undefined} className="fixed inset-0 z-20 flex justify-center bg-black/50">
       <div
         role="dialog"
         aria-modal="true"
@@ -37,39 +145,58 @@ export default function PhotoSheet({
           </button>
         </div>
         <p className="px-4 pb-2.5 text-[13px] text-neutral-400">{t.sheetHint}</p>
-        <ol className="grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pb-8">
-          {photos.length < MAX_PHOTOS && (
-            <li className="aspect-square">
-              <button
-                type="button"
-                onClick={onAdd}
-                className="flex size-full flex-col items-center justify-center gap-1 rounded-lg bg-fill text-xs font-semibold text-neutral-700"
-              >
-                <Icon name="plus" />
-                {t.addPhotos}
-              </button>
-            </li>
-          )}
-          {photos.map((photo, i) => (
-            <li key={photo.id} data-testid="photo-tile" data-name={photo.name} className="relative aspect-square">
-              <img src={photo.thumb} alt="" className="size-full rounded-lg object-cover outline-1 -outline-offset-1 outline-black/10" />
-              <span className="absolute top-1 right-1 grid size-5.5 place-items-center rounded-full bg-accent text-xs font-bold text-white tabular-nums ring-[1.5px] ring-white">
-                {i + 1}
-              </span>
-              {/* A 44px hit area around a 22px mark. */}
-              <button
-                type="button"
-                aria-label={fill(t.removePhoto, i + 1)}
-                onClick={() => onRemove(photo.id)}
-                className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center"
-              >
-                <span className="grid size-5.5 place-items-center rounded-full bg-black/55 text-white">
-                  <Icon name="cross" className="size-3 stroke-3" />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <DndContext
+          id="photos"
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={({ active }) => setDragging(String(active.id))}
+          onDragEnd={drop}
+          onDragCancel={() => setDragging(null)}
+          accessibility={{
+            screenReaderInstructions: { draggable: t.dragHelp },
+            announcements: {
+              onDragStart: ({ active }) => fill(t.dragStart, numberOf(active.id)),
+              onDragOver: ({ over }) => (over ? fill(t.dragOver, numberOf(over.id)) : undefined),
+              onDragEnd: ({ over }) => (over ? fill(t.dragEnd, numberOf(over.id)) : t.dragCancel),
+              onDragCancel: () => t.dragCancel,
+            },
+          }}
+        >
+          <ol className="grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pb-8">
+            {photos.length < MAX_PHOTOS && (
+              <li className="aspect-square">
+                <button
+                  type="button"
+                  onClick={onAdd}
+                  className="flex size-full flex-col items-center justify-center gap-1 rounded-lg bg-fill text-xs font-semibold text-neutral-700"
+                >
+                  <Icon name="plus" />
+                  {t.addPhotos}
+                </button>
+              </li>
+            )}
+            <SortableContext items={photos.map((photo) => photo.id)} strategy={rectSortingStrategy}>
+              {photos.map((photo, i) => (
+                <Tile
+                  key={photo.id}
+                  t={t}
+                  photo={photo}
+                  number={i + 1}
+                  onCaption={() => onCaption(photo.id)}
+                  onRemove={() => onRemove(photo.id)}
+                />
+              ))}
+            </SortableContext>
+          </ol>
+          <DragOverlay>
+            {held && (
+              <div data-testid="lifted" className="size-full scale-108 rotate-4 rounded-lg shadow-xl">
+                <img src={held.thumb} alt="" className={IMAGE} />
+                <Badge number={numberOf(held.id)} />
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
       </div>
     </div>
   );
