@@ -14,7 +14,8 @@ export const en: Record<keyof typeof zhHant, string> = {
   headlineRest: 'into a short video',
   free: 'Free',
   noSignup: 'No sign-up',
-  noUpload: 'Photos aren’t uploaded',
+  // Short: a longer line reaches the moon on a narrow phone.
+  noUpload: 'No photo upload',
   // After the number of templates.
   templatesUnit: 'templates',
   swipeMore: 'Swipe to see more',
@@ -103,7 +104,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   backToEdit: 'Back to editing',
   startOver: 'New video',
 
-  failedTitle: 'The video wasn’t made',
+  failedTitle: 'That didn’t work',
   failedError: 'Your photos and settings are still here. You can try again, or open this page in Safari or Chrome.',
   failedStalled: 'Your photos and settings are still here, and we already retried once. You can try again, or open this page in Safari or Chrome.',
   failedRestart: 'You switched to another screen, so the video wasn’t finished. Your photos and settings are still here. Stay on this page and make it again.',

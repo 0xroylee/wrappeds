@@ -135,6 +135,7 @@ export default function HomeScreen({
       <div className="relative mt-2.5 tall:mt-4 desk:mt-15.5 short-desk:mt-4">
         {/* Lazy and hidden on the wide page, so it does not load there. */}
         <Art name="stars" width={390} height={263} className="absolute -top-21 tall:-top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
+        {/* The English line of facts is the longest, so there the moon stands nearer the edge. */}
         <picture>
           <source media={DESK} srcSet="/art/desk-moon.webp" width={190} height={190} />
           <Art
@@ -142,7 +143,7 @@ export default function HomeScreen({
             width={100}
             height={100}
             lazy={false}
-            className="absolute top-11 -right-2.5 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
+            className="absolute top-11 -right-2.5 [&:lang(en)]:-right-6 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
           />
         </picture>
         <h1 className="text-center font-hand text-[34px] leading-[1.24] font-medium tracking-[0.02em] tall:text-[38px] tablet-tall:text-[54px] desk:text-[clamp(48px,4.7vw,68px)] desk:leading-[1.2] short-desk:text-[clamp(44px,min(4.7vw,8vh),68px)]">
