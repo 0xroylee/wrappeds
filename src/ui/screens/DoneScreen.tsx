@@ -85,54 +85,63 @@ export default function DoneScreen({
           </div>
         </div>
 
-        <section className="dusk-sheet relative isolate flex shrink-0 flex-col overflow-hidden rounded-t-[30px] pb-6 shadow-[0_-10px_40px_rgb(0_0_0/0.4)] tall:pb-16">
-          <Art name="sheet-confetti" width={390} height={40} lazy={false} className="absolute top-0 left-1/2 -z-10 max-w-none -translate-x-1/2" />
-          <Art name="sheet-flowers" width={72} height={56} className="absolute right-0 bottom-0 -z-10" />
-          <div aria-hidden="true" className="mx-auto mt-3 h-1.25 w-10 shrink-0 rounded-full bg-cream/40" />
-          <div className="flex items-center justify-between gap-2.5 px-5 pt-3 tall:pt-5.5 tall:pb-2.5">
-            <h1 className="flex items-center gap-2.5 font-hand text-[26px] leading-tight font-medium">
-              <Art name="check" width={34} height={34} lazy={false} />
-              {t.videoReady}
-            </h1>
-            <span className="font-serif text-[21px] whitespace-nowrap text-cream/90 tabular-nums">
-              {fill(t.quality, Math.round(result.seconds))}
-            </span>
-          </div>
-          {notice && (
-            <p
-              role="alert"
-              data-testid="history-notice"
-              className="mx-5 mt-3 rounded-xl bg-cream px-3 py-2.5 text-[13px] leading-relaxed text-ink"
+        {/* Clips the sheet while it rises, so the column does not scroll meanwhile. The room above is its shadow's. */}
+        <div className="pointer-events-none -mt-10 shrink-0 overflow-clip pt-10">
+          <section className="enter-sheet dusk-sheet pointer-events-auto relative isolate flex flex-col overflow-hidden rounded-t-[30px] pb-6 shadow-[0_-10px_40px_rgb(0_0_0/0.4)] tall:pb-16">
+            <Art name="sheet-confetti" width={390} height={40} lazy={false} className="absolute top-0 left-1/2 -z-10 max-w-none -translate-x-1/2" />
+            <Art name="sheet-flowers" width={72} height={56} className="absolute right-0 bottom-0 -z-10" />
+            <div aria-hidden="true" className="mx-auto mt-3 h-1.25 w-10 shrink-0 rounded-full bg-cream/40" />
+            <div className="flex items-center justify-between gap-2.5 px-5 pt-3 tall:pt-5.5 tall:pb-2.5">
+              <h1 className="flex items-center gap-2.5 font-hand text-[26px] leading-tight font-medium">
+                <Art name="check" width={34} height={34} lazy={false} />
+                {t.videoReady}
+              </h1>
+              <span className="font-serif text-[21px] whitespace-nowrap text-cream/90 tabular-nums">
+                {fill(t.quality, Math.round(result.seconds))}
+              </span>
+            </div>
+            {notice && (
+              <p
+                role="alert"
+                data-testid="history-notice"
+                className="mx-5 mt-3 rounded-xl bg-cream px-3 py-2.5 text-[13px] leading-relaxed text-ink"
+              >
+                {notice}
+              </p>
+            )}
+            {/* Saving often fails inside another app, so the way out is said here too. */}
+            <InAppBanner t={t} canStay={false} note={t.inAppDoneNote} />
+            {canShare && (
+              <>
+                <button type="button" onClick={share} className={downloadFirst ? OUTLINE : CREAM}>
+                  <Icon name="share" className="size-5" />
+                  {t.saveToAlbum}
+                </button>
+                {/* UNVERIFIED: the share sheet's wording needs a check on a phone. */}
+                <p data-testid="save-hint" className="px-5 pt-1.5 text-center text-[13px] leading-4.5 text-cream/90">
+                  {t.saveVideoHint}
+                </p>
+              </>
+            )}
+            <a
+              href={result.url}
+              download={VIDEO_FILE_NAME}
+              data-primary={downloadFirst}
+              className={downloadFirst ? CREAM : OUTLINE}
             >
-              {notice}
+              <Icon name="save" className="size-5" />
+              {t.downloadFile}
+            </a>
+            <p role="status" className="px-5 pt-2 text-center text-[13px] text-cream/90 empty:hidden">
+              {outcome === 'shared' && t.shared}
+              {outcome === 'failed' && (inApp ? t.inAppShareFailed : t.shareFailed)}
             </p>
-          )}
-          {/* Saving often fails inside another app, so the way out is said here too. */}
-          <InAppBanner t={t} canStay={false} note={t.inAppDoneNote} />
-          {canShare && (
-            <button type="button" onClick={share} className={downloadFirst ? OUTLINE : CREAM}>
-              <Icon name="share" className="size-5" />
-              {t.saveToAlbum}
-            </button>
-          )}
-          <a
-            href={result.url}
-            download={VIDEO_FILE_NAME}
-            data-primary={downloadFirst}
-            className={downloadFirst ? CREAM : OUTLINE}
-          >
-            <Icon name="save" className="size-5" />
-            {t.downloadFile}
-          </a>
-          <p role="status" className="px-5 pt-2 text-center text-[13px] text-cream/90 empty:hidden">
-            {outcome === 'shared' && t.shared}
-            {outcome === 'failed' && (inApp ? t.inAppShareFailed : t.shareFailed)}
-          </p>
-          <p className="flex items-center gap-1.75 px-5 pt-4 text-[13.5px] leading-4.5 text-cream/90">
-            <Icon name="music" className="size-4" />
-            {t.musicTip}
-          </p>
-        </section>
+            <p className="flex items-center gap-1.75 px-5 pt-4 text-[13.5px] leading-4.5 text-cream/90">
+              <Icon name="music" className="size-4" />
+              {t.musicTip}
+            </p>
+          </section>
+        </div>
       </div>
     </div>
   );

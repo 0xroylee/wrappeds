@@ -83,6 +83,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   videoReady: '视频做好了',
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '保存到相册',
+  // UNVERIFIED: the menu's wording needs a check on a phone.
+  saveVideoHint: '在打开的菜单里选「存储视频」',
   downloadFile: '下载视频文件',
   shared: '已分享',
   shareFailed: '分享没有成功，请改用「下载视频文件」',

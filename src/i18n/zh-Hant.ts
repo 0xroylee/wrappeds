@@ -82,6 +82,8 @@ export const zhHant = {
   videoReady: '影片做好了',
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '儲存到相簿',
+  // UNVERIFIED: the menu's wording needs a check on a phone.
+  saveVideoHint: '在打開的選單裡選「儲存影片」',
   downloadFile: '下載影片檔',
   shared: '已分享',
   shareFailed: '分享沒有成功，請改用「下載影片檔」',
