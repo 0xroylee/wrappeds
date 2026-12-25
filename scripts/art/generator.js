@@ -407,7 +407,7 @@ function grain() {
 // ---------- every picture the site ships ----------
 /**
  * `view` is the part of the mock's drawing that is kept, `size` the CSS pixels it stands for (rendered at twice
- * that). `stretch` scales the two axes on their own, as the mock does for the lines under the year.
+ * that, or three times, see `scripts/render-art.ts`). `stretch` scales the two axes on their own, as the mock does for the lines under the year.
  */
 const tpl = (kind) => ({ view: [0, 3.55, 120, 172.9], size: [118, 170], draw: () => mini(kind) });
 const meadow = (make, part, view) => ({ view, size: [view[2], view[3]], draw: () => make()[part] });

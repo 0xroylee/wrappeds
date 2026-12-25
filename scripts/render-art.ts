@@ -21,15 +21,22 @@ const QUALITY: Record<string, number> = {
 };
 // Low alpha quality shows a soft glow as rings.
 const SMOOTH_ALPHA = ['moon', 'desk-moon'];
+// Sharp lines beside sharp type, and the wide page draws them larger than their size: three times, not twice.
+const scaleOf = (name: string) => (name.startsWith('tpl-') || name === 'corners' ? 3 : 2);
 
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1940, height: 700 }, deviceScaleFactor: 2 });
-  await page.setContent('<style>html,body{margin:0;background:transparent}#root{display:inline-block}</style><div id="root"></div>');
-  await page.addScriptTag({ path: join(root, 'scripts', 'art', 'generator.js') });
-  const names = await page.evaluate<string[]>('Object.keys(PIECES)');
+  const open = async (deviceScaleFactor: number) => {
+    const page = await browser.newPage({ viewport: { width: 1940, height: 700 }, deviceScaleFactor });
+    await page.setContent('<style>html,body{margin:0;background:transparent}#root{display:inline-block}</style><div id="root"></div>');
+    await page.addScriptTag({ path: join(root, 'scripts', 'art', 'generator.js') });
+    return page;
+  };
+  const pages = new Map([[2, await open(2)], [3, await open(3)]]);
+  const names = await pages.get(2)!.evaluate<string[]>('Object.keys(PIECES)');
   let total = 0;
   for (const name of names) {
+    const page = pages.get(scaleOf(name))!;
     await page.evaluate(`document.getElementById('root').innerHTML = pieceSvg(${JSON.stringify(name)})`);
     const png = join(work, `${name}.png`);
     const webp = join(out, `${name}.webp`);
