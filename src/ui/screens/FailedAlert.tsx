@@ -2,7 +2,7 @@ import type { Dictionary } from '../../i18n';
 import CopyLinkButton from '../CopyLinkButton';
 import type { Failure } from '../editor-state';
 
-const ROW = 'h-12 border-t border-ink/15 text-[15px]';
+const ROW = 'focus-inset h-12 border-t border-ink/15 text-[15px]';
 
 export default function FailedAlert({
   t,

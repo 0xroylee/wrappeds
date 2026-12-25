@@ -76,7 +76,7 @@ function Tile({
         type="button"
         aria-label={fill(t.removePhoto, number)}
         onClick={onRemove}
-        className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center"
+        className="absolute -top-1.5 -left-1.5 grid size-11 place-items-center rounded-full"
       >
         <span className="grid size-5.5 place-items-center rounded-full bg-black/55 text-white">
           <Icon name="cross" className="size-3 stroke-3" />
@@ -136,7 +136,7 @@ export default function PhotoSheet({
         <div className="flex items-center justify-between pr-2 pl-4">
           <h2 className="text-[17px] font-extrabold">
             {t.photos}
-            <span className="ml-1.5 text-[15px] font-normal text-neutral-400 tabular-nums">
+            <span className="ml-1.5 text-[15px] font-normal text-neutral-600 tabular-nums">
               {fill(t.photosCount, photos.length)}
             </span>
           </h2>
@@ -144,7 +144,7 @@ export default function PhotoSheet({
             {t.sheetDone}
           </button>
         </div>
-        <p className="px-4 pb-2.5 text-[13px] text-neutral-400">{t.sheetHint}</p>
+        <p className="px-4 text-[13px] text-neutral-600">{t.sheetHint}</p>
         <DndContext
           id="photos"
           sensors={sensors}
@@ -162,7 +162,7 @@ export default function PhotoSheet({
             },
           }}
         >
-          <ol className="grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pb-8">
+          <ol className="focus-inset grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pt-2.5 pb-8">
             {photos.length < MAX_PHOTOS && (
               <li className="aspect-square">
                 <button

@@ -26,7 +26,7 @@ export default function PreparingScreen({
         </button>
         <p className="font-hand text-lg">{t.preparingTitle}</p>
       </div>
-      <div className="h-0.5 bg-cream/20">
+      <div data-testid="prepare-bar" className="h-0.5 bg-cream/20">
         <div className="h-full bg-accent transition-[width]" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
       <div className="flex items-baseline justify-between px-4 py-4">

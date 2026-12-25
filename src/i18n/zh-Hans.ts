@@ -1,5 +1,4 @@
 import { YEAR } from '../config/brand';
-import { TEMPLATE_IDS } from '../core/count';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -8,11 +7,15 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   tagline: `把 ${YEAR} 的照片做成一支回顾短片`,
   language: '语言',
 
-  headline: `把你的 ${YEAR}，\n做成一支短片`,
+  // The headline, around the year.
+  headlineBefore: '把你的 ',
+  headlineAfter: '，',
+  headlineRest: '做成一支短片',
   free: '免费',
   noSignup: '免注册',
   noUpload: '照片不会上传',
-  templatesHeading: `${TEMPLATE_IDS.length} 种模板`,
+  // After the number of templates.
+  templatesUnit: '种模板',
   swipeMore: '左右滑看更多',
   templateFlash: '快闪',
   templatePolaroid: '拍立得',

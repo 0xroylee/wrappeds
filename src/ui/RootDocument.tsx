@@ -2,6 +2,7 @@ import '@fontsource/anton/latin-400.css';
 import '../../app/globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { preload } from 'react-dom';
 import { WEB_ANALYTICS_TOKEN } from '../config/analytics';
 import { BRAND, DOMAIN } from '../config/brand';
 import { dictionaries, type Locale } from '../i18n';
@@ -20,11 +21,11 @@ export const viewport: Viewport = { themeColor: '#0b2624' };
 const HEADING_FONT: Record<Locale, string> = { 'zh-Hant': '/fonts/wenkai-tc.woff2', 'zh-Hans': '/fonts/wenkai-sc.woff2' };
 
 export default function RootDocument({ locale, children }: { locale: Locale; children: ReactNode }) {
+  // Puts one link into the head. A `<link>` element here would be printed a second time.
+  preload(HEADING_FONT[locale], { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang={locale}>
       <body className="bg-night font-sans text-cream antialiased">
-        {/* React moves this into the head. */}
-        <link rel="preload" href={HEADING_FONT[locale]} as="font" type="font/woff2" crossOrigin="anonymous" />
         {children}
         {WEB_ANALYTICS_TOKEN && (
           <script

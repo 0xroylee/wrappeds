@@ -36,10 +36,17 @@ export function ExportBar({ t, percent, onCancel }: { t: Dictionary; percent: nu
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="relative grid h-11.5 w-37 place-items-center overflow-hidden rounded-full bg-cream/70 text-[15px] font-bold text-ink"
+        className="relative grid h-11.5 w-37 place-items-center overflow-hidden rounded-full bg-navy text-[15px] font-bold text-cream ring-1 ring-cream/45 ring-inset"
       >
-        <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${percent}%` }} />
-        <span className="relative">{t.making}</span>
+        <span>{t.making}</span>
+        {/* The amber fill, with the words again in ink, cut off where it ends: legible on both sides of the edge. */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 grid place-items-center bg-accent text-ink"
+          style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}
+        >
+          {t.making}
+        </span>
       </div>
     </>
   );

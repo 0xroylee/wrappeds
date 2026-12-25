@@ -1,5 +1,4 @@
 import { YEAR } from '../config/brand';
-import { TEMPLATE_IDS } from '../core/count';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 
@@ -7,11 +6,15 @@ export const zhHant = {
   tagline: `把 ${YEAR} 的照片做成一支回顧短片`,
   language: '語言',
 
-  headline: `把你的 ${YEAR}，\n做成一支短片`,
+  // The headline, around the year.
+  headlineBefore: '把你的 ',
+  headlineAfter: '，',
+  headlineRest: '做成一支短片',
   free: '免費',
   noSignup: '免註冊',
   noUpload: '照片不會上傳',
-  templatesHeading: `${TEMPLATE_IDS.length} 種模板`,
+  // After the number of templates.
+  templatesUnit: '種模板',
   swipeMore: '左右滑看更多',
   templateFlash: '快閃',
   templatePolaroid: '拍立得',

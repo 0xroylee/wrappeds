@@ -47,13 +47,13 @@ export default function DoneScreen({
   return (
     <div className="dusk-editor fixed inset-0 flex justify-center">
       {/* Scrolls where the banner leaves too little room. */}
-      <div className="flex w-full max-w-md flex-col overflow-y-auto">
+      <div className="focus-inset flex w-full max-w-md flex-col overflow-y-auto">
         <div className="flex h-12 shrink-0 items-center justify-between px-2 text-[15px] font-semibold">
-          <button type="button" onClick={onBack} className="flex h-11 items-center gap-0.5 px-2">
+          <button type="button" onClick={onBack} className="focus-inset flex h-11 items-center gap-0.5 px-2">
             <Icon name="chevronLeft" className="size-5.5" />
             {t.backToEdit}
           </button>
-          <button type="button" onClick={onStartOver} className="h-11 px-2">
+          <button type="button" onClick={onStartOver} className="focus-inset h-11 px-2">
             {t.startOver}
           </button>
         </div>
@@ -79,7 +79,7 @@ export default function DoneScreen({
                 onClick={() => void video.current?.play()}
                 className="absolute top-1/2 left-1/2 grid size-14 -translate-1/2 place-items-center rounded-full bg-black/40"
               >
-                <Icon name="play" className="size-6 fill-current" />
+                <Icon name="play" filled className="size-6" />
               </button>
             )}
           </div>

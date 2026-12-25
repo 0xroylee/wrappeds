@@ -43,7 +43,7 @@ function Meadow() {
       {picture('left')}
       {picture('right')}
       <picture>
-        <source media="(min-width: 641px)" srcSet="/art/desk-grass.webp" width={1920} height={122} />
+        <source media={DESK} srcSet="/art/desk-grass.webp" width={1920} height={122} />
         <Art name="grass" width={640} height={74} className="grass" />
       </picture>
     </div>
@@ -69,7 +69,7 @@ export default function DuskPage({
         <div className={`relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col ${className}`}>{children}</div>
         <Meadow />
       </div>
-      <div className="ground flex h-12 items-center justify-center pb-[env(safe-area-inset-bottom)] tall:h-14.5 tall:pb-[max(1rem,env(safe-area-inset-bottom))] desk:h-10.5 desk:pb-0">
+      <div className="ground flex h-12 items-center justify-center tall:h-14.5 tall:pb-4 desk:h-10.5 desk:pb-0">
         {footer}
       </div>
     </div>

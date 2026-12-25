@@ -14,12 +14,22 @@ const PATHS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
-export default function Icon({ name, className = 'size-6' }: { name: keyof typeof PATHS; className?: string }) {
+export default function Icon({
+  name,
+  className = 'size-6',
+  filled = false,
+}: {
+  name: keyof typeof PATHS;
+  className?: string;
+  /** Solid, in the text's colour, rather than an outline. */
+  filled?: boolean;
+}) {
   return (
     <svg
       aria-hidden="true"
+      data-icon={name}
       viewBox="0 0 24 24"
-      className={`shrink-0 ${className.includes('fill-') ? '' : 'fill-none'} stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
+      className={`shrink-0 ${filled ? 'fill-current' : 'fill-none'} stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round] ${className}`}
     >
       <path d={PATHS[name]} />
     </svg>

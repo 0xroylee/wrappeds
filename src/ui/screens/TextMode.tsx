@@ -55,7 +55,7 @@ function Field({
           onChange((event.nativeEvent as InputEvent).isComposing ? next : sanitizeDraft(next, max));
         }}
         onCompositionEnd={(event) => onChange(sanitizeDraft(event.currentTarget.value, max))}
-        className={`field-sizing-content w-full resize-none bg-transparent text-center caret-accent outline-none placeholder:text-white/40 ${className}`}
+        className={`field-sizing-content w-full resize-none rounded-lg bg-transparent text-center caret-accent placeholder:text-white/70 ${className}`}
       />
       <span className="block text-right text-[13px] font-semibold text-white/80 tabular-nums">
         {graphemes(value).length} / {max}

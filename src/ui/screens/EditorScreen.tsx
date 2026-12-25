@@ -18,7 +18,7 @@ function Tool({ label, onClick, children }: { label: string; onClick: () => void
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="pointer-events-auto grid size-11 place-items-center drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]"
+      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]"
     >
       {children}
     </button>

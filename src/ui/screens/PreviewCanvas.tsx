@@ -73,7 +73,7 @@ export default function PreviewCanvas({
         className="pointer-events-none absolute inset-x-2 top-1 flex gap-0.5 py-0.5"
       >
         {photos.map((photo, i) => (
-          <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/40">
+          <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/35">
             <i className="block h-full bg-white" style={{ width: `${Math.min(1, Math.max(0, played - i)) * 100}%` }} />
           </i>
         ))}
@@ -89,7 +89,7 @@ export default function PreviewCanvas({
           {playing ? (
             <span aria-hidden="true" className="h-3.5 w-3 border-x-4 border-white" />
           ) : (
-            <Icon name="play" className="size-5 fill-current" />
+            <Icon name="play" filled className="size-5" />
           )}
         </button>
         <input

@@ -36,8 +36,9 @@ const SAMPLE_PHOTOS = 12;
 
 const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, '0')}`;
 
-/** The row the cards and their heading share on the wide page. */
-const CARD_ROW = 'desk:order-3 desk:mx-auto desk:w-195';
+/** The row the cards and their heading share: wider than the column on a tablet, its own place on the wide page. */
+const CARD_ROW =
+  'tablet:w-[min(100vw,calc(var(--card)*5+88px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*5+80px)]';
 
 export default function HomeScreen({
   t,
@@ -55,10 +56,6 @@ export default function HomeScreen({
   history: ReactNode;
   notice: string | null;
 }) {
-  const [lead, tail = ''] = t.headline.split(String(YEAR));
-  // The headline breaks after the comma, except on the wide page.
-  const [comma, rest] = tail.split('\n');
-  const [, count, kinds] = /^(\d+)\s*(.*)$/.exec(t.templatesHeading)!;
   const steps = [
     ['pick', t.stepPick],
     ['preview', t.stepPreview],
@@ -71,7 +68,7 @@ export default function HomeScreen({
       footer={
         <a
           href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
-          className="flex h-11 items-center px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3"
+          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 desk:h-10"
         >
           {t.licensesLink}
         </a>
@@ -81,7 +78,7 @@ export default function HomeScreen({
       {/* The wide page's own stars and moon. Lazy and hidden, so a phone does not load them. */}
       <Art name="desk-stars" width={1440} height={360} className="absolute top-10 left-1/2 -z-10 hidden max-w-none -translate-x-1/2 desk:block" />
 
-      <header className="flex h-13 items-center justify-between px-5 tall:h-14 desk:h-20 desk:px-16">
+      <header className="flex h-13 items-center justify-between px-5 tall:h-14 desk:h-20 desk:px-16 short-desk:h-16">
         <p className="flex items-center gap-2 font-serif text-[27px] italic desk:text-[30px]">
           <Art name="logo" width={28} height={28} lazy={false} />
           {BRAND}
@@ -89,9 +86,12 @@ export default function HomeScreen({
         <LanguageSwitch t={t} locale={locale} />
       </header>
 
-      <div className="relative mt-2.5 tall:mt-4 desk:mt-15.5">
+      {/* A tall tablet has room to spare: a share of it goes above the headline. */}
+      {!history && <div aria-hidden="true" className="hidden tablet-tall:block tablet-tall:flex-[0.4]" />}
+
+      <div className="relative mt-2.5 tall:mt-4 desk:mt-15.5 short-desk:mt-4">
         {/* Lazy and hidden on the wide page, so it does not load there. */}
-        <Art name="stars" width={390} height={263} className="absolute -top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
+        <Art name="stars" width={390} height={263} className="absolute -top-24 tall:-top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
         <picture>
           <source media={DESK} srcSet="/art/desk-moon.webp" width={190} height={190} />
           <Art
@@ -102,17 +102,18 @@ export default function HomeScreen({
             className="absolute top-11 -right-2.5 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
           />
         </picture>
-        <h1 className="text-center font-hand text-[34px] leading-[1.24] font-medium tracking-[0.02em] tall:text-[38px] desk:text-[clamp(48px,4.7vw,68px)] desk:leading-[1.2]">
-          {lead}
+        <h1 className="text-center font-hand text-[34px] leading-[1.24] font-medium tracking-[0.02em] tall:text-[38px] tablet-tall:text-[54px] desk:text-[clamp(48px,4.7vw,68px)] desk:leading-[1.2] short-desk:text-[clamp(44px,min(4.7vw,8vh),68px)]">
+          {t.headlineBefore}
           <span className="year">
             {YEAR}
             <Art name="year-deco" width={118} height={71} lazy={false} />
           </span>
-          {comma}
+          {t.headlineAfter}
+          {/* Two lines, except on the wide page. */}
           <br className="desk:hidden" />
-          {rest}
+          {t.headlineRest}
         </h1>
-        <p className="mt-2.5 flex items-center justify-center gap-1.5 text-sm leading-5 text-cream/86 tall:mt-3 desk:mt-4 desk:text-base">
+        <p className="mt-2.5 flex items-center justify-center gap-1.5 text-sm leading-5 text-cream/86 tall:mt-3 tablet-tall:mt-5 tablet-tall:text-base desk:mt-4 desk:text-base">
           {t.free}
           <span aria-hidden="true" className="opacity-60">·</span>
           {t.noSignup}
@@ -135,18 +136,18 @@ export default function HomeScreen({
         </p>
       )}
 
-      <div hidden={!!history} className={`mt-4 flex items-baseline justify-between px-5 tall:mt-5.5 desk:mt-7.5 desk:px-0 ${CARD_ROW}`}>
+      <div hidden={!!history} className={`mt-4 flex items-baseline justify-between px-5 tall:mt-5.5 tablet-tall:mt-10 desk:mt-7.5 desk:px-0 short-desk:mt-4 ${CARD_ROW}`}>
         <h2 className="font-hand text-lg leading-6.5">
-          <span className="font-serif text-[21px]">{count}</span> {kinds}
+          <span className="font-serif text-[21px]">{Object.keys(templates).length}</span> {t.templatesUnit}
         </h2>
         <span className="text-[13px] text-cream/80">
-          <span className="desk:hidden">{t.swipeMore}</span>
+          <span className="tablet:hidden desk:hidden">{t.swipeMore}</span>
           <span className="hidden desk:inline">{t.desktopHint}</span>
         </span>
       </div>
       <ul
         hidden={!!history}
-        className={`mt-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
+        className={`focus-inset mt-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
       >
         {Object.values(templates).map(({ id, durationFor }, i) => (
           <li key={id} data-testid="template-card" className="template-card shrink-0">
@@ -156,7 +157,7 @@ export default function HomeScreen({
               </div>
               <Art name="corners" width={128} height={180} lazy={false} className="corners" />
               <span className="absolute top-1.75 right-1.75 flex h-5 items-center gap-0.75 rounded-full bg-[rgb(18_16_26/0.72)] pr-1.75 pl-1.5 text-[11.5px] font-semibold tabular-nums">
-                <Icon name="play" className="size-2 fill-current" />
+                <Icon name="play" filled className="size-2" />
                 {clock(durationFor(SAMPLE_PHOTOS))}
               </span>
             </div>
@@ -167,7 +168,7 @@ export default function HomeScreen({
 
       <ol
         hidden={!!history}
-        className="mt-3 grid grid-cols-3 text-sm leading-4.5 tabular-nums tall:mt-5 desk:order-2 desk:mt-7.5 desk:flex desk:justify-center desk:gap-3.5 desk:text-[15px]"
+        className="mt-3 grid grid-cols-3 text-sm leading-4.5 tabular-nums tall:mt-5 tablet-tall:mt-10 tablet-tall:text-base desk:order-2 desk:mt-7.5 desk:flex desk:justify-center desk:gap-3.5 desk:text-[15px] short-desk:mt-4"
       >
         {steps.map(([icon, label]) => (
           <li key={icon} className="step flex flex-col items-center gap-1.5 desk:flex-row desk:gap-2">
@@ -177,11 +178,12 @@ export default function HomeScreen({
         ))}
       </ol>
 
-      {/* At least the flowers' height, less the button and its margin, so no words end up among them. */}
-      <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-22 desk:order-4 desk:min-h-14" />
+      {/* At least the flowers' height, less the button and its margin, so no words end up among them. On the wide
+          page, as high as the horizon's glow, so the card names stay above it. */}
+      <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-25 desk:order-4 desk:min-h-[calc(var(--horizon)*130px)]" />
 
       {/* Sticky, so a long list never takes the button out of reach. */}
-      <div className="sticky bottom-4 z-20 mb-6 flex justify-center tall:mb-13.5 desk:static desk:order-1 desk:mt-7.5 desk:mb-0">
+      <div className="sticky bottom-4 z-20 mb-6 flex justify-center tall:mb-13.5 desk:static desk:order-1 desk:mt-7.5 desk:mb-0 short-desk:mt-4">
         <button
           type="button"
           disabled={!ready}
