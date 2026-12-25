@@ -30,6 +30,8 @@ export const zhHant = {
   stepPreview: '馬上看到成品',
   stepSave: '存進相簿',
   pickFromAlbum: '從相簿選照片',
+  // What a template's card does, for those who cannot see it.
+  cardPick: '用{name}模板選照片',
 
   cancel: '取消',
   preparingTitle: '準備照片',
@@ -52,6 +54,9 @@ export const zhHant = {
   sheetDone: '完成',
   sheetHint: `長按拖曳排序 · 點一張寫一句話 · 至少 ${MIN_PHOTOS} 張`,
   removePhoto: '刪除第 {n} 張',
+  delete: '刪除',
+  photoRemoved: '已刪除',
+  undo: '復原',
   writeCaption: '第 {n} 張，寫一句話',
   captionHeading: '第 {n} 張 · 寫一句話',
   captionNote: '只有「拍立得」和「十二個月」會顯示這句話',
@@ -82,6 +87,8 @@ export const zhHant = {
   videoReady: '影片做好了',
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '儲存到相簿',
+  // UNVERIFIED: the menu's wording needs a check on a phone.
+  saveVideoHint: '在打開的選單裡選「儲存影片」',
   downloadFile: '下載影片檔',
   shared: '已分享',
   shareFailed: '分享沒有成功，請改用「下載影片檔」',

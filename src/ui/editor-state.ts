@@ -28,6 +28,8 @@ export type EditorState = {
   failure: Failure | null;
   /** In video order. */
   photos: readonly Photo[];
+  /** The photo deleted last and where it was, for as long as it can be put back. */
+  removed: { photo: Photo; index: number } | null;
   templateId: TemplateId;
   /** `null` until edited: the video then shows the words of its language. */
   title: string | null;
@@ -46,7 +48,8 @@ export type EditorState = {
 };
 
 export type Action =
-  | { type: 'ingestStarted'; total: number; seed: number }
+  /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
+  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'textSet'; title: string; subtitle: string }
@@ -55,6 +58,8 @@ export type Action =
   | { type: 'ingestFinished'; failed: number; truncated: number }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
+  | { type: 'removalUndone' }
+  | { type: 'removalDropped' }
   | { type: 'unsupported'; reason: UnsupportedReason }
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
@@ -74,7 +79,8 @@ export const initialState: EditorState = {
   result: null,
   failure: null,
   photos: [],
-  templateId: 'flash',
+  removed: null,
+  templateId: 'nest',
   title: null,
   subtitle: null,
   seed: 1,
@@ -92,6 +98,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return {
         ...state,
         phase: 'preparing',
+        templateId: action.templateId ?? state.templateId,
+        removed: null,
         // Kept while adding more, so the video does not reshuffle.
         seed: state.photos.length > 0 ? state.seed : action.seed,
         // With no photos left it is a new video, not a change to the one kept.
@@ -144,14 +152,29 @@ export function reducer(state: EditorState, action: Action): EditorState {
         nextToastId: id,
       };
     }
-    case 'ingestCancelled':
-      return { ...state, phase: state.photos.length > 0 ? 'edit' : 'home', incoming: [] };
-    case 'removed':
-      return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id) };
+    case 'ingestCancelled': {
+      if (state.photos.length > 0) return { ...state, phase: 'edit', incoming: [] };
+      // Back home, where the main button gives the default template, whichever card was tapped.
+      return { ...state, phase: 'home', templateId: initialState.templateId, incoming: [] };
+    }
+    case 'removed': {
+      const index = state.photos.findIndex((photo) => photo.id === action.id);
+      if (index < 0) return state;
+      const removed = { photo: state.photos[index]!, index };
+      return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), removed };
+    }
+    case 'removalUndone': {
+      if (!state.removed) return state;
+      const photos = [...state.photos];
+      photos.splice(state.removed.index, 0, state.removed.photo);
+      return { ...state, photos, removed: null };
+    }
+    case 'removalDropped':
+      return { ...state, removed: null };
     case 'unsupported':
       return { ...state, unsupported: action.reason };
     case 'exportStarted':
-      return { ...state, phase: 'exporting', percent: 0, result: null, failure: null, toasts: [] };
+      return { ...state, phase: 'exporting', percent: 0, result: null, failure: null, toasts: [], removed: null };
     case 'exportProgressed':
       // A retry starts again from the first frame; the number shown never goes back.
       return { ...state, percent: Math.max(state.percent, action.percent) };

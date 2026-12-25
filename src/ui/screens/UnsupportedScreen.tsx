@@ -4,7 +4,7 @@ import CopyLinkButton from '../CopyLinkButton';
 import InAppBanner from '../InAppBanner';
 import DuskPage from '../Dusk';
 
-const BUTTON = 'h-14 rounded-2xl bg-cream text-base font-semibold text-ink';
+const BUTTON = 'h-14 rounded-2xl bg-cream text-base font-semibold text-ink hover:bg-cream-hi';
 
 /** In place of the whole page: this browser cannot make the video, or the page did not load all of itself. */
 export default function UnsupportedScreen({ t, reason }: { t: Dictionary; reason: UnsupportedReason }) {

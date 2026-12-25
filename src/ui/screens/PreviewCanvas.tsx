@@ -56,7 +56,7 @@ export default function PreviewCanvas({
         onClick={() => setPlaying(!playing)}
         aria-label={t.preview}
         role="img"
-        className="size-full"
+        className="size-full cursor-pointer"
       />
       {/* The controls are white and some templates are light, so the top and the bottom are shaded. Softly: the
           picture, and the heading in it, stays visible. The shade is part of the page only: the video has none. */}
@@ -85,7 +85,7 @@ export default function PreviewCanvas({
           type="button"
           aria-label={playing ? t.pause : t.play}
           onClick={() => setPlaying(!playing)}
-          className="grid size-11 shrink-0 place-items-center"
+          className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-black/40"
         >
           {playing ? (
             <span aria-hidden="true" className="h-3.5 w-3 border-x-4 border-white" />
@@ -103,7 +103,7 @@ export default function PreviewCanvas({
             setPlaying(false);
             player.current!.seek(Number(event.target.value));
           }}
-          className="scrubber h-11 min-w-0 flex-1"
+          className="scrubber h-11 min-w-0 flex-1 hover:brightness-125"
           style={{ '--played': `${(Math.min(frame, total - 1) / (total - 1)) * 100}%` } as React.CSSProperties}
         />
       </div>

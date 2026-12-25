@@ -47,7 +47,10 @@
   --color-ink: #1d1b2a;
   --color-ink-2: #5a5368;
   --color-accent: #f6b765;
-  --color-fill: #efefef;
+  /* A cream button under the pointer: a little lighter, so its words only gain contrast. */
+  --color-cream-hi: #fffbf2;
+  /* The choice that throws something away, on cream. */
+  --color-danger: #a3271c;
 }
 
 /* `inline`, so that the hand face follows the language of the part it is used in. */
@@ -75,6 +78,18 @@ section:lang(zh-Hans) {
   html {
     background: var(--color-night);
   }
+  a[href],
+  button:not(:disabled),
+  input[type='range']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* The pick button's bar covers the foot of a phone's window, so what takes the focus is scrolled clear of it. */
+@media (max-width: 1023px) {
+  html:has(.pick-bar) {
+    scroll-padding-bottom: 5rem;
+  }
 }
 
 /* One focus ring for every surface: cream between two dark edges, so that one of the two stands out on the night
@@ -83,6 +98,11 @@ section:lang(zh-Hans) {
   outline: 2px solid var(--color-cream);
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--color-ink);
+}
+/* For what is given the focus only so that the keyboard starts there, and is no control. */
+.quiet-focus:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 /* For what sits flush inside something that clips. */
 .focus-inset:focus-visible {
@@ -221,6 +241,17 @@ textarea:focus-visible {
     #0a0c10;
   color: var(--color-cream);
 }
+/* Beside the column of a wide window, a little more of the dusk: the stars across the top and a wider glow. */
+@media (min-width: 1024px) {
+  .dusk-editor {
+    background:
+      url('/art/desk-stars.webp') top center / 1440px 360px no-repeat,
+      url('/art/editor-stars.webp') bottom center / 390px 264px no-repeat,
+      radial-gradient(75% 60% at 50% 108%, rgb(241 168 116 / 0.34), rgb(122 83 129 / 0.56) 32%, rgb(42 60 91 / 0.42) 62%, rgb(11 38 36 / 0) 88%),
+      radial-gradient(70% 40% at 50% -6%, rgb(17 51 50 / 0.8), rgb(11 38 36 / 0) 72%),
+      #0a0c10;
+  }
+}
 .dusk-box {
   background: linear-gradient(#113332, #2a3c5b 55%, #57457a);
 }
@@ -357,8 +388,28 @@ textarea:focus-visible {
   }
 }
 
-/* The failed alert grows into place. */
-.alert { animation: alert-in 0.18s ease-out; }
+/* ---------- entrances ---------- */
+
+/* Only coming in: closing is instant. Opacity and position only, so a control can be tapped from the first frame. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen that replaces another one, see `AppShell`. */
+  main[data-swapped] .enter-screen,
+  .enter-fade { animation: enter-fade 180ms ease-out; }
+  .enter-sheet { animation: enter-sheet 240ms ease-out; }
+  .enter-rise { animation: enter-rise 180ms ease-out; }
+  .alert { animation: alert-in 180ms ease-out; }
+  .alert::backdrop,
+  dialog.enter-sheet::backdrop { animation: enter-fade 200ms ease-out; }
+}
+@keyframes enter-fade {
+  from { opacity: 0; }
+}
+@keyframes enter-sheet {
+  from { translate: 0 100%; }
+}
+@keyframes enter-rise {
+  from { opacity: 0; translate: 0 8px; }
+}
 @keyframes alert-in {
   from { opacity: 0; scale: 0.98; }
 }

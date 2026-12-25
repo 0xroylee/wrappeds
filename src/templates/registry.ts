@@ -10,7 +10,7 @@ import { polaroid } from './polaroid';
 import { rollover } from './rollover';
 import { sticker } from './sticker';
 
-/** In the order they are offered. */
+/** Every template a saved video may have been made with. */
 export const templates: Record<TemplateId, Template> = {
   flash,
   polaroid,
@@ -23,3 +23,6 @@ export const templates: Record<TemplateId, Template> = {
   rollover,
   sticker,
 };
+
+/** The ones a person can pick, in the order they are shown. The others only play videos that were made with them. */
+export const offered: readonly Template[] = [nest, pairs, pile, rollover, sticker];

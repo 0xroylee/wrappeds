@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
+import { settle } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
 
 /**
@@ -22,9 +23,21 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
+/** Every picture on the page is loaded, decoded and drawn, so that none of them is blank in the guide. */
+async function drawn(page: Page) {
+  await settle(page);
+  await page.evaluate(async () => {
+    const shown = [...document.images].filter((image) => image.checkVisibility());
+    await Promise.all(shown.map((image) => image.decode().catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
 // One picture pixel per CSS pixel, which keeps the files small.
-const shoot = (page: Page, name: string) =>
-  page.screenshot({ path: `${FOLDER}/${name}.png`, scale: 'css', animations: 'disabled' });
+const shoot = async (page: Page, name: string) => {
+  await drawn(page);
+  await page.screenshot({ path: `${FOLDER}/${name}.png`, scale: 'css', animations: 'disabled' });
+};
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const done = (page: Page) => page.getByRole('heading', { name: '影片做好了' });
@@ -129,6 +142,9 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await page
     .getByRole('region', { name: '我做過的影片' })
     .screenshot({ path: `${FOLDER}/13-history-list.png`, scale: 'css', animations: 'disabled' });
+  await page.getByRole('button', { name: /^刪除「/ }).first().click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await shoot(page, '21-delete-alert');
 });
 
 test('the unsupported screen', async ({ page }) => {

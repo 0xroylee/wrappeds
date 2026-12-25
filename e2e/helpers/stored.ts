@@ -47,3 +47,32 @@ export const stored = (page: Page): Promise<Stored> =>
       ),
     };
   });
+
+/** Puts `copies` more records like the first into the history, each a little older, so that a test has a long list. */
+export const copyRecord = (page: Page, copies: number) =>
+  page.evaluate(
+    (copies) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('pw1');
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['projects', 'photos'], 'readwrite');
+          const projects = tx.objectStore('projects');
+          const photos = tx.objectStore('photos');
+          const made = projects.getAll();
+          made.onsuccess = () => {
+            const all = photos.getAll();
+            all.onsuccess = () => {
+              for (let i = 1; i <= copies; i++) {
+                projects.put({ ...made.result[0], id: `copy-${i}`, updatedAt: made.result[0].updatedAt - i });
+                for (const row of all.result) photos.put({ ...row, projectId: `copy-${i}` });
+              }
+            };
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    copies,
+  );

@@ -9,7 +9,9 @@ import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
+import type { TemplateId } from '../templates/contract';
 import { templates } from '../templates/registry';
+import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
@@ -28,9 +30,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
+  const [swapped, setSwapped] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [titleOpen, setTitleOpen] = useState(false);
+  /** The close button, while the question it asks is up. */
+  const [leaving, setLeaving] = useState<HTMLElement | null>(null);
+  /** The template of the card the picker was opened from. */
+  const wanted = useRef<TemplateId>(undefined);
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
@@ -45,6 +52,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     [templateId, title, subtitle, photos, seed, videoLocale],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
+  const removed = state.removed?.photo;
+  const kept = useRef(photos);
+  kept.current = photos;
 
   useEffect(() => {
     setReady(true);
@@ -56,6 +66,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (url) return () => URL.revokeObjectURL(url);
   }, [url]);
+  // A deleted photo's thumbnail lives for as long as the photo can be put back, and no longer.
+  useEffect(() => {
+    if (removed)
+      return () => {
+        if (!kept.current.some((photo) => photo.id === removed.id)) URL.revokeObjectURL(removed.thumb);
+      };
+  }, [removed]);
 
   // Preflight: find out before any photo is picked whether this browser can make the video.
   useEffect(() => {
@@ -72,8 +89,18 @@ export default function AppShell({ locale }: { locale: Locale }) {
     };
   }, []);
 
-  const pick = () => input.current?.click();
+  function openPicker(templateId?: TemplateId) {
+    wanted.current = templateId;
+    input.current?.click();
+  }
+  const pick = () => openPicker();
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
+  const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
+
+  function closeSheet() {
+    setSheetOpen(false);
+    dropRemoval();
+  }
 
   async function addFiles(files: File[]) {
     if (files.length === 0 || reading.current) return;
@@ -83,7 +110,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const existingCount = state.photos.length;
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
-    dispatch({ type: 'ingestStarted', total: Math.min(files.length, MAX_PHOTOS - existingCount), seed: seed! });
+    const total = Math.min(files.length, MAX_PHOTOS - existingCount);
+    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId: wanted.current });
     try {
       const { failed, truncated } = await ingestFiles(files, {
         existingCount,
@@ -106,12 +134,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
     reading.current = null;
     for (const photo of state.incoming) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'ingestCancelled' });
-  }
-
-  function remove(id: string) {
-    const photo = state.photos.find((p) => p.id === id);
-    if (photo) URL.revokeObjectURL(photo.thumb);
-    dispatch({ type: 'removed', id });
   }
 
   async function make() {
@@ -197,15 +219,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
     dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
-  function close() {
-    if (window.confirm(t.confirmDiscard)) startOver();
-  }
-
   // Photos being added count after the ones already there.
   const before = state.photos.length;
+  // The first screen is there at once; only one that replaces another fades in.
+  if (!swapped && state.phase !== 'home') setSwapped(true);
 
   return (
-    <main lang={locale}>
+    <main lang={locale} data-swapped={swapped || undefined}>
       {ready && (
         <input
           ref={input}
@@ -233,7 +253,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               locale={locale}
               ready={ready}
-              onPick={pick}
+              onPick={openPicker}
               history={
                 history.projects.length > 0 && (
                   <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
@@ -264,13 +284,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
-              covered={sheetOpen || titleOpen || state.failure !== null}
+              covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
               percent={state.phase === 'exporting' ? state.percent : null}
               onAdd={pick}
               onOpenPhotos={() => setSheetOpen(true)}
               onEditTitle={() => setTitleOpen(true)}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
-              onClose={close}
+              onClose={setLeaving}
               onMake={make}
               onCancel={cancelExport}
             />
@@ -283,8 +303,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAdd={pick}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
               onCaption={setCaptionId}
-              onRemove={remove}
-              onClose={() => setSheetOpen(false)}
+              onRemove={(id) => dispatch({ type: 'removed', id })}
+              offer={state.removed?.photo.id ?? null}
+              onUndo={() => dispatch({ type: 'removalUndone' })}
+              onExpire={dropRemoval}
+              onClose={closeSheet}
             />
           )}
           {state.phase === 'edit' && sheetOpen && captioned >= 0 && (
@@ -331,6 +354,30 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onRetry={make}
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
+          )}
+          {state.phase === 'edit' && leaving && (
+            <AlertDialog
+              title={t.confirmDiscard}
+              // Cancelled, the close button. Left, the home page's pick button.
+              home={() => (leaving.isConnected ? leaving : returnTarget('pick'))}
+              onCancel={() => setLeaving(null)}
+            >
+              <div className="grid grid-cols-2 divide-x divide-ink/15">
+                <button type="button" onClick={() => setLeaving(null)} className={ALERT_ROW}>
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeaving(null);
+                    startOver();
+                  }}
+                  className={`${ALERT_ROW} font-bold text-danger`}
+                >
+                  {t.closeEditor}
+                </button>
+              </div>
+            </AlertDialog>
           )}
           <HomeScreenSheet t={t} phase={state.phase} />
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />

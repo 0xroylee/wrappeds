@@ -125,8 +125,7 @@ for (const [width, height] of [
     await page.goto('/');
     await expect(pickButton(page)).toBeEnabled();
     // Everything the page holds, the lazy pictures off to the side and below included.
-    // A phone's row is longer than the screen: each card in turn, so the lazy ones in the middle load too.
-    for (const card of await page.getByTestId('template-card').filter({ visible: true }).all()) await card.scrollIntoViewIfNeeded();
+    await page.getByTestId('template-card').last().scrollIntoViewIfNeeded();
     await page.getByTestId('meadow').locator('img').last().scrollIntoViewIfNeeded();
     await expect
       .poll(() => page.evaluate(() => [...document.images].filter((i) => i.checkVisibility()).every((i) => i.complete && i.naturalWidth > 0)))
@@ -170,13 +169,11 @@ async function atEverySize(page: Page, check: (width: number, height: number, wh
 
 const templateNames = (locale: Locale) => {
   const t = dictionaries[locale];
-  return [
-    t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths,
-    t.templateNest, t.templatePairs, t.templatePile, t.templateRollover, t.templateSticker,
-  ];
+  return [t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths];
 };
-/** A phone's row scrolls through every card; the wider rows show the first five. */
-const cardNames = (locale: Locale, width: number) => templateNames(locale).slice(0, width > 640 ? 5 : undefined);
+
+/** An alert's question and what follows from it, each on a line of its own. */
+const sentences = (text: string) => text.split(/(?<=？)/);
 
 /** The play marks are solid, every other icon is an outline. */
 async function expectIcons(page: Page) {
@@ -195,9 +192,7 @@ const flowerGap = (page: Page) =>
   page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect();
     const list = document.querySelector('[data-testid="template-card"]')!.parentElement!;
-    // Of the cards this width shows: one left out has no box to measure.
-    const parts = [...list.querySelectorAll('.corners, p')].filter((part) => part.checkVisibility());
-    const row = [document.querySelector('h2')!.parentElement!, list, ...parts].map(box);
+    const row = [document.querySelector('h2')!.parentElement!, list, ...list.querySelectorAll('.corners, .card-name')].map(box);
     return Math.min(
       Math.min(...row.map((part) => part.left)) - box(document.querySelector('.meadow .left')!).right,
       box(document.querySelector('.meadow .right')!).left - Math.max(...row.map((part) => part.right)),
@@ -245,12 +240,10 @@ for (const locale of LOCALES) {
       const hint = width >= 1024 ? [t.desktopHint] : width > 640 ? [] : [t.swipeMore];
       await expectReadable(page, where, [
         BRAND, '繁', '简', t.headlineBefore.trim(), String(YEAR), t.free, t.noSignup, t.noUpload, t.templatesUnit, ...hint,
-        ...cardNames(locale, width), t.stepPick, t.stepPreview, t.stepSave, t.pickFromAlbum, t.licensesLink,
+        ...templateNames(locale), t.stepPick, t.stepPreview, t.stepSave, t.pickFromAlbum, t.licensesLink,
       ]);
       const layout = await page.evaluate(() => {
-        // The cards of this width: the wide rows leave the later ones out.
-        const shown = [...document.querySelectorAll('[data-testid="template-card"]')].filter((card) => card.checkVisibility());
-        const cards = shown.map((card) => card.getBoundingClientRect());
+        const cards = [...document.querySelectorAll('[data-testid="template-card"]')].map((card) => card.getBoundingClientRect());
         const grass = document.querySelector<HTMLImageElement>('.meadow .grass')!;
         return {
           scrollsSideways: document.documentElement.scrollWidth > innerWidth,
@@ -259,7 +252,7 @@ for (const locale of LOCALES) {
           grass: new URL(grass.currentSrc).pathname,
           // How many of its own pixels a drawing has for each pixel of the page it covers.
           density: Math.min(
-            ...shown.flatMap((card) => [...card.querySelectorAll('img')]).map((i) => i.naturalWidth / i.offsetWidth),
+            ...[...document.querySelectorAll<HTMLImageElement>('[data-testid="template-card"] img')].map((i) => i.naturalWidth / i.offsetWidth),
           ),
         };
       });
@@ -281,6 +274,7 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   const t = dictionaries['zh-Hant'];
   // On the iPhone project this sheet would cover the home page after the first video. It is checked at the end.
   await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  await installHolds(page);
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
@@ -296,7 +290,31 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   await atEverySize(page, (_w, _h, where) =>
     expectReadable(page, `photo sheet ${where}`, [t.photos, '6 張', t.sheetHint, t.sheetDone, t.addPhotos], '[role="dialog"]'),
   );
+  // The offer to put a photo back, held so that it outlasts the walk.
+  await hold(page, 'undo');
+  await page.getByRole('button', { name: '刪除第 6 張' }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `undo bar ${where}`, [t.photoRemoved, t.undo], '[data-testid="undo-bar"]'),
+  );
+  await page.getByRole('button', { name: t.undo }).click();
+  await hold(page, null);
   await page.getByRole('button', { name: t.sheetDone }).click();
+
+  await page.getByRole('button', { name: t.closeEditor }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `leave alert ${where}`, [...sentences(t.confirmDiscard), t.cancel, t.closeEditor], '[role="alertdialog"]'),
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: t.cancel }).click();
+
+  // As an iPhone would have it: a share sheet, and the line that says what to choose in it.
+  await page.evaluate(() => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
+    const agent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => (window as { __agent?: string }).__agent ?? agent });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
+    Object.assign(window, { __agent: iphone });
+  });
 
   await make(page).click();
   await expect(page.getByRole('heading', { name: t.videoReady })).toBeVisible({ timeout: 90_000 });
@@ -304,8 +322,11 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   await expect(page.getByRole('button', { name: t.play })).toBeVisible();
   await expectIcons(page);
   await atEverySize(page, (_w, _h, where) =>
-    expectReadable(page, `done ${where}`, [t.backToEdit, t.startOver, t.videoReady, '720p', t.downloadFile, t.musicTip]),
+    expectReadable(page, `done ${where}`, [
+      t.backToEdit, t.startOver, t.videoReady, '720p', t.saveToAlbum, t.saveVideoHint, t.downloadFile, t.musicTip,
+    ]),
   );
+  await page.evaluate(() => Object.assign(window, { __agent: undefined }));
 
   await page.getByRole('button', { name: t.startOver }).click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
@@ -316,6 +337,12 @@ test('the editor, the photo sheet, the done screen and the history stay readable
       t.historyHeading, '最多保留 10 支', t.videoTitle, '快閃', t.historyLimits, ...howTo, t.pickFromAlbum, t.licensesLink,
     ]),
   );
+
+  await page.getByRole('button', { name: /^刪除「/ }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `delete alert ${where}`, [...sentences(t.historyDeleteConfirm), t.cancel, t.delete], '[role="alertdialog"]'),
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: t.cancel }).click();
 
   if (howTo.length === 0) return;
   await page.getByRole('button', { name: t.historyHowToAdd }).click();
@@ -333,6 +360,26 @@ for (const [path, words] of [
     test.setTimeout(300_000);
     await page.goto(path);
     await atEverySize(page, (_w, _h, where) => expectReadable(page, `${path} ${where}`, words));
+  });
+}
+
+for (const locale of LOCALES) {
+  test(`the ${locale} home page stays readable with the backdrop under its pick button`, async ({ page }) => {
+    const t = dictionaries[locale];
+    await page.goto(LOCALE_PATH[locale]);
+    await expect(page.getByRole('button', { name: t.pickFromAlbum })).toBeEnabled();
+    // Low windows, where the page's words reach under the button.
+    for (const [width, height] of [
+      [360, 520],
+      [375, 500],
+      [320, 480],
+      [720, 450],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => scrollTo(0, 0));
+      await expect(page.getByTestId('pick-backdrop'), `${width}×${height}`).toBeVisible();
+      await expectReadable(page, `backdrop ${width}×${height}`, [t.headlineBefore.trim(), t.free, t.pickFromAlbum]);
+    }
   });
 }
 

@@ -352,11 +352,14 @@ test('freezes the preview pixels while exporting, and plays again after', async 
 
 test('asks before going home from the editor', async ({ page }) => {
   await openEditor(page);
-  page.once('dialog', (dialog) => void dialog.dismiss());
-  await page.getByRole('button', { name: '回首頁' }).click();
+  const question = page.getByRole('alertdialog', { name: '回首頁？' });
+  const close = page.getByRole('button', { name: '回首頁' });
+  await close.click();
+  await question.getByRole('button', { name: '取消' }).click();
+  await expect(question).toHaveCount(0);
   await expect(page.getByText('6 張照片')).toBeVisible();
-  page.once('dialog', (dialog) => void dialog.accept());
-  await page.getByRole('button', { name: '回首頁' }).click();
+  await close.click();
+  await question.getByRole('button', { name: '回首頁' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
 

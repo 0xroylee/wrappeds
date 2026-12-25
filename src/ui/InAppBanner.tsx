@@ -46,13 +46,13 @@ export default function InAppBanner({
       {note && <p className="pt-1.5 text-sm leading-relaxed font-semibold">{note}</p>}
       <div className="flex flex-wrap items-center gap-2 pt-3">
         {found.app === 'line' && (
-          <a href={lineExternalUrl(found.href)} className={`${button} bg-ink text-cream`}>
+          <a href={lineExternalUrl(found.href)} className={`${button} bg-ink text-cream hover:bg-ink/85`}>
             {t.inAppOpenExternal}
           </a>
         )}
-        <CopyLinkButton t={t} className={`${button} border border-ink/20`} />
+        <CopyLinkButton t={t} className={`${button} border border-ink/20 hover:bg-ink/6`} />
         {canStay && (
-          <button type="button" className={button} onClick={() => setFound(null)}>
+          <button type="button" className={`${button} hover:bg-ink/6`} onClick={() => setFound(null)}>
             {t.inAppStay}
           </button>
         )}

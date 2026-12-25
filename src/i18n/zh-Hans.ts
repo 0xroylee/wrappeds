@@ -31,6 +31,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   stepPreview: '马上看到成品',
   stepSave: '存进相册',
   pickFromAlbum: '从相册选照片',
+  // What a template's card does, for those who cannot see it.
+  cardPick: '用{name}模板选照片',
 
   cancel: '取消',
   preparingTitle: '准备照片',
@@ -53,6 +55,9 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   sheetDone: '完成',
   sheetHint: `长按拖动排序 · 点一张写一句话 · 至少 ${MIN_PHOTOS} 张`,
   removePhoto: '删除第 {n} 张',
+  delete: '删除',
+  photoRemoved: '已删除',
+  undo: '撤销',
   writeCaption: '第 {n} 张，写一句话',
   captionHeading: '第 {n} 张 · 写一句话',
   captionNote: '只有「拍立得」和「十二个月」会显示这句话',
@@ -83,6 +88,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   videoReady: '视频做好了',
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '保存到相册',
+  // UNVERIFIED: the menu's wording needs a check on a phone.
+  saveVideoHint: '在打开的菜单里选「存储视频」',
   downloadFile: '下载视频文件',
   shared: '已分享',
   shareFailed: '分享没有成功，请改用「下载视频文件」',

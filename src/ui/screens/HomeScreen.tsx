@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { BRAND, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
-import { templates } from '../../templates/registry';
+import type { TemplateId } from '../../templates/contract';
+import { offered } from '../../templates/registry';
 import DuskPage, { Art, DESK } from '../Dusk';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
@@ -22,7 +23,7 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
           href={href}
           lang={id}
           aria-current={id === locale ? 'page' : undefined}
-          className="relative grid h-9 w-11 place-items-center rounded-full font-hand text-[15px] text-cream/86 after:absolute after:inset-x-0 after:-inset-y-1 aria-[current=page]:bg-cream aria-[current=page]:text-ink"
+          className="relative grid h-9 w-11 place-items-center rounded-full font-hand text-[15px] text-cream/86 after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-cream/16 aria-[current=page]:bg-cream aria-[current=page]:text-ink aria-[current=page]:hover:bg-cream-hi"
         >
           {label}
         </a>
@@ -33,14 +34,46 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
 
 /** The photo count the card durations are shown for: one a month. */
 const SAMPLE_PHOTOS = 12;
-/** Cards in the row of a tablet or a wide window. A phone's row scrolls through all of them. */
-const WIDE_CARDS = 5;
 
 const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, '0')}`;
 
 /** The row the cards and their heading share: wider than the column on a tablet, its own place on the wide page. */
 const CARD_ROW =
   'tablet:w-[min(100vw,calc(var(--card)*5+88px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*5+80px)]';
+
+/**
+ * Whether the page's content reaches under the sticky pick button: the marker at the content's end is then below the
+ * button's top, which is 72px above the foot of the window (`bottom-4` and `h-14`). A button that floats over the
+ * empty room above the flowers covers nothing.
+ */
+function useCovering() {
+  const marker = useRef<HTMLDivElement>(null);
+  const [covering, setCovering] = useState(false);
+  useEffect(() => {
+    const node = marker.current!;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const { isIntersecting, boundingClientRect } = entries.at(-1)!;
+        setCovering(!isIntersecting && boundingClientRect.top > 0);
+      },
+      { rootMargin: '0px 0px -72px' },
+    );
+    // An observer reports only a change, and a resize can take the marker from where it does not count (no box on the
+    // wide page, or scrolled past) to below the button with no change in between. So it is asked afresh: a turned
+    // tablet, a zoom, a resized window.
+    const askAfresh = () => {
+      observer.unobserve(node);
+      observer.observe(node);
+    };
+    observer.observe(node);
+    addEventListener('resize', askAfresh);
+    return () => {
+      removeEventListener('resize', askAfresh);
+      observer.disconnect();
+    };
+  }, []);
+  return [marker, covering] as const;
+}
 
 export default function HomeScreen({
   t,
@@ -53,11 +86,13 @@ export default function HomeScreen({
   t: Dictionary;
   locale: Locale;
   ready: boolean;
-  onPick: () => void;
+  /** With a template where a card was tapped. */
+  onPick: (templateId?: TemplateId) => void;
   /** The videos made before. With any, their list takes the place of the introduction. */
   history: ReactNode;
   notice: string | null;
 }) {
+  const [contentEnd, covering] = useCovering();
   const steps = [
     ['pick', t.stepPick],
     ['preview', t.stepPreview],
@@ -70,7 +105,7 @@ export default function HomeScreen({
       footer={
         <a
           href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
-          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 desk:h-10"
+          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10"
         >
           {t.licensesLink}
         </a>
@@ -140,7 +175,7 @@ export default function HomeScreen({
 
       <div hidden={!!history} className={`mt-4 flex items-baseline justify-between px-5 tall:mt-5.5 tablet-tall:mt-10 desk:mt-7.5 desk:px-0 short-desk:mt-4 ${CARD_ROW}`}>
         <h2 className="font-hand text-lg leading-6.5">
-          <span className="font-serif text-[21px]">{Object.keys(templates).length}</span> {t.templatesUnit}
+          <span className="font-serif text-[21px]">{offered.length}</span> {t.templatesUnit}
         </h2>
         <span className="text-[13px] text-cream/80">
           <span className="tablet:hidden desk:hidden">{t.swipeMore}</span>
@@ -149,22 +184,35 @@ export default function HomeScreen({
       </div>
       <ul
         hidden={!!history}
-        className={`focus-inset mt-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
+        className={`focus-inset mt-1 -mb-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
       >
-        {Object.values(templates).map(({ id, durationFor }, i) => (
-          // The wide layouts have room for five. The rest are in the editor's picker.
-          <li key={id} data-testid="template-card" className={`template-card shrink-0 ${i >= WIDE_CARDS ? 'tablet:hidden desk:hidden' : ''}`}>
-            <div className="template-thumb">
-              <div aria-hidden="true" className="size-full rounded-[5px]">
-                <TemplateArt kind={id} t={t} lazy={i > 2} />
-              </div>
-              <Art name="corners" width={128} height={180} lazy={false} className="corners" />
-              <span className="absolute top-1.75 right-1.75 flex h-5 items-center gap-0.75 rounded-full bg-[rgb(18_16_26/0.72)] pr-1.75 pl-1.5 text-[11.5px] font-semibold tabular-nums">
-                <Icon name="play" filled className="size-2" />
-                {clock(durationFor(SAMPLE_PHOTOS))}
+        {offered.map(({ id, durationFor }, i) => (
+          <li key={id} data-testid="template-card" className="template-card shrink-0">
+            {/* Opens the picker, and the editor then starts with this template. */}
+            <button
+              type="button"
+              disabled={!ready}
+              aria-label={t.cardPick.replace('{name}', templateName(t, id))}
+              onClick={() => onPick(id)}
+              className="group block w-full rounded-lg text-left"
+            >
+              {/* The button stays put and what it holds moves: a hit area that lifts would leave a pointer on its
+                  bottom edge behind, drop back, and lift again. */}
+              <span className="block ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 group-enabled:group-hover:-translate-y-1 motion-safe:group-enabled:group-active:scale-[0.96]">
+                <span className="template-thumb block">
+                  <span aria-hidden="true" className="block size-full rounded-[5px]">
+                    <TemplateArt kind={id} t={t} lazy={i > 2} />
+                  </span>
+                  <Art name="corners" width={128} height={180} lazy={false} className="corners" />
+                  <span className="absolute top-1.75 right-1.75 flex h-5 items-center rounded-full bg-[rgb(18_16_26/0.72)] px-1.75 text-[11.5px] font-semibold tabular-nums">
+                    {clock(durationFor(SAMPLE_PHOTOS))}
+                  </span>
+                </span>
+                <span className="card-name mt-2.25 block font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">
+                  {templateName(t, id)}
+                </span>
               </span>
-            </div>
-            <p className="mt-2.25 font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">{templateName(t, id)}</p>
+            </button>
           </li>
         ))}
       </ul>
@@ -181,22 +229,39 @@ export default function HomeScreen({
         ))}
       </ol>
 
+      <div ref={contentEnd} aria-hidden="true" className="desk:hidden" />
+
       {/* At least the flowers' height, less the button and its margin, so no words end up among them. On the wide
           page, as high as the horizon's glow, so the card names stay above it. */}
       <div aria-hidden="true" className="min-h-8 flex-1 tall:min-h-25 desk:order-4 desk:min-h-[calc(var(--horizon)*130px)]" />
 
-      {/* Sticky, so a long list never takes the button out of reach. */}
-      <div className="sticky bottom-4 z-20 mb-6 flex justify-center tall:mb-13.5 desk:static desk:order-1 desk:mt-7.5 desk:mb-0 short-desk:mt-4">
+      {/* Sticky, so a long list never takes the button out of reach. The box itself lets taps through to the page. */}
+      <div className="pick-bar pointer-events-none sticky bottom-4 z-20 flex justify-center desk:static desk:order-1 desk:mt-7.5 short-desk:mt-4">
+        {/* While the page's content is under the button, it fades out there, as under a bottom bar. The fade starts at
+            the button's top, so nothing above the bar is dimmed, and is solid from 16px down past the foot of the
+            window. */}
+        <div
+          aria-hidden="true"
+          data-testid="pick-backdrop"
+          className={`absolute top-0 -bottom-5 left-1/2 w-[calc(100vw+4px)] -translate-x-1/2 bg-[linear-gradient(transparent,var(--color-navy)_16px)] desk:hidden ${covering ? '' : 'invisible'}`}
+        >
+          {/* The solid part takes taps: a near miss beside the button must not reach a row or a card it hides. The
+              fade above it lets them through, to what still shows there. */}
+          <div className="pointer-events-auto absolute inset-x-0 top-4 bottom-0" />
+        </div>
         <button
           type="button"
+          data-return="pick"
           disabled={!ready}
-          onClick={onPick}
-          className="flex h-14 min-w-63 items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
+          onClick={() => onPick()}
+          className="pointer-events-auto relative flex h-14 min-w-63 scroll-mb-[-5rem] items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform enabled:hover:bg-cream-hi active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
         >
           <Icon name="image" className="size-5.25" />
           {t.pickFromAlbum}
         </button>
       </div>
+      {/* The room kept under the button. A spacer, so that the sticky box is the button's own. */}
+      <div aria-hidden="true" className="h-6 shrink-0 tall:h-13.5 desk:hidden" />
     </DuskPage>
   );
 }

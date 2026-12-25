@@ -37,7 +37,7 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
   return (
     <main lang={locale} className="dusk-deep text-[15px] leading-relaxed">
       <div className="mx-auto max-w-md px-5 py-6">
-        <a href={LOCALE_PATH[locale]} className="inline-block py-2 font-semibold underline underline-offset-3">
+        <a href={LOCALE_PATH[locale]} className="inline-block py-2 font-semibold underline underline-offset-3 hover:decoration-2">
           {t.backHome.replace('{brand}', BRAND)}
         </a>
         <h1 className="py-4 font-hand text-[30px] leading-tight font-medium">{t.licensesTitle}</h1>
@@ -50,12 +50,12 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         <section className={section}>
           <h2 className={heading}>Mediabunny {MEDIABUNNY_VERSION}</h2>
           <p>
-            <a className="underline" href="https://www.mozilla.org/MPL/2.0/">
+            <a className="underline hover:decoration-2" href="https://www.mozilla.org/MPL/2.0/">
               Mozilla Public License 2.0 (MPL-2.0)
             </a>
           </p>
           <p className="pt-2">{t.mediabunnySource}</p>
-          <a className="break-all underline" href={MEDIABUNNY_SOURCE}>
+          <a className="break-all underline hover:decoration-2" href={MEDIABUNNY_SOURCE}>
             {MEDIABUNNY_SOURCE}
           </a>
         </section>
