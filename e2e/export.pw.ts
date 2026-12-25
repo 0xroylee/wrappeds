@@ -1,6 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos } from './fixtures/photos';
+import { libraryChunk } from './helpers/library';
 import { stored } from './helpers/stored';
 
 let pageErrors: Error[];
@@ -315,6 +315,8 @@ test('shows the unsupported screen when 720x1280 H.264 is refused', async ({ pag
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
+  // A real "cannot encode" answer, which a reload does not change.
+  await expect(page.getByRole('button', { name: '重新整理' })).toHaveCount(0);
 });
 
 /** `navigator.share` replaced by a stub that records what it was given. */
@@ -461,23 +463,84 @@ test('cancel ends a job stuck on a photo decode, lets the screen sleep, and leav
   expect(await job(page)).toMatchObject({ requested: 2, released: 2 });
 });
 
-test('shows the unsupported screen when the video library does not load', async ({ page }) => {
-  // The chunk is named by its content, so it is found by a message only the library has.
-  const chunks = 'out/_next/static/chunks';
-  const library = readdirSync(chunks).filter((file) =>
-    readFileSync(`${chunks}/${file}`, 'utf8').includes('Output has been canceled'),
-  );
-  expect(library).toHaveLength(1);
-  let aborted = 0;
-  await page.route(`**/${library[0]}`, (route) => {
-    aborted++;
-    return route.abort();
+for (const [home, words] of [
+  [
+    '/',
+    {
+      failed: '載入沒有完成，請重新整理',
+      reload: '重新整理',
+      unsupported: '這個瀏覽器無法製作影片',
+      pick: '從相簿選照片',
+      make: '製作影片',
+      download: '下載影片檔',
+    },
+  ],
+  [
+    '/zh-cn',
+    {
+      failed: '加载没有完成，请刷新页面',
+      reload: '刷新',
+      unsupported: '这个浏览器无法制作视频',
+      pick: '从相册选照片',
+      make: '制作视频',
+      download: '下载视频文件',
+    },
+  ],
+] as const) {
+  test(`asks for a reload on ${home} when the video library does not load, and then works`, async ({ page }) => {
+    let offline = true;
+    let requests = 0;
+    // The network is down for this chunk until the reload. One lost request would not show: the loader of the
+    // built site tries a chunk a second time by itself.
+    await page.route(libraryChunk(), (route) => {
+      requests++;
+      return offline ? route.abort() : route.continue();
+    });
+    await page.goto(home);
+    await expect(page.getByRole('heading', { name: words.failed })).toBeVisible();
+    // Nothing that blames the browser or sends people to another one.
+    await expect(page.getByRole('heading', { name: words.unsupported })).toHaveCount(0);
+    await expect(page.getByRole('listitem')).toHaveCount(0);
+    await expect(page.getByText(/Safari/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: words.pick })).toHaveCount(0);
+    const lost = requests;
+    expect(lost).toBeGreaterThan(0);
+
+    offline = false;
+    await page.getByRole('button', { name: words.reload }).click();
+    await pickPhotos(page, await makePhotos(page), words.pick);
+    await page.getByRole('button', { name: words.make }).click();
+    await expect(page.getByRole('link', { name: words.download })).toBeVisible({ timeout: 90_000 });
+    expect(requests).toBeGreaterThan(lost);
   });
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '從相簿選照片' })).toHaveCount(0);
-  expect(aborted).toBeGreaterThan(0);
-});
+}
+
+for (const renamed of [true, false]) {
+  const name = renamed
+    ? 'warns once when the library no longer has the field a stalled encoder is closed through'
+    : 'says nothing about that field with the library as it is';
+  test(name, async ({ page }) => {
+    const warnings: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'warning' && message.text().includes('`_encoder`')) warnings.push(message.text());
+    });
+    if (renamed) {
+      // As a later version might: the library keeps working, under another name.
+      await page.route(libraryChunk(), async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replaceAll('_encoder', '_renamed') });
+      });
+    }
+    await openEditor(page);
+    // Two exports after the check at load: three encoders, one warning.
+    for (let i = 0; i < 2; i++) {
+      await make(page).click();
+      await expect(done(page)).toBeVisible({ timeout: 90_000 });
+      await page.getByRole('button', { name: '回去修改' }).click();
+    }
+    expect(warnings).toHaveLength(renamed ? 1 : 0);
+  });
+}
 
 /** What older browsers lack, taken away one at a time. */
 const MISSING = [

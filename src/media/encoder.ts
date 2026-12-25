@@ -1,5 +1,7 @@
 import { FPS } from '../core/timeline';
 
+let warned = false;
+
 /** One output file from one canvas. A new attempt needs a new encoder. */
 export async function openEncoder(
   canvas: HTMLCanvasElement,
@@ -12,6 +14,12 @@ export async function openEncoder(
   const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
   output.addVideoTrack(source, { frameRate: FPS });
   await output.start();
+  // A private field of the pinned version, read by `cancel`; `export.pw.ts` checks it.
+  const internals = source as unknown as { _encoder?: { encoder?: VideoEncoder | null } };
+  if (!internals._encoder && !warned) {
+    warned = true;
+    console.warn('mediabunny has no `_encoder` field: a stalled encoder can no longer be closed');
+  }
   return {
     /** Resolves when the encoder can take another frame. */
     add: (timestamp: number, duration: number) => source.add(timestamp, duration),
@@ -22,8 +30,8 @@ export async function openEncoder(
     cancel() {
       const cancelled = output.cancel();
       // During a finalize, Mediabunny's cancel only waits for it, and a stalled encoder never ends it. So the
-      // WebCodecs encoder is closed here. A private field of the pinned version; `export.pw.ts` checks it.
-      const native = (source as unknown as { _encoder?: { encoder?: VideoEncoder | null } })._encoder?.encoder;
+      // WebCodecs encoder is closed here.
+      const native = internals._encoder?.encoder;
       if (native && native.state !== 'closed') native.close();
       return cancelled;
     },

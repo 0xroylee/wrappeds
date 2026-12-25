@@ -364,7 +364,7 @@ test('keeps the video and writes nothing partial when storage is full', async ({
   await expect(warning).toHaveCount(0);
 });
 
-test('skips damaged records without deleting them', async ({ page }) => {
+test('skips damaged records, and a save deletes only those with a photo gone', async ({ page }) => {
   await page.goto('/');
   await pickSix(page);
   await makeVideo(page);
@@ -424,7 +424,11 @@ test('skips damaged records without deleting them', async ({ page }) => {
   await expect
     .poll(async () => (await stored(page)).projects.find((project) => project.id === good.id)!.updatedAt)
     .toBeGreaterThan(good.updatedAt);
-  expect(await junkKept()).toEqual(junk);
+  // `bare` and `half` can never be opened. The others may be a later version's, so they stay.
+  expect(await junkKept()).toEqual(junk.filter((id) => id !== 'junk-bare' && id !== 'junk-half'));
+  const after = await stored(page);
+  expect(photosOf(after, 'junk-half')).toEqual([]);
+  expect(photosOf(after, 'junk-bytes')).toHaveLength(6);
 });
 
 test('says when history cannot be opened, and still makes the video', async ({ page }, testInfo) => {
@@ -480,7 +484,9 @@ test('keeps nothing from a cancelled or failed export', async ({ page }) => {
   expect(counted).toBe(0);
 });
 
-test('records with a photo missing are not listed and take no place among the 10', async ({ page }) => {
+test('a record with a photo missing is not listed, takes no place among the 10, and goes with the next save', async ({
+  page,
+}) => {
   await page.goto('/');
   await pickSix(page);
   await makeVideo(page);
@@ -512,14 +518,18 @@ test('records with a photo missing are not listed and take no place among the 10
   );
   await page.reload();
   await expect(rows(page)).toHaveCount(10);
+  const shortPhotos = (state: Stored) => state.photos.filter((photo) => photo.projectId.startsWith('short-'));
+  expect(shortPhotos(await stored(page))).toHaveLength(15);
 
   await pickSix(page);
   await makeVideo(page);
   // Only the oldest whole one made way for the new video.
   await expect.poll(async () => (await stored(page)).projects.map((p) => p.id)).not.toContain('whole-9');
-  const ids = (await stored(page)).projects.map((project) => project.id);
-  expect(ids.filter((id) => id.startsWith('short-'))).toHaveLength(3);
-  expect(ids).toHaveLength(13);
+  const state = await stored(page);
+  expect(state.projects.map((project) => project.id).filter((id) => id.startsWith('short-'))).toEqual([]);
+  expect(shortPhotos(state)).toEqual([]);
+  expect(state.projects).toHaveLength(10);
+  expect(state.photos).toHaveLength(60);
   await startNew(page);
   await expect(rows(page)).toHaveCount(10);
 });

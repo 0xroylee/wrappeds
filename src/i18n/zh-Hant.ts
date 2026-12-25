@@ -91,6 +91,8 @@ export const zhHant = {
   copied: '已複製',
   close: '關閉',
 
+  loadFailedTitle: '載入沒有完成，請重新整理',
+  reload: '重新整理',
   unsupportedTitle: '這個瀏覽器無法製作影片',
   unsupportedBody: '請複製網址，改用下面任一個瀏覽器打開：',
   supportedIos: 'iPhone、iPad：Safari（iOS 16.4 以上）',

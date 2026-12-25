@@ -8,9 +8,9 @@ import { FPS } from '../core/timeline';
 import { discardEncoder, openEncoder } from './encoder';
 
 const BT709 = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709' } as const;
-/** How long an export waits for the check before it goes on without it. */
+/** How long an export waits for the check before it goes on without it. Only the first to run out waits. */
 const WAIT_MS = 5_000;
-/** When a check that nothing waits for is given up and its encoder cancelled. An answer before this is kept. */
+/** When a check is given up and its encoder cancelled. An answer before this is kept, awaited or not. */
 const GIVE_UP_MS = 15_000;
 /** The three greys of the calibration clip. The middle one is the video's own background. */
 const GREYS = ['#000000', '#111111', '#ffffff'];
@@ -161,13 +161,18 @@ async function measure(signal: AbortSignal): Promise<boolean | null> {
 
 /** Only a real answer is kept: a timeout or an error must not decide the rest of the session. */
 let known: boolean | undefined;
+/** Set once a check has run out of time, an export's wait or its own. No export waits for one after that. */
+let timedOutOnce = false;
 let running: { abort: AbortController; settled: Promise<void> } | undefined;
 
 const timedOut = () => new Error('the colour range check timed out');
 
 function check() {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(timedOut()), GIVE_UP_MS);
+  const timer = setTimeout(() => {
+    timedOutOnce = true;
+    abort.abort(timedOut());
+  }, GIVE_UP_MS);
   const run = {
     abort,
     settled: measure(abort.signal)
@@ -202,23 +207,36 @@ export function calibrateColorRange(): () => void {
 }
 
 /**
- * The range for an export about to start, measured now if no answer is kept. `null` when it cannot be told in
- * time: the encoder's own label then stays. Throws the signal's reason on cancel.
+ * The range for an export about to start. `null` when it cannot be told in time: the encoder's own label then
+ * stays. An export waits for an answer only until a check has run out of time once; after that the checks run
+ * beside the exports, and an answer counts from the next one on. Throws the signal's reason on cancel.
  */
 export async function detectFullRange(signal: AbortSignal): Promise<boolean | null> {
   signal.throwIfAborted();
   if (known !== undefined) return known;
+  const visible = document.visibilityState === 'visible';
+  if (timedOutOnce) {
+    if (visible && !running) check();
+    return null;
+  }
   // A check still without an answer may be stuck, so it is dropped for a fresh encoder.
   running?.abort.abort(new Error('replaced by a newer colour range check'));
   running = undefined;
-  if (document.visibilityState !== 'visible') return null;
+  if (!visible) return null;
 
   const { abort, settled } = check();
-  const timer = setTimeout(() => abort.abort(timedOut()), WAIT_MS);
+  // Every wait inside the check races `abort`, so a cancelled one settles at once.
   const cancel = () => abort.abort(signal.reason);
   signal.addEventListener('abort', cancel, { once: true });
-  // Every wait inside races `abort`, so this ends soon after either.
-  await settled;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      timedOutOnce = true;
+      resolve();
+    }, WAIT_MS);
+  });
+  // The check goes on after the wait, so a slow answer still counts for a later export.
+  await Promise.race([settled, waited]);
   clearTimeout(timer);
   signal.removeEventListener('abort', cancel);
   signal.throwIfAborted();

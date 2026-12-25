@@ -187,7 +187,26 @@ async function backdrop(page: Page, target: Locator) {
   }, shot);
 }
 
-test('the preview controls stay readable on every template, and the video has nothing added', async ({ page }) => {
+/** Where the templates' headings are, down a picture 1920 high: Months at the two top corners, others centred. */
+const HEADING = { top: 140, bottom: 440 };
+
+/** What the page lays over the heading in the preview: anything with a solid fill, an icon or words. */
+const onHeading = (page: Page) =>
+  canvas(page).evaluate((element, band) => {
+    const frame = element.getBoundingClientRect();
+    const top = frame.top + (frame.height * band.top) / 1920;
+    const bottom = frame.top + (frame.height * band.bottom) / 1920;
+    return [...element.parentElement!.querySelectorAll('*')]
+      .filter((over) => {
+        const box = over.getBoundingClientRect();
+        if (over === element || box.bottom <= top || box.top >= bottom) return false;
+        const words = [...over.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim());
+        return words || over.tagName === 'svg' || getComputedStyle(over).backgroundColor !== 'rgba(0, 0, 0, 0)';
+      })
+      .map((over) => over.outerHTML.slice(0, 120));
+  }, HEADING);
+
+test('the preview controls stay readable on every template, leave its heading clear, and the video has nothing added', async ({ page }) => {
   await page.goto('/');
   await pickPhotos(page, await makeMany(page, 8));
   await page.getByRole('button', { name: '暫停' }).click();
@@ -202,6 +221,7 @@ test('the preview controls stay readable on every template, and the video has no
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     }
     expect((await scrubber.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await onHeading(page), id).toEqual([]);
     // At 135 of 255, white on it has a contrast of about 3.6 to 1.
     for (const control of [...controls, scrubber, page.getByTestId('segments')]) {
       expect(await backdrop(page, control), `${id} ${await control.getAttribute('aria-label')}`).toBeLessThan(135);

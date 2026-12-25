@@ -120,29 +120,115 @@ async function exportColour(page: Page) {
   return (await probeMp4(await readFile(file))).colorSpace;
 }
 
-for (const fault of ['decode-throws', 'decode-hangs'] as const) {
-  test(`a check where ${fault.replace('-', ' ')} is not kept: the next export runs it again`, async ({
-    page,
-    browserName,
-  }) => {
-    await inject(page, { fault });
-    await page.goto('/');
-    await openEditor(page);
-    await expect.poll(async () => (await read(page)).encoders).toBe(1);
+const back = (page: Page) => page.getByRole('button', { name: '回去修改' }).click();
 
-    // Still failing at export time: the video is made all the same, with the encoder's own label. WebKit's says
-    // full range, which is the wrong one; Chromium's is right.
-    expect((await exportColour(page)).fullRange).toBe(browserName === 'webkit');
-    await page.getByRole('button', { name: '回去修改' }).click();
-
-    await set(page, { fault: null });
-    const before = await read(page);
-    expect((await exportColour(page)).fullRange).toBe(false);
-    // The check's encoder and the export's.
-    expect((await read(page)).encoders).toBe(before.encoders + 2);
-    expect((await read(page)).open).toBe(0);
+/** `exportColour`, and the milliseconds from the tap until the percentage left 0. */
+async function timedExport(page: Page) {
+  await page.evaluate(() => {
+    const times = { tapped: 0, moved: 0 };
+    Object.assign(window, { __zero: times });
+    document.addEventListener('click', () => (times.tapped = performance.now()), { capture: true, once: true });
+    const observer = new MutationObserver(() => {
+      const text = document.querySelector('[data-testid=percent]')?.textContent;
+      if (!text || parseInt(text, 10) === 0) return;
+      times.moved = performance.now();
+      observer.disconnect();
+    });
+    observer.observe(document, { subtree: true, childList: true, characterData: true });
   });
+  const colour = await exportColour(page);
+  const atZero = await page.evaluate(() => {
+    const { tapped, moved } = (window as unknown as { __zero: { tapped: number; moved: number } }).__zero;
+    return moved - tapped;
+  });
+  return { fullRange: colour.fullRange, atZero };
+}
 
+/** Well under the 5 seconds an export may wait for the check, with room for the first frames. */
+const NO_WAIT_MS = 2500;
+
+test('a check where decode throws is not kept: the next export runs it again', async ({ page, browserName }) => {
+  await inject(page, { fault: 'decode-throws' });
+  await page.goto('/');
+  await openEditor(page);
+  await expect.poll(async () => (await read(page)).encoders).toBe(1);
+
+  // Still failing at export time: the video is made all the same, with the encoder's own label. WebKit's says
+  // full range, which is the wrong one; Chromium's is right.
+  expect((await exportColour(page)).fullRange).toBe(browserName === 'webkit');
+  await back(page);
+
+  await set(page, { fault: null });
+  const before = await read(page);
+  expect((await exportColour(page)).fullRange).toBe(false);
+  // The check's encoder and the export's.
+  expect((await read(page)).encoders).toBe(before.encoders + 2);
+  expect((await read(page)).open).toBe(0);
+});
+
+test('after one check hangs no export waits for one again, and a later answer is used', async ({
+  page,
+  browserName,
+}) => {
+  const own = browserName === 'webkit';
+  await inject(page, { fault: 'decode-hangs' });
+  await page.goto('/');
+  await openEditor(page);
+  await expect.poll(async () => (await read(page)).encoders).toBe(1);
+
+  const first = await timedExport(page);
+  expect(first.atZero).toBeGreaterThanOrEqual(5000);
+  expect(first.fullRange).toBe(own);
+  await back(page);
+
+  const second = await timedExport(page);
+  expect(second.atZero).toBeLessThan(NO_WAIT_MS);
+  expect(second.fullRange).toBe(own);
+  await back(page);
+
+  // The browser answers again. Longer than any check is given, so none is left running.
+  await set(page, { fault: null });
+  await page.waitForTimeout(16_000);
+  const answered = page.waitForEvent('console', (message) => message.text().startsWith('colour range {'));
+  const before = await read(page);
+  const third = await timedExport(page);
+  expect(third.atZero).toBeLessThan(NO_WAIT_MS);
+  await answered;
+  // A check beside the export, and the export.
+  expect((await read(page)).encoders).toBe(before.encoders + 2);
+  await back(page);
+
+  const fourth = await timedExport(page);
+  expect(fourth.atZero).toBeLessThan(NO_WAIT_MS);
+  expect(fourth.fullRange).toBe(false);
+  expect(await read(page)).toMatchObject({ encoders: before.encoders + 3, open: 0 });
+});
+
+test('a check slower than the wait goes on beside the export, and the next one has its answer', async ({
+  page,
+  browserName,
+}) => {
+  await inject(page, { fault: 'decode-slow' });
+  await page.goto('/');
+  await openEditor(page);
+  await expect.poll(async () => (await read(page)).decodes).toBe(1);
+  const answered = page.waitForEvent('console', (message) => message.text().startsWith('colour range {'));
+
+  // The export drops the check from page load and waits for its own, which needs 7 seconds.
+  const first = await timedExport(page);
+  expect(first.atZero).toBeGreaterThanOrEqual(5000);
+  expect(first.fullRange).toBe(browserName === 'webkit');
+  await answered;
+  await back(page);
+
+  const before = await read(page);
+  const second = await timedExport(page);
+  expect(second.atZero).toBeLessThan(NO_WAIT_MS);
+  expect(second.fullRange).toBe(false);
+  expect(await read(page)).toEqual({ encoders: before.encoders + 1, open: 0, decodes: before.decodes });
+});
+
+for (const fault of ['decode-throws', 'decode-hangs'] as const) {
   test(`a check where ${fault.replace('-', ' ')} at load is run again by the first export`, async ({ page }) => {
     await inject(page, { fault });
     await page.goto('/');
@@ -186,6 +272,11 @@ for (const fault of ['encode-throws', 'encode-hangs'] as const) {
     await page.goto('/');
     // The hanging one is given up after 15 seconds.
     await expect.poll(() => read(page), { timeout: 30_000 }).toMatchObject({ encoders: 1, open: 0 });
+    if (fault === 'encode-throws') return;
+    // That was a check out of time, so the first export does not wait either.
+    await set(page, { fault: null });
+    await openEditor(page);
+    expect((await timedExport(page)).atZero).toBeLessThan(NO_WAIT_MS);
   });
 }
 

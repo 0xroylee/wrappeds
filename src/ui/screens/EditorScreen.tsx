@@ -11,17 +11,16 @@ import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
 
+/** An icon alone: a word under it would reach the template's heading. The hit area is 44 px. */
 function Tool({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={onClick}
-      className="pointer-events-auto flex w-12 flex-col items-center pb-1 text-[10.5px] font-semibold"
+      className="pointer-events-auto grid size-11 place-items-center drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]"
     >
-      <span aria-hidden="true" className="grid h-10 w-11 place-items-center">
-        {children}
-      </span>
-      {label}
+      {children}
     </button>
   );
 }
@@ -91,26 +90,23 @@ export default function EditorScreen({
       {exporting ? (
         <ExportOverlay t={t} percent={percent} />
       ) : (
-        <div className="pointer-events-none absolute inset-x-2 top-4 flex items-start justify-between">
-          <button
-            type="button"
-            aria-label={t.closeEditor}
-            onClick={onClose}
-            className="pointer-events-auto grid size-11 place-items-center rounded-full bg-black/55"
-          >
-            <Icon name="cross" />
-          </button>
-          {/* The same dark plate as under the other controls, see `PreviewCanvas`. */}
-          <div className="flex rounded-2xl bg-black/55">
+        // As high as they go: the templates' headings begin a little further down.
+        <div className="pointer-events-none absolute inset-x-1 top-0.5 flex justify-between">
+          <Tool label={t.closeEditor} onClick={onClose}>
+            <Icon name="cross" className="size-5" />
+          </Tool>
+          <div className="flex">
             <Tool label={t.titleTool} onClick={onEditTitle}>
-              <span className="text-xl font-bold tracking-tight">Aa</span>
+              <span aria-hidden="true" className="text-lg leading-none font-bold tracking-tight">
+                Aa
+              </span>
             </Tool>
             <Tool label={t.photos} onClick={onOpenPhotos}>
-              <Icon name="squares" />
+              <Icon name="squares" className="size-5" />
             </Tool>
             {photos.length < MAX_PHOTOS && (
               <Tool label={t.addPhotos} onClick={onAdd}>
-                <Icon name="plus" />
+                <Icon name="plus" className="size-5" />
               </Tool>
             )}
           </div>

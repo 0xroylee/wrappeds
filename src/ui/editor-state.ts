@@ -1,5 +1,6 @@
 import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
+import type { UnsupportedReason } from '../media/exporter';
 import type { PhotoAsset } from '../media/photo-pipeline';
 import type { Project } from '../storage/history';
 import type { Scene, TemplateId } from '../templates/contract';
@@ -19,8 +20,8 @@ export type Result = { blob: Blob; url: string; seconds: number };
 
 export type EditorState = {
   phase: 'home' | 'preparing' | 'edit' | 'exporting' | 'done';
-  /** Set when this browser cannot make videos. */
-  unsupported: boolean;
+  /** Set when no video can be made on this page as it is. */
+  unsupported: UnsupportedReason | null;
   percent: number;
   result: Result | null;
   /** Shown as an alert over the editor. */
@@ -54,7 +55,7 @@ export type Action =
   | { type: 'ingestFinished'; failed: number; truncated: number }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
-  | { type: 'unsupported' }
+  | { type: 'unsupported'; reason: UnsupportedReason }
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
@@ -68,7 +69,7 @@ export type Action =
 
 export const initialState: EditorState = {
   phase: 'home',
-  unsupported: false,
+  unsupported: null,
   percent: 0,
   result: null,
   failure: null,
@@ -148,7 +149,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'removed':
       return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id) };
     case 'unsupported':
-      return { ...state, unsupported: true };
+      return { ...state, unsupported: action.reason };
     case 'exportStarted':
       return { ...state, phase: 'exporting', percent: 0, result: null, failure: null, toasts: [] };
     case 'exportProgressed':

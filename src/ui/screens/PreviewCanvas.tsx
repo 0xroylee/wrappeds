@@ -57,12 +57,20 @@ export default function PreviewCanvas({
         role="img"
         className="size-full"
       />
-      {/* The controls are white and some templates are light, so each sits on a dark plate. They are part of the
-          page only: the video has none. */}
+      {/* The controls are white and some templates are light, so the top and the bottom are shaded. Softly: the
+          picture, and the heading in it, stays visible. The shade is part of the page only: the video has none. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/65 via-black/50 to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-black/65 via-black/50 to-transparent"
+      />
       <div
         aria-hidden="true"
         data-testid="segments"
-        className="pointer-events-none absolute inset-x-2 top-2 flex gap-0.5 rounded-full bg-black/55 p-0.5"
+        className="pointer-events-none absolute inset-x-2 top-1 flex gap-0.5 py-0.5"
       >
         {photos.map((photo, i) => (
           <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/40">
@@ -71,7 +79,7 @@ export default function PreviewCanvas({
         ))}
       </div>
       {/* Above the watermark, which stays readable. */}
-      <div className="absolute inset-x-2 bottom-6 flex items-center gap-1 rounded-full bg-black/55 pr-3">
+      <div className="absolute inset-x-2 bottom-6 flex items-center gap-1 pr-3">
         <button
           type="button"
           aria-label={playing ? t.pause : t.play}

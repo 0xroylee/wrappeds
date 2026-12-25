@@ -92,6 +92,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   copied: '已复制',
   close: '关闭',
 
+  loadFailedTitle: '加载没有完成，请刷新页面',
+  reload: '刷新',
   unsupportedTitle: '这个浏览器无法制作视频',
   unsupportedBody: '请复制网址，改用下面任一个浏览器打开：',
   supportedIos: 'iPhone、iPad：Safari（iOS 16.4 以上）',

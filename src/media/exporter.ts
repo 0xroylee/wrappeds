@@ -6,7 +6,8 @@ import { type AssetProvider, type Scene, STAGE, type Template } from '../templat
 import { detectFullRange, labelColorRange } from './color-range';
 import { discardEncoder, openEncoder } from './encoder';
 
-export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'old-browser' | 'no-avc';
+/** `load-failed` says nothing about the browser: a part of the page did not arrive, and a reload may bring it. */
+export type UnsupportedReason = 'insecure-context' | 'no-webcodecs' | 'old-browser' | 'load-failed' | 'no-avc';
 export type Probe = { ok: true } | { ok: false; reason: UnsupportedReason };
 
 export type ExportOutcome =
@@ -45,11 +46,13 @@ export async function probeExport(): Promise<Probe> {
     if (!window.isSecureContext) return { ok: false, reason: 'insecure-context' };
     if (typeof VideoEncoder === 'undefined') return { ok: false, reason: 'no-webcodecs' };
     if (!hasNeededFeatures()) return { ok: false, reason: 'old-browser' };
-    const { canEncodeVideo, Quality } = await import('mediabunny');
+    const library = await import('mediabunny').catch((error: unknown) => void console.warn(error));
+    if (!library) return { ok: false, reason: 'load-failed' };
+    const { canEncodeVideo, Quality } = library;
     const ok = await canEncodeVideo('avc', { ...EXPORT_SIZE, quality: new Quality('high'), frameRate: FPS });
     return ok ? { ok: true } : { ok: false, reason: 'no-avc' };
   } catch (error) {
-    // The library did not load, or the browser threw when asked. Either way no video can be made here.
+    // The browser threw when asked. No video can be made here.
     console.warn(error);
     return { ok: false, reason: 'no-avc' };
   }

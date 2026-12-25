@@ -81,15 +81,19 @@ function parseProject(value: unknown): Project | null {
 }
 
 /**
- * The records that can be used: readable, and with every photo there. `photoKeys` are the keys of the photo
- * store, so no picture is read. Any other record is hidden and never deleted.
+ * The readable records, split by whether every photo is there. `photoKeys` are the keys of the photo store, so
+ * no picture is read. Only a `whole` one is listed. A `broken` one can never be opened again.
  */
-function usable(records: unknown[], photoKeys: IDBValidKey[]): Project[] {
+function sortRecords(records: unknown[], photoKeys: IDBValidKey[]) {
   const kept = new Set(photoKeys.map((key) => JSON.stringify(key)));
-  return records
-    .map(parseProject)
-    .filter((project) => project !== null)
-    .filter((project) => project.photos.every((photo) => kept.has(JSON.stringify([project.id, photo.id]))));
+  const whole: Project[] = [];
+  const broken: Project[] = [];
+  for (const project of records.map(parseProject)) {
+    if (!project) continue;
+    const complete = project.photos.every((photo) => kept.has(JSON.stringify([project.id, photo.id])));
+    (complete ? whole : broken).push(project);
+  }
+  return { whole, broken };
 }
 
 const photosOf = (projectId: string) => IDBKeyRange.bound([projectId], [projectId, []]);
@@ -147,7 +151,7 @@ export function listProjects(): Promise<ListedProject[]> {
     const keys = photos.getAllKeys();
     // Requests answer in order, so `all` is there too.
     keys.onsuccess = () => {
-      for (const project of usable(all.result, keys.result)) {
+      for (const project of sortRecords(all.result, keys.result).whole) {
         const cover = photos.get([project.id, project.photos[0]!.id]);
         cover.onsuccess = () => {
           const row = cover.result as PhotoRow | undefined;
@@ -180,8 +184,8 @@ export function loadProject(id: string): Promise<SavedProject | null> {
 }
 
 /**
- * Writes the project, over an earlier save of it if there is one, and drops the oldest beyond the cap.
- * Resolves to true when it is the only one kept.
+ * Writes the project, over an earlier save of it if there is one, and drops the oldest beyond the cap and every
+ * record with a photo gone, so their photos are freed. Resolves to true when it is the only one kept.
  */
 export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
   // Read before the transaction opens: it would commit while waiting for these.
@@ -200,18 +204,19 @@ export async function saveProject(project: Project, assets: readonly PhotoAsset[
     for (const row of rows) photos.put(row);
     const all = projects.getAll();
     const keys = photos.getAllKeys();
+    let gone = 0;
     keys.onsuccess = () => {
-      // Hidden records take no place in the cap, so they are never dropped by it.
-      const others = usable(all.result, keys.result)
-        .filter((other) => other.id !== project.id)
-        .sort((a, b) => b.updatedAt - a.updatedAt);
+      const { whole, broken } = sortRecords(all.result, keys.result);
+      // Broken records take no place in the cap.
+      const others = whole.filter((other) => other.id !== project.id).sort((a, b) => b.updatedAt - a.updatedAt);
       // The one just saved always stays, whatever the device clock says.
-      for (const old of others.slice(HISTORY_CAP - 1)) {
+      for (const old of [...broken, ...others.slice(HISTORY_CAP - 1)]) {
         projects.delete(old.id);
         photos.delete(photosOf(old.id));
+        gone++;
       }
     };
-    return () => all.result.length === 1;
+    return () => all.result.length - gone === 1;
   });
 }
 

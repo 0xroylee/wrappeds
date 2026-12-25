@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { libraryChunk } from './helpers/library';
 
 let pageErrors: Error[];
 
@@ -68,6 +69,17 @@ test.describe('inside an app that cannot make videos', () => {
     const href = await banner(page).getByRole('link', { name: '用瀏覽器開啟' }).getAttribute('href');
     expect(new URL(href!).searchParams.get('openExternalBrowser')).toBe('1');
     await expect(banner(page).getByRole('button', { name: '繼續在這裡做' })).toHaveCount(0);
+  });
+
+  test('the screen for a page that did not load has it too', async ({ page }) => {
+    await page.route(libraryChunk(), (route) => route.abort());
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '載入沒有完成，請重新整理' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '重新整理' })).toBeVisible();
+    await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
+    await expect(banner(page).getByRole('link', { name: '用瀏覽器開啟' })).toBeVisible();
+    await expect(banner(page).getByRole('button', { name: '繼續在這裡做' })).toHaveCount(0);
+    await page.screenshot({ path: `artifacts/env/${test.info().project.name}-load-failed-line.png` });
   });
 });
 

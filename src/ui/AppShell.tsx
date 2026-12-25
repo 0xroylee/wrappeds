@@ -64,7 +64,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     void probeExport().then((probe) => {
       if (!live) return;
       if (probe.ok) stopCalibration = calibrateColorRange();
-      else dispatch({ type: 'unsupported' });
+      else dispatch({ type: 'unsupported', reason: probe.reason });
     });
     return () => {
       live = false;
@@ -164,7 +164,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
         // Not awaited, and after the video is on screen: a full or broken store cannot cost the user the video.
         history.save(state, projectId, videoLocale);
         reportExport({ tpl: scene.templateId, n: scene.photos.length, loc: locale });
-      } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported' });
+      } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported', reason: outcome.reason });
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error(error);
@@ -225,7 +225,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
       )}
 
       {state.unsupported ? (
-        <UnsupportedScreen t={t} />
+        <UnsupportedScreen t={t} reason={state.unsupported} />
       ) : (
         <>
           {state.phase === 'home' && (
