@@ -93,6 +93,7 @@ export const zhHant = {
   supportedAndroid: 'Android：Chrome 94 以上',
   supportedDesktop: '電腦：Chrome 94 或 Firefox 130 以上',
 
+  monthNames: '1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月',
   videoTitle: `${YEAR}`,
   videoSubtitle: '我的這一年',
   outro: `謝謝你，${YEAR}`,

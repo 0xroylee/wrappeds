@@ -30,7 +30,7 @@ export default function TemplatePicker({
             aria-hidden="true"
             className="grid size-15 place-items-center rounded-full ring-white ring-inset group-aria-pressed:ring-2"
           >
-            <span className="circ grid size-13 place-items-center overflow-hidden rounded-full">
+            <span className="circ flex size-13 items-center justify-center overflow-hidden rounded-full">
               <TemplateArt kind={id} t={t} />
             </span>
           </span>

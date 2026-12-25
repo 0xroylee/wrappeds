@@ -1,6 +1,9 @@
 import type { Template, TemplateId } from './contract';
+import { film } from './film';
 import { flash } from './flash';
+import { grid } from './grid';
+import { months } from './months';
+import { polaroid } from './polaroid';
 
-export const templates: Partial<Record<TemplateId, Template>> & { flash: Template } = { flash };
-
-export const templateOf = (id: TemplateId): Template => templates[id] ?? templates.flash;
+/** In the order they are offered. */
+export const templates: Record<TemplateId, Template> = { flash, polaroid, film, grid, months };

@@ -8,7 +8,7 @@ import { detectFullRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
 import { keepScreenAwake } from '../platform/wake-lock';
-import { templateOf } from '../templates/registry';
+import { templates } from '../templates/registry';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
@@ -123,7 +123,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
     const assets = new BitmapCache((id, tier) => byId.get(id)![tier === 'L' ? 'large' : 'small']);
     try {
-      const tpl = templateOf(scene.templateId);
+      const tpl = templates[scene.templateId];
       const outcome = await exportVideo({
         scene,
         tpl,

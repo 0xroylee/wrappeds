@@ -1,7 +1,9 @@
 import { BRAND, YEAR } from '../../config/brand';
 import type { Dictionary, Locale } from '../../i18n';
+import { templates } from '../../templates/registry';
 import Icon from '../Icon';
 import TemplateArt from '../TemplateArt';
+import { templateName } from '../template-names';
 
 /** The initials of the product name, the last one in the accent colour. */
 function Mark() {
@@ -36,6 +38,11 @@ function LanguageSwitch({ locale }: { locale: Locale }) {
   );
 }
 
+/** The photo count the card durations are shown for: one a month. */
+const SAMPLE_PHOTOS = 12;
+
+const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, '0')}`;
+
 export default function HomeScreen({
   t,
   locale,
@@ -48,13 +55,6 @@ export default function HomeScreen({
   onPick: () => void;
 }) {
   const [lead, tail] = t.headline.split(String(YEAR));
-  const cards = [
-    ['flash', t.templateFlash],
-    ['polaroid', t.templatePolaroid],
-    ['film', t.templateFilm],
-    ['grid', t.templateGrid],
-    ['months', t.templateMonths],
-  ] as const;
   const steps = [
     ['image', t.stepPick],
     ['play', t.stepPreview],
@@ -92,12 +92,18 @@ export default function HomeScreen({
         <span className="text-[13px] text-neutral-400">{t.swipeMore}</span>
       </div>
       <ul className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
-        {cards.map(([kind, name]) => (
-          <li key={kind} className="art-card shrink-0">
-            <div aria-hidden="true" className="overflow-hidden rounded-xl outline-1 -outline-offset-1 outline-black/10">
-              <TemplateArt kind={kind} t={t} />
+        {Object.values(templates).map(({ id, durationFor }) => (
+          <li key={id} data-testid="template-card" className="art-card shrink-0">
+            <div className="relative overflow-hidden rounded-xl outline-1 -outline-offset-1 outline-black/10">
+              <div aria-hidden="true">
+                <TemplateArt kind={id} t={t} />
+              </div>
+              <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                <Icon name="play" className="size-2.5 fill-current" />
+                {clock(durationFor(SAMPLE_PHOTOS))}
+              </span>
             </div>
-            <p className="pt-2 text-sm font-semibold">{name}</p>
+            <p className="pt-2 text-sm font-semibold">{templateName(t, id)}</p>
           </li>
         ))}
       </ul>

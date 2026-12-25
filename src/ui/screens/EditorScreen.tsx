@@ -3,7 +3,7 @@ import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Hold } from '../../render/preview-player';
 import type { Scene, TemplateId } from '../../templates/contract';
-import { templateOf } from '../../templates/registry';
+import { templates } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 import EditorFrame from './EditorFrame';
@@ -58,7 +58,7 @@ export default function EditorScreen({
 }) {
   const exporting = percent !== null;
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
-  const tpl = templateOf(scene.templateId);
+  const tpl = templates[scene.templateId];
   const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
   const hold: Hold = exporting ? 'frozen' : covered ? 'covered' : 'none';
 

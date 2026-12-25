@@ -40,3 +40,22 @@ export function locate(segments: Segment[], frame: number): { index: number; loc
   const hit = segments.find((s) => frame >= s.start && frame < s.end);
   return hit ? { index: hit.index, local: (frame - hit.start) / (hit.end - hit.start) } : null;
 }
+
+/** The length of a video that grows by `perPhoto` frames for each photo above the fewest. */
+export const pacedFrames = (photos: number, perPhoto: number): number =>
+  clampFrames(Math.round(MIN_FRAMES + (photos - MIN_PHOTOS) * perPhoto));
+
+/** `n` cuts that get shorter: the weights run evenly from `startBeats` to `endBeats`. */
+export function accelerate(n: number, totalFrames: number, startBeats: number, endBeats: number, minFrames = 6): number[] {
+  const weights = Array.from({ length: n }, (_, i) => startBeats + ((endBeats - startBeats) * i) / Math.max(1, n - 1));
+  return distribute(totalFrames, weights, minFrames);
+}
+
+/** Easings over 0..1. Input outside that range is clamped. */
+const unit = (x: number) => Math.min(1, Math.max(0, x));
+export const ease = {
+  outCubic: (x: number) => 1 - (1 - unit(x)) ** 3,
+  inOutCubic: (x: number) => (unit(x) < 0.5 ? 4 * unit(x) ** 3 : 1 - (-2 * unit(x) + 2) ** 3 / 2),
+  /** Goes a little past 1 before it settles. */
+  outBack: (x: number) => 1 + 2.70158 * (unit(x) - 1) ** 3 + 1.70158 * (unit(x) - 1) ** 2,
+};

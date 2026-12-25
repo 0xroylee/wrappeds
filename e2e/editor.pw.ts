@@ -359,3 +359,98 @@ test('asks before going home from the editor', async ({ page }) => {
   await page.getByRole('button', { name: '回首頁' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
+
+const NAMES = ['快閃', '拍立得', '底片', '九宮格', '十二個月'];
+const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const duration = (page: Page) => page.getByTestId('duration');
+
+test('changes the duration label with the template', async ({ page }) => {
+  await openEditor(page);
+  await expect(duration(page)).toHaveText('約 10 秒 · 720p');
+  await choose(page, '十二個月');
+  await expect(duration(page)).toHaveText('約 16 秒 · 720p');
+  await expect(page.getByRole('button', { name: '十二個月', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await choose(page, '快閃');
+  await expect(duration(page)).toHaveText('約 10 秒 · 720p');
+});
+
+test('draws the last template picked after rapid switches', async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()));
+  await openEditor(page);
+  await page.getByRole('button', { name: '暫停' }).click();
+  const seek = async () => {
+    await page.getByRole('slider', { name: '預覽進度' }).fill('100');
+    await expect(canvas(page)).toHaveAttribute('data-frame', '100');
+  };
+  // Every switch in one task, so no draw can finish between them.
+  const burst = (names: string[]) =>
+    page.getByRole('group', { name: '模板' }).evaluate((group, names) => {
+      const buttons = [...group.querySelectorAll('button')];
+      for (const name of names) buttons.find((button) => button.textContent!.endsWith(name))!.click();
+    }, names);
+
+  await seek();
+  await burst([...NAMES, ...NAMES, '拍立得']);
+  // And one click at a time, as fast as they go.
+  for (const name of [...NAMES, '九宮格']) await choose(page, name);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  await seek();
+  await page.waitForTimeout(500);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  const afterRush = await pixels(page);
+
+  // The same frame, reached calmly, is the same picture.
+  await choose(page, '快閃');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'flash');
+  expect(await pixels(page)).not.toBe(afterRush);
+  await choose(page, '九宮格');
+  await expect(canvas(page)).toHaveAttribute('data-template', 'grid');
+  await seek();
+  await expect.poll(() => pixels(page)).toBe(afterRush);
+
+  // While playing too.
+  await page.getByRole('button', { name: '播放' }).click();
+  await burst([...NAMES, ...NAMES, '底片']);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'film');
+  await page.waitForTimeout(500);
+  await expect(canvas(page)).toHaveAttribute('data-template', 'film');
+  expect(consoleErrors).toEqual([]);
+});
+
+test('lasts 10 to 20 seconds in every template at 6 and at 30 photos', async ({ page }) => {
+  await page.goto('/');
+  const files = await makeMany(page, 30);
+  await pickPhotos(page, files.slice(0, 6));
+  const seconds = async () => {
+    const all: number[] = [];
+    for (const name of NAMES) {
+      await choose(page, name);
+      await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      all.push(Number((await duration(page).textContent())!.match(/約 (\d+) 秒/)![1]));
+    }
+    return all;
+  };
+  const six = await seconds();
+  await pickPhotos(page, files.slice(6), '加照片');
+  await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
+  const thirty = await seconds();
+  expect(six).toEqual([10, 10, 10, 10, 16]);
+  expect(thirty).toEqual([16, 18, 20, 16, 16]);
+  for (const value of [...six, ...thirty]) {
+    expect(value).toBeGreaterThanOrEqual(10);
+    expect(value).toBeLessThanOrEqual(20);
+  }
+});
+
+test('shows all five templates on the home cards and in the editor', async ({ page }) => {
+  await page.goto('/');
+  const cards = page.getByTestId('template-card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards).toContainText(NAMES);
+  await expect(cards.first()).toContainText(/0:\d\d/);
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });
+  await openEditor(page);
+  await expect(page.getByRole('group', { name: '模板' }).getByRole('button')).toHaveText(NAMES.map((n) => new RegExp(`${n}$`)));
+  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
+});
