@@ -10,6 +10,9 @@ export const PHOTOS = [
   { width: 2000, height: 1500, color: '#117a65' },
 ];
 
+/** Smaller than the usual fixtures, so that tests with many real exports stay quick. */
+export const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
+
 export type PhotoSpec = { width: number; height: number; color: string; png?: boolean };
 export type PhotoFile = { name: string; mimeType: string; buffer: Buffer };
 

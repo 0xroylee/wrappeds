@@ -454,3 +454,67 @@ test('shows all five templates on the home cards and in the editor', async ({ pa
   await expect(page.getByRole('group', { name: '模板' }).getByRole('button')).toHaveText(NAMES.map((n) => new RegExp(`${n}$`)));
   await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
 });
+
+test('asks again for a photo whose decode failed once', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { __refuse: true });
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) =>
+      (window as unknown as { __refuse: boolean }).__refuse && !(args[0] instanceof File)
+        ? Promise.reject(new DOMException('once', 'InvalidStateError'))
+        : decode(...args)) as typeof createImageBitmap;
+  });
+  await openEditor(page);
+  await page.getByRole('button', { name: '暫停' }).click();
+  const scrubber = page.getByRole('slider', { name: '預覽進度' });
+  const failed = page.waitForEvent('console', (message) => message.type() === 'error');
+  await scrubber.fill('100');
+  await failed;
+  await expect(canvas(page)).not.toHaveAttribute('data-frame', '100');
+
+  await page.evaluate(() => Object.assign(window, { __refuse: false }));
+  await scrubber.fill('101');
+  await scrubber.fill('100');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '100');
+});
+
+test('closes the decoded bitmaps of deleted photos', async ({ page }) => {
+  await page.addInitScript(() => {
+    const bitmaps: ImageBitmap[] = [];
+    Object.assign(window, { __decoded: bitmaps });
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = (async (...args: Parameters<typeof createImageBitmap>) => {
+      const bitmap = await decode(...args);
+      if (!(args[0] instanceof File)) bitmaps.push(bitmap);
+      return bitmap;
+    }) as typeof createImageBitmap;
+  });
+  /** How many bitmaps still open show a photo of this colour. A closed one has no width. */
+  const open = (color: string) =>
+    page.evaluate((wanted) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+      return (window as unknown as { __decoded: ImageBitmap[] }).__decoded.filter((bitmap) => {
+        if (bitmap.width === 0) return false;
+        ctx.drawImage(bitmap, 2, 2, 1, 1, 0, 0, 1, 1);
+        const [...pixel] = ctx.getImageData(0, 0, 1, 1).data.slice(0, 3);
+        return pixel.every((value, i) => Math.abs(value - wanted[i]!) < 12);
+      }).length;
+    }, rgb(color));
+  const colors = [...PHOTOS.map((photo) => photo.color), '#444444'];
+  await page.goto('/');
+  await pickPhotos(page, await makePhotos(page, colors.map((color) => ({ width: 600, height: 600, color }))));
+  // The grid draws every photo from its small tier, which is otherwise kept.
+  await page.getByRole('button', { name: '九宮格', exact: true }).click();
+  await page.getByRole('button', { name: '暫停' }).click();
+  await page.getByRole('slider', { name: '預覽進度' }).fill('150');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '150');
+  await expect.poll(() => open(colors[6]!)).toBeGreaterThan(0);
+
+  await openPhotos(page);
+  await page.getByRole('button', { name: '刪除第 7 張' }).click();
+  await expect.poll(() => open(colors[6]!)).toBe(0);
+  // The others stay.
+  expect(await open(colors[0]!)).toBeGreaterThan(0);
+});

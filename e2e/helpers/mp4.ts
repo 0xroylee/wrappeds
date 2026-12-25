@@ -9,6 +9,7 @@ export async function probeMp4(bytes: Buffer) {
     codec: await video.getCodec(),
     codecString: await video.getCodecParameterString(),
     fullRange: (await video.getColorSpace()).fullRange,
+    colorSpace: await video.getColorSpace(),
     width: await video.getDisplayWidth(),
     height: await video.getDisplayHeight(),
     durationSec: await input.computeDuration(),

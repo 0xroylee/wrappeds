@@ -1,5 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { AssetReq, Scene, TemplateId } from '../src/templates/contract';
+import { templates } from '../src/templates/registry';
 import { makeMany, pickPhotos } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
 
@@ -81,3 +83,135 @@ for (const { id, name, frames, plain, look } of TEMPLATES) {
     }
   });
 }
+
+const ALL = TEMPLATES.map(({ id, name }) => ({ id, name }));
+const scrub = async (page: Page, frame: number) => {
+  await page.getByRole('slider', { name: '預覽進度' }).fill(String(frame));
+  await expect(canvas(page)).toHaveAttribute('data-frame', String(frame));
+};
+
+/** Frames of an 8-photo video at which photo 4 is on screen. */
+function frameWithFourthPhoto(id: TemplateId) {
+  const scene = {
+    photos: Array.from({ length: 8 }, (_, i) => ({ id: String(i + 1), aspect: 1, caption: '' })),
+    seed: 1,
+  } as unknown as Scene;
+  const tpl = templates[id];
+  const where = (test: (shown: AssetReq[]) => boolean) =>
+    Array.from({ length: tpl.frames(8) }, (_, frame) => frame).filter((frame) => test(tpl.assetsAt(frame, scene)));
+  const has = (shown: AssetReq[]) => shown.some((req) => req.id === '4');
+  const middle = (frames: number[]) => frames[frames.length >> 1]!;
+  // The newest polaroid is the only large one; it has landed by its last frame.
+  if (id === 'polaroid') return where((shown) => shown.some((req) => req.id === '4' && req.tier === 'L')).at(-1)!;
+  // Alone on screen, not fading over another.
+  if (id === 'flash') return middle(where((shown) => shown.length === 1 && has(shown)));
+  // One page holds all eight, and by frame 200 all its cells are in.
+  if (id === 'grid') return 200;
+  return middle(where(has));
+}
+
+test('a caption is drawn by Polaroid and Months, and by no other template', async ({ page }) => {
+  await page.goto('/');
+  await pickPhotos(page, await makeMany(page, 8));
+  await page.getByRole('button', { name: '暫停' }).click();
+  const caption = async (text: string) => {
+    await page.getByRole('button', { name: /張照片/ }).click();
+    await page.getByRole('button', { name: '第 4 張，寫一句話' }).click();
+    await page.getByRole('textbox', { name: '這張照片的一句話' }).fill(text);
+    await page.getByRole('textbox', { name: '這張照片的一句話' }).press('Enter');
+    await page.getByRole('button', { name: '完成' }).click();
+  };
+  const drawn = async (id: TemplateId, name: string) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(canvas(page)).toHaveAttribute('data-template', id);
+    // Away and back, so the picture is drawn from the scene as it is now.
+    await scrub(page, 0);
+    await scrub(page, frameWithFourthPhoto(id));
+    return canvas(page).evaluate((element: HTMLCanvasElement) => element.toDataURL());
+  };
+
+  await caption('第一次去北海道');
+  const captioned = new Map<TemplateId, string>();
+  for (const { id, name } of ALL) captioned.set(id, await drawn(id, name));
+  await caption('');
+
+  for (const { id, name } of ALL) {
+    const bare = await drawn(id, name);
+    // Where the two pictures differ, as shares of the height, and how much of photo 4 the picture shows.
+    const { from, to, fourth } = await page.evaluate(
+      async ({ one, two }) => {
+        const pixelsOf = async (url: string) => {
+          const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+          const surface = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const ctx = surface.getContext('2d')!;
+          ctx.drawImage(bitmap, 0, 0);
+          return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const [a, b] = await Promise.all([pixelsOf(one), pixelsOf(two)]);
+        let from = 1;
+        let to = 0;
+        let fourth = 0;
+        for (let i = 0; i < a.data.length; i += 4) {
+          // #7d3c98, the colour of the fourth fixture.
+          if ([125, 60, 152].every((value, c) => Math.abs(a.data[i + c]! - value) < 16)) fourth++;
+          if ([0, 1, 2].some((c) => Math.abs(a.data[i + c]! - b.data[i + c]!) > 24)) {
+            const y = Math.floor(i / 4 / a.width) / a.height;
+            from = Math.min(from, y);
+            to = Math.max(to, y);
+          }
+        }
+        return { from, to, fourth: fourth / (a.width * a.height) };
+      },
+      { one: captioned.get(id)!, two: bare },
+    );
+    expect(fourth, `${id} shows photo 4`).toBeGreaterThan(0.01);
+    if (id === 'polaroid' || id === 'months') {
+      // Only the strip under the photo.
+      expect(from, id).toBeGreaterThan(id === 'months' ? 0.82 : 0.6);
+      expect(to, id).toBeLessThan(0.9);
+    } else expect(bare, id).toBe(captioned.get(id)!);
+  }
+});
+
+/** The middle value of the brightness of what is on screen in the element's box. */
+async function backdrop(page: Page, target: Locator) {
+  const shot = (await target.screenshot()).toString('base64');
+  return page.evaluate(async (shot) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+    const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+    const lumas = [];
+    for (let i = 0; i < data.length; i += 4) lumas.push(0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!);
+    return lumas.sort((a, b) => a - b)[lumas.length >> 1]!;
+  }, shot);
+}
+
+test('the preview controls stay readable on every template, and the video has nothing added', async ({ page }) => {
+  await page.goto('/');
+  await pickPhotos(page, await makeMany(page, 8));
+  await page.getByRole('button', { name: '暫停' }).click();
+  const controls = ['回首頁', '標題', '照片', '加照片', '播放'].map((name) => page.getByRole('button', { name, exact: true }));
+  const scrubber = page.getByRole('slider', { name: '預覽進度' });
+  for (const { id, name } of ALL) {
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(canvas(page)).toHaveAttribute('data-template', id);
+    await scrub(page, 100);
+    for (const control of controls) {
+      const box = (await control.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    expect((await scrubber.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // At 135 of 255, white on it has a contrast of about 3.6 to 1.
+    for (const control of [...controls, scrubber, page.getByTestId('segments')]) {
+      expect(await backdrop(page, control), `${id} ${await control.getAttribute('aria-label')}`).toBeLessThan(135);
+    }
+    // The picture itself, which the export draws the same way, is as light as before under the top controls.
+    if (id === 'polaroid' || id === 'months' || id === 'grid') {
+      const corner = await canvas(page).evaluate((element: HTMLCanvasElement) => [
+        ...element.getContext('2d')!.getImageData(40, 40, 1, 1).data.slice(0, 3),
+      ]);
+      expect(Math.min(...corner), id).toBeGreaterThan(200);
+    }
+  }
+});

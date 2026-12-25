@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
-import { makePhotos, PHOTOS, pickPhotos } from './fixtures/photos';
+import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 
 /**
  * A picture of every screen, for docs/iphone-test.md. Every run takes them all into `artifacts/`; run with
@@ -25,9 +25,6 @@ test.afterEach(() => {
 const shoot = (page: Page, name: string) =>
   page.screenshot({ path: `${FOLDER}/${name}.png`, scale: 'css', animations: 'disabled' });
 
-/** Smaller than the usual fixtures, so that the real exports here stay quick. */
-const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
-
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const done = (page: Page) => page.getByRole('heading', { name: '影片做好了' });
 const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
@@ -47,14 +44,22 @@ test('the whole flow, screen by screen', async ({ page }) => {
       held() === 'reading' && source instanceof File && source.name === 'photo-4.jpg'
         ? new Promise<ImageBitmap>(() => {})
         : decode(source)) as typeof createImageBitmap;
+    const stalled = new WeakSet<VideoEncoder>();
     const { encode } = VideoEncoder.prototype;
+    const queueSize = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'encodeQueueSize')!;
     VideoEncoder.prototype.encode = function (frame, options) {
       const number = Math.round((frame.timestamp * 30) / 1e6);
       if (held() === 'error' && number >= 40) throw new DOMException('injected', 'EncodingError');
-      // Swallowed from the middle on, so the percentage stops there.
-      if (held() === 'encoding' && number >= 150) return;
-      encode.call(this, frame, options);
+      // Swallowed from the middle on, and the queue then reads as full, so the percentage stops there.
+      if (held() === 'encoding' && number >= 150) stalled.add(this);
+      else encode.call(this, frame, options);
     };
+    Object.defineProperty(VideoEncoder.prototype, 'encodeQueueSize', {
+      configurable: true,
+      get() {
+        return stalled.has(this as VideoEncoder) ? 100 : queueSize.get!.call(this);
+      },
+    });
     // The iPhone's share sheet, so the done screen looks as it does there.
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
@@ -110,7 +115,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await page.getByRole('button', { name: '快閃', exact: true }).click();
   await hold(page, 'encoding');
   await make(page).click();
-  // The number stops a little short of the half: the encoder's queue fills first.
+  // Halfway through the frames, and the bar keeps its last 5% for writing the file.
   await expect(page.getByTestId('percent')).toHaveText(/^4\d%$/);
   await shoot(page, '08-exporting');
   await page.getByRole('button', { name: '取消' }).click();
@@ -171,6 +176,15 @@ test.describe('inside Threads', () => {
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
     await expect(pickButton(page)).toBeEnabled();
     await shoot(page, '15-threads-banner');
+
+    await page.getByRole('button', { name: '繼續在這裡做' }).click();
+    await pickPhotos(page, await makePhotos(page, SMALL));
+    await make(page).click();
+    await expect(done(page)).toBeVisible({ timeout: 90_000 });
+    await expect
+      .poll(() => page.locator('video').evaluate((video: HTMLVideoElement) => video.currentTime))
+      .toBeGreaterThan(2);
+    await shoot(page, '20-threads-done');
   });
 });
 

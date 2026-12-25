@@ -1,5 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos } from './fixtures/photos';
+import { stored } from './helpers/stored';
 
 let pageErrors: Error[];
 
@@ -28,7 +30,13 @@ type Faults = {
 async function injectFaults(page: Page, faults: Faults = {}) {
   await page.addInitScript((faults) => {
     const state = { encoders: 0, stalled: 0 };
-    Object.assign(window, { __export: state });
+    const configured: VideoEncoder[] = [];
+    Object.assign(window, { __export: state, __configured: configured });
+    const { configure } = VideoEncoder.prototype;
+    VideoEncoder.prototype.configure = function (config) {
+      configured.push(this);
+      configure.call(this, config);
+    };
     const exporting = new WeakSet<VideoEncoder>();
     const stalled = new WeakSet<VideoEncoder>();
     let threw = false;
@@ -67,6 +75,12 @@ async function injectFaults(page: Page, faults: Faults = {}) {
 
 const counts = (page: Page) =>
   page.evaluate(() => (window as unknown as { __export: { encoders: number; stalled: number } }).__export);
+
+/** Encoders made by the page that nobody has closed. */
+const openEncoders = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __configured: VideoEncoder[] }).__configured.filter((e) => e.state !== 'closed').length,
+  );
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const percent = (page: Page) => page.getByTestId('percent');
@@ -148,6 +162,7 @@ test('shows rising progress in the button slot, keeps the screen awake, and ends
 
 test('starts one job for a double tap', async ({ page }) => {
   await injectFaults(page);
+  const sent = watchCounts(page);
   await openEditor(page);
   // Two clicks before anything can re-render.
   await make(page).evaluate((button: HTMLButtonElement) => {
@@ -156,6 +171,11 @@ test('starts one job for a double tap', async ({ page }) => {
   });
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   expect((await counts(page)).encoders).toBe(1);
+  await expect.poll(async () => (await stored(page)).projects.length).toBe(1);
+  // Time for a second job's count or record, had there been one.
+  await page.waitForTimeout(1000);
+  expect(sent).toEqual([COUNT]);
+  expect((await stored(page)).projects).toHaveLength(1);
 });
 
 test('cancel goes back to the editor with no video, even while the encoder hangs', async ({ page }) => {
@@ -177,6 +197,8 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await expect(alert(page)).toHaveCount(0);
   await expect(downloadLink(page)).toHaveCount(0);
   expect(sent).toEqual([]);
+  expect((await stored(page)).projects).toEqual([]);
+  await expect.poll(() => openEncoders(page)).toBe(0);
 
   // The next job works.
   await make(page).click();
@@ -198,6 +220,7 @@ test('retries a stalled encoder once with a fresh one', async ({ page }) => {
 test('reports a finalize that never resolves, after one retry', async ({ page }) => {
   test.slow();
   await injectFaults(page, { hangFlush: true });
+  const sent = watchCounts(page);
   await openEditor(page);
   const started = Date.now();
   await make(page).click();
@@ -205,6 +228,10 @@ test('reports a finalize that never resolves, after one retry', async ({ page })
   // Two waits of 30 seconds each.
   expect(Date.now() - started).toBeGreaterThan(60_000);
   expect((await counts(page)).encoders).toBe(2);
+  // Both stuck encoders are closed, and no video means no record and no count.
+  await expect.poll(() => openEncoders(page)).toBe(0);
+  expect(sent).toEqual([]);
+  expect((await stored(page)).projects).toEqual([]);
 });
 
 test('asks to stay on the page when the stall follows a switch away', async ({ page }) => {
@@ -353,3 +380,132 @@ test('offers only the download without canShare', async ({ page }) => {
   await downloadLink(page).click();
   expect((await download).suggestedFilename()).toBe('wrappeds-2026.mp4');
 });
+
+/** A wake lock that counts, the `visibilitychange` listeners in place, and a photo decode that can hang. */
+async function watchJob(page: Page) {
+  await page.addInitScript(() => {
+    const job = { requested: 0, released: 0, listeners: 0, hang: false, hung: 0 };
+    Object.assign(window, { __job: job });
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          job.requested++;
+          return { release: async () => void job.released++ };
+        },
+      },
+    });
+    const listeners = new Set<unknown>();
+    const { addEventListener, removeEventListener } = document;
+    document.addEventListener = ((type: string, listener: EventListener, options?: boolean) => {
+      if (type === 'visibilitychange') job.listeners = listeners.add(listener).size;
+      addEventListener.call(document, type, listener, options);
+    }) as typeof document.addEventListener;
+    document.removeEventListener = ((type: string, listener: EventListener, options?: boolean) => {
+      if (type === 'visibilitychange' && listeners.delete(listener)) job.listeners = listeners.size;
+      removeEventListener.call(document, type, listener, options);
+    }) as typeof document.removeEventListener;
+    const decode = window.createImageBitmap.bind(window);
+    window.createImageBitmap = ((...args: Parameters<typeof createImageBitmap>) => {
+      // The kept tiers are plain blobs; picked files are `File`s.
+      if (job.hang && !(args[0] instanceof File)) {
+        job.hung++;
+        return new Promise<ImageBitmap>(() => {});
+      }
+      return decode(...args);
+    }) as typeof createImageBitmap;
+  });
+}
+
+type Job = { requested: number; released: number; listeners: number; hang: boolean; hung: number };
+const job = (page: Page) => page.evaluate(() => (window as unknown as { __job: Job }).__job);
+const hangDecodes = (page: Page, hang: boolean) =>
+  page.evaluate((hang) => void ((window as unknown as { __job: Job }).__job.hang = hang), hang);
+
+test('cancel ends a job stuck on a photo decode, lets the screen sleep, and leaves the preview working', async ({
+  page,
+}) => {
+  await watchJob(page);
+  await openEditor(page);
+  const canvas = page.getByTestId('preview-canvas');
+  const scrubber = page.getByRole('slider', { name: '預覽進度' });
+  await scrubber.fill('100');
+  await expect(canvas).toHaveAttribute('data-frame', '100');
+  const before = await job(page);
+
+  await hangDecodes(page, true);
+  await make(page).click();
+  // The first frames need no photo, so the job stops a little way in.
+  await expect.poll(async () => (await job(page)).hung).toBeGreaterThan(0);
+  expect(await job(page)).toMatchObject({ requested: 1, released: 0 });
+  expect((await job(page)).listeners).toBeGreaterThan(before.listeners);
+
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(make(page)).toBeEnabled({ timeout: 2000 });
+  await expect.poll(async () => (await job(page)).released, { timeout: 2000 }).toBe(1);
+  expect((await job(page)).listeners).toBe(before.listeners);
+  await expect(alert(page)).toHaveCount(0);
+
+  // The preview is stuck on the same decode now. It moves on once decodes answer again.
+  const hung = (await job(page)).hung;
+  await scrubber.fill('150');
+  await expect.poll(async () => (await job(page)).hung).toBeGreaterThanOrEqual(hung);
+  await hangDecodes(page, false);
+  await page.getByRole('button', { name: '十二個月', exact: true }).click();
+  await scrubber.fill('200');
+  await expect(canvas).toHaveAttribute('data-frame', '200');
+  await expect(canvas).toHaveAttribute('data-template', 'months');
+
+  await make(page).click();
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  expect(await job(page)).toMatchObject({ requested: 2, released: 2 });
+});
+
+test('shows the unsupported screen when the video library does not load', async ({ page }) => {
+  // The chunk is named by its content, so it is found by a message only the library has.
+  const chunks = 'out/_next/static/chunks';
+  const library = readdirSync(chunks).filter((file) =>
+    readFileSync(`${chunks}/${file}`, 'utf8').includes('Output has been canceled'),
+  );
+  expect(library).toHaveLength(1);
+  let aborted = 0;
+  await page.route(`**/${library[0]}`, (route) => {
+    aborted++;
+    return route.abort();
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '從相簿選照片' })).toHaveCount(0);
+  expect(aborted).toBeGreaterThan(0);
+});
+
+/** What older browsers lack, taken away one at a time. */
+const MISSING = [
+  'Array.prototype.findLast',
+  'AbortSignal.prototype.throwIfAborted',
+  'CanvasRenderingContext2D.prototype.roundRect',
+  'HTMLElement.prototype.inert',
+  'Intl.Segmenter',
+  'CSS color-mix()',
+];
+
+for (const feature of MISSING) {
+  test(`shows the unsupported screen without ${feature}`, async ({ page }) => {
+    await page.addInitScript((feature) => {
+      if (feature === 'CSS color-mix()') {
+        const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean;
+        CSS.supports = ((...args: string[]) =>
+          !args.join(' ').includes('color-mix') && supports(...args)) as typeof CSS.supports;
+        return;
+      }
+      const path = feature.split('.');
+      const name = path.pop()!;
+      const owner = path.reduce((at, key) => (at as Record<string, object>)[key]!, window as object);
+      if (!delete (owner as Record<string, unknown>)[name]) throw new Error(`${feature} stayed`);
+    }, feature);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
+    // The versions the screen sends people to are the ones the site is built for.
+    await expect(page.getByRole('listitem')).toContainText(['iOS 16.4', 'Chrome 111', 'Chrome 111']);
+  });
+}

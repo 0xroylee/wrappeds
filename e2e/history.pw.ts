@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
-import { makePhotos, PHOTOS, pickPhotos } from './fixtures/photos';
+import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
+import { type Stored, stored } from './helpers/stored';
 
 let pageErrors: Error[];
 
@@ -15,9 +16,6 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
-
-/** Smaller than the usual fixtures, so that many real exports stay quick. */
-const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
 
 const rows = (page: Page) => page.getByTestId('history-row');
 const notice = (page: Page) => page.getByTestId('history-notice');
@@ -70,51 +68,6 @@ async function moveFirstRight(page: Page) {
   await page.keyboard.press('Space');
   await expect(page.getByTestId('lifted')).toHaveCount(0);
 }
-
-type Stored = {
-  /** Oldest first. */
-  projects: ({ id: string; updatedAt: number } & Record<string, unknown>)[];
-  /** One per stored photo, with a digest of the bytes of both sizes. */
-  photos: { projectId: string; photoId: string; bytes: string }[];
-};
-
-/** What the two stores hold, read straight from IndexedDB. */
-const stored = (page: Page): Promise<Stored> =>
-  page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase | null>((resolve) => {
-      const open = indexedDB.open('pw1');
-      // Not created yet: that is left to the app.
-      open.onupgradeneeded = () => open.transaction!.abort();
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = (event) => {
-        event.preventDefault();
-        resolve(null);
-      };
-    });
-    if (!db) return { projects: [], photos: [] };
-    const tx = db.transaction(['projects', 'photos']);
-    const all = <T>(request: IDBRequest<T>) =>
-      new Promise<T>((resolve) => {
-        request.onsuccess = () => resolve(request.result);
-      });
-    const [projects, photos] = await Promise.all([
-      all(tx.objectStore('projects').getAll()),
-      all(tx.objectStore('photos').getAll()),
-    ]);
-    db.close();
-    const digest = async (bytes: ArrayBuffer) =>
-      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16)).join('');
-    return {
-      projects: projects.sort((a, b) => a.updatedAt - b.updatedAt),
-      photos: await Promise.all(
-        photos.map(async ({ projectId, photoId, large, small }) => ({
-          projectId,
-          photoId,
-          bytes: `${await digest(large)} ${await digest(small)}`,
-        })),
-      ),
-    };
-  });
 
 /** Waits for the save that follows a finished export, which the done screen does not wait for. */
 async function storedAfter(page: Page, time: number) {
@@ -430,17 +383,26 @@ test('skips damaged records without deleting them', async ({ page }) => {
           projects.put({ ...good, id: 'junk-null', photos: [null, null, null, null, null, null] });
           // Well formed, but none of its photos is there.
           projects.put({ ...good, id: 'junk-bare' });
-          // Only its cover is there, so it is listed and cannot be opened.
+          // Only its cover is there.
           projects.put({ ...good, id: 'junk-half', updatedAt: good.updatedAt - 1 });
+          // Every photo is there, but one of them is not a picture's bytes. Only opening it can tell.
+          projects.put({ ...good, id: 'junk-bytes', updatedAt: good.updatedAt - 2 });
           const photos = tx.objectStore('photos');
-          const cover = photos.get([good.id, (good.photos as { id: string }[])[0]!.id]);
+          const [first, , third] = good.photos as { id: string }[];
+          const cover = photos.get([good.id, first!.id]);
           cover.onsuccess = () => photos.put({ ...cover.result, projectId: 'junk-half' });
+          const all = photos.getAll();
+          all.onsuccess = () => {
+            for (const row of all.result.filter((row) => row.projectId === good.id)) {
+              photos.put({ ...row, projectId: 'junk-bytes', ...(row.photoId === third!.id && { large: 'gone' }) });
+            }
+          };
           tx.oncomplete = () => resolve();
         };
       }),
     good,
   );
-  const junk = ['junk-bare', 'junk-empty', 'junk-half', 'junk-null', 'junk-shape', 'junk-version'];
+  const junk = ['junk-bare', 'junk-bytes', 'junk-empty', 'junk-half', 'junk-null', 'junk-shape', 'junk-version'];
   const junkKept = async () =>
     (await stored(page)).projects
       .map((project) => project.id)
@@ -450,11 +412,11 @@ test('skips damaged records without deleting them', async ({ page }) => {
   await page.reload();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toHaveAttribute('data-project-id', good.id);
-  await expect(rows(page).last()).toHaveAttribute('data-project-id', 'junk-half');
+  await expect(rows(page).last()).toHaveAttribute('data-project-id', 'junk-bytes');
 
   await openRow(page, 1);
   await expect(notice(page)).toContainText('這筆紀錄打不開');
-  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page)).toHaveCount(1);
 
   await openRow(page, 0);
   await expect(make(page)).toBeEnabled();
@@ -486,11 +448,21 @@ test('says when history cannot be opened, and still makes the video', async ({ p
 });
 
 test('keeps nothing from a cancelled or failed export', async ({ page }) => {
+  let counted = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/count') counted++;
+  });
   await page.goto('/');
   await pickSix(page);
   await make(page).click();
+  // Frames are being encoded.
+  await expect.poll(async () => parseInt((await page.getByTestId('percent').textContent())!, 10)).toBeGreaterThan(10);
   await page.getByRole('button', { name: '取消' }).click();
   await expect(make(page)).toBeEnabled();
+  // Longer than the whole video would have taken.
+  await page.waitForTimeout(3000);
+  expect(await stored(page)).toEqual({ projects: [], photos: [] });
+  expect(counted).toBe(0);
 
   await page.evaluate(() => {
     VideoEncoder.prototype.encode = () => {
@@ -505,4 +477,167 @@ test('keeps nothing from a cancelled or failed export', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '5 種模板' })).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   expect(await stored(page)).toEqual({ projects: [], photos: [] });
+  expect(counted).toBe(0);
+});
+
+test('records with a photo missing are not listed and take no place among the 10', async ({ page }) => {
+  await page.goto('/');
+  await pickSix(page);
+  await makeVideo(page);
+  const real = (await storedAfter(page, 0)).projects[0]!;
+  await startNew(page);
+
+  // Nine whole copies, older than the real one, and three newer ones with a photo gone.
+  await page.evaluate(
+    (real) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('pw1');
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['projects', 'photos'], 'readwrite');
+          const projects = tx.objectStore('projects');
+          const photos = tx.objectStore('photos');
+          const all = photos.getAll();
+          all.onsuccess = () => {
+            const copy = (id: string, updatedAt: number, skip = 0) => {
+              projects.put({ ...real, id, updatedAt });
+              for (const row of all.result.slice(skip)) photos.put({ ...row, projectId: id });
+            };
+            for (let i = 1; i <= 9; i++) copy(`whole-${i}`, real.updatedAt - i);
+            for (let i = 1; i <= 3; i++) copy(`short-${i}`, real.updatedAt + i, 1);
+          };
+          tx.oncomplete = () => resolve();
+        };
+      }),
+    real,
+  );
+  await page.reload();
+  await expect(rows(page)).toHaveCount(10);
+
+  await pickSix(page);
+  await makeVideo(page);
+  // Only the oldest whole one made way for the new video.
+  await expect.poll(async () => (await stored(page)).projects.map((p) => p.id)).not.toContain('whole-9');
+  const ids = (await stored(page)).projects.map((project) => project.id);
+  expect(ids.filter((id) => id.startsWith('short-'))).toHaveLength(3);
+  expect(ids).toHaveLength(13);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(10);
+});
+
+for (const [home, words] of [
+  ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', remove: '刪除「2026」', failed: '沒能刪除，這筆紀錄還在' }],
+  ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', remove: '删除「2026」', failed: '没能删除，这条记录还在' }],
+] as const) {
+  test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const remove = IDBObjectStore.prototype.delete;
+      IDBObjectStore.prototype.delete = function (key) {
+        // The second of the two deletes, so the first must be rolled back.
+        if ((window as unknown as { __locked?: boolean }).__locked && this.name === 'photos') {
+          throw new DOMException('injected', 'UnknownError');
+        }
+        return remove.call(this, key);
+      };
+    });
+    await page.goto(home);
+    await pickPhotos(page, await makePhotos(page, SMALL), words.pick);
+    await page.getByRole('button', { name: words.make }).click();
+    await page.getByRole('button', { name: words.again }).click({ timeout: 90_000 });
+    await expect(rows(page)).toHaveCount(1);
+    const kept = await stored(page);
+
+    await page.evaluate(() => Object.assign(window, { __locked: true }));
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: words.remove }).click();
+    await expect(notice(page)).toContainText(words.failed);
+    await expect(rows(page)).toHaveCount(1);
+    expect(await stored(page)).toEqual(kept);
+
+    await page.evaluate(() => Object.assign(window, { __locked: false }));
+    await page.getByRole('button', { name: words.remove }).click();
+    await expect(rows(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
+
+/** Counts the object URLs of pictures that are in use. The video's own URL is not a picture. */
+async function watchPictureUrls(page: Page) {
+  await page.addInitScript(() => {
+    const live = new Set<string>();
+    Object.assign(window, { __urls: live });
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (object) => {
+      const url = createObjectURL.call(URL, object);
+      if (object instanceof Blob && object.type === 'image/jpeg' && !(object instanceof File)) live.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      live.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+  });
+}
+
+const pictureUrls = (page: Page) => page.evaluate(() => (window as unknown as { __urls: Set<string> }).__urls.size);
+
+test('a double tap on a video opens it once and leaves no thumbnail behind', async ({ page }) => {
+  await watchPictureUrls(page);
+  await page.goto('/');
+  await pickSix(page);
+  await makeVideo(page);
+  await storedAfter(page, 0);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+  // The cover.
+  await expect.poll(() => pictureUrls(page)).toBe(1);
+
+  await rows(page)
+    .getByRole('button')
+    .first()
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(make(page)).toBeEnabled();
+  await page.waitForTimeout(500);
+  // One for each of the six photos, the cover's gone with the list.
+  expect(await pictureUrls(page)).toBe(6);
+});
+
+test('a video read after photos were picked is dropped and leaves no thumbnail behind', async ({ page }) => {
+  await watchPictureUrls(page);
+  await page.goto('/');
+  await pickSix(page);
+  await makeVideo(page);
+  await storedAfter(page, 0);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+  const files = await makePhotos(page, SMALL);
+
+  // A real write transaction, kept busy: the read behind the next tap has to wait for it.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open('pw1');
+        open.onsuccess = () => {
+          const store = open.result.transaction(['projects', 'photos'], 'readwrite').objectStore('projects');
+          const spin = () => {
+            const request = store.count();
+            request.onsuccess = () => {
+              if (!(window as unknown as { __release?: boolean }).__release) spin();
+            };
+          };
+          spin();
+          resolve();
+        };
+      }),
+  );
+  await openRow(page);
+  await pickPhotos(page, files.slice(0, 5));
+  await expect(page.getByText('再選 1 張就能預覽')).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { __release: true }));
+  await page.waitForTimeout(1000);
+  // Still the five just picked, and only their thumbnails.
+  await expect(page.getByText('5 張照片')).toBeVisible();
+  expect(await pictureUrls(page)).toBe(5);
 });
