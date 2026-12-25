@@ -125,7 +125,8 @@ for (const [width, height] of [
     await page.goto('/');
     await expect(pickButton(page)).toBeEnabled();
     // Everything the page holds, the lazy pictures off to the side and below included.
-    await page.getByTestId('template-card').filter({ visible: true }).last().scrollIntoViewIfNeeded();
+    // A phone's row is longer than the screen: each card in turn, so the lazy ones in the middle load too.
+    for (const card of await page.getByTestId('template-card').filter({ visible: true }).all()) await card.scrollIntoViewIfNeeded();
     await page.getByTestId('meadow').locator('img').last().scrollIntoViewIfNeeded();
     await expect
       .poll(() => page.evaluate(() => [...document.images].filter((i) => i.checkVisibility()).every((i) => i.complete && i.naturalWidth > 0)))
@@ -194,7 +195,9 @@ const flowerGap = (page: Page) =>
   page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect();
     const list = document.querySelector('[data-testid="template-card"]')!.parentElement!;
-    const row = [document.querySelector('h2')!.parentElement!, list, ...list.querySelectorAll('.corners, p')].map(box);
+    // Of the cards this width shows: one left out has no box to measure.
+    const parts = [...list.querySelectorAll('.corners, p')].filter((part) => part.checkVisibility());
+    const row = [document.querySelector('h2')!.parentElement!, list, ...parts].map(box);
     return Math.min(
       Math.min(...row.map((part) => part.left)) - box(document.querySelector('.meadow .left')!).right,
       box(document.querySelector('.meadow .right')!).left - Math.max(...row.map((part) => part.right)),
