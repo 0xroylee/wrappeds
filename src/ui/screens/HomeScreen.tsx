@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { BRAND, YEAR } from '../../config/brand';
+import { BRAND, SOURCE_URL, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
@@ -32,6 +32,9 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
     </nav>
   );
 }
+
+const FOOTER_LINK =
+  'focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10';
 
 /** The photo count the card durations are shown for: one a month. */
 const SAMPLE_PHOTOS = 12;
@@ -104,12 +107,14 @@ export default function HomeScreen({
     <DuskPage
       className="desk:max-w-none"
       footer={
-        <a
-          href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
-          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10"
-        >
-          {t.licensesLink}
-        </a>
+        <>
+          <a href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`} className={FOOTER_LINK}>
+            {t.licensesLink}
+          </a>
+          <a href={SOURCE_URL} target="_blank" rel="noopener" className={FOOTER_LINK}>
+            {t.sourceLink}
+          </a>
+        </>
       }
     >
       <InAppBanner t={t} />
