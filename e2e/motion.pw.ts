@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { settle } from './helpers/contrast';
 import { hold, installHolds } from './helpers/hold';
 
 /** Surfaces come in with a short entrance, and with reduced motion none of them does. */
@@ -10,17 +11,47 @@ test.use({
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
 });
 
-/** The name of the entrance the styles give an element, after checking that it is short and eases out. */
+/**
+ * The name of the entrance the styles give an element, after checking that it is short, eases out, starts at once,
+ * and ends where the element stands: nothing after the last frame may leave it late or unseen.
+ */
 async function entrance(target: Locator, where: string, pseudo?: '::backdrop') {
   await expect(target, where).toBeAttached();
-  const { name, seconds, easing } = await target.evaluate((element, pseudo) => {
+  // Once it has come in.
+  await settle(target.page());
+  const { name, seconds, easing, delay, fill, times, ends, opacity, visibility } = await target.evaluate((element, pseudo) => {
     const style = getComputedStyle(element, pseudo);
-    return { name: style.animationName, seconds: parseFloat(style.animationDuration), easing: style.animationTimingFunction };
+    /** The frames written for the end of the animation, `to` or `100%`: there should be none. */
+    const last: string[] = [];
+    const look = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSKeyframesRule) {
+          if (rule.name !== style.animationName) continue;
+          for (const frame of rule.cssRules as unknown as Iterable<CSSKeyframeRule>) {
+            if (/(^|,\s*)(100%|to)/.test(frame.keyText)) last.push(frame.cssText);
+          }
+        } else if ('cssRules' in rule) look((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) look(sheet.cssRules);
+    return {
+      name: style.animationName,
+      seconds: parseFloat(style.animationDuration),
+      easing: style.animationTimingFunction,
+      delay: style.animationDelay,
+      fill: style.animationFillMode,
+      times: style.animationIterationCount,
+      ends: last,
+      opacity: style.opacity,
+      visibility: style.visibility,
+    };
   }, pseudo ?? null);
+  expect({ opacity, visibility }, `${where}: seen once it has come in`).toEqual({ opacity: '1', visibility: 'visible' });
   if (name !== 'none') {
     expect(seconds, `${where}: duration`).toBeGreaterThanOrEqual(0.16);
     expect(seconds, `${where}: duration`).toBeLessThanOrEqual(0.28);
-    expect(easing, `${where}: easing`).toBe('ease-out');
+    expect({ easing, delay, fill, times }, `${where}: timing`).toEqual({ easing: 'ease-out', delay: '0s', fill: 'none', times: '1' });
+    expect(ends, `${where}: the animation ends in the element's own look`).toEqual([]);
   }
   return name;
 }
@@ -130,3 +161,25 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
   });
 }
+
+test.describe('motion: a control while its surface comes in', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+  test('takes a tap at once, and the surface ends in full view', async ({ page }) => {
+    await page.goto('/');
+    await pickPhotos(page, await makePhotos(page, SMALL));
+    await expect(page.getByRole('button', { name: '製作影片' })).toBeEnabled();
+    await page.getByRole('button', { name: /張照片/ }).click();
+    const sheet = page.getByRole('dialog', { name: '照片' });
+    // Not `click`, which would wait for the sheet to stand still.
+    const running = await page.getByRole('button', { name: '刪除第 1 張' }).evaluate((button: HTMLElement) => {
+      const animations = button.closest('[role="dialog"]')!.getAnimations().length;
+      button.click();
+      return animations;
+    });
+    expect(running, 'the sheet was still coming in').toBe(1);
+    await expect(page.getByTestId('photo-tile')).toHaveCount(5);
+    await settle(page);
+    await expect(sheet).toHaveCSS('opacity', '1');
+    await expect(sheet).toBeInViewport({ ratio: 0.99 });
+  });
+});
