@@ -13,6 +13,7 @@ import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
 import FailedAlert from './screens/FailedAlert';
+import HomeScreenSheet from './HomeScreenSheet';
 import HomeScreen from './screens/HomeScreen';
 import PhotoSheet from './screens/PhotoSheet';
 import PreparingScreen from './screens/PreparingScreen';
@@ -278,6 +279,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onClose={() => dispatch({ type: 'failureDismissed' })}
             />
           )}
+          <HomeScreenSheet t={t} phase={state.phase} />
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

@@ -5,6 +5,7 @@ export type Locale = 'zh-Hant' | 'zh-Hans';
 
 export const dictionaries = { 'zh-Hant': zhHant, 'zh-Hans': zhHans } as const;
 export type Dictionary = typeof zhHans;
+export const LOCALE_PATH: Record<Locale, string> = { 'zh-Hant': '/', 'zh-Hans': '/zh-cn' };
 
 /** Puts a number where the text says `{n}`. */
 export const fill = (text: string, n: number) => text.replace('{n}', String(n));
