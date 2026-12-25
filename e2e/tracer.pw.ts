@@ -1,0 +1,58 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { makePhotos, PHOTOS } from './fixtures/photos';
+import { probeMp4, sampleFrames } from './helpers/mp4';
+
+// Flash with 6 photos sits on the 10 second floor.
+const DURATION_SEC = 10;
+const FRAMES = 300;
+
+test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page }, testInfo) => {
+  const pageErrors: Error[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error));
+
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles(await makePhotos(page));
+  await page.getByRole('button', { name: '製作影片' }).click();
+  const link = page.getByRole('link', { name: '下載影片' });
+  await expect(link).toBeVisible({ timeout: 90_000 });
+
+  const downloading = page.waitForEvent('download');
+  await link.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('lifewrapped-2026.mp4');
+  const file = testInfo.outputPath('video.mp4');
+  await download.saveAs(file);
+  const bytes = await readFile(file);
+
+  const { audio, ...video } = await probeMp4(bytes);
+  console.log(`${testInfo.project.name} ${JSON.stringify({ ...video, bytes: bytes.length })}`);
+  expect(video.codec).toBe('avc');
+  expect([video.width, video.height]).toEqual([720, 1280]);
+  expect(Math.abs(video.durationSec - DURATION_SEC)).toBeLessThanOrEqual(0.1);
+  expect(Math.abs(video.frames - FRAMES)).toBeLessThanOrEqual(1);
+  expect(audio).toBeNull();
+  expect(bytes.length).toBeLessThan(20 * 1024 * 1024);
+
+  // Intro card, a photo in the middle, outro card. The two bottom corners have the same background,
+  // so only the watermark can make the right one busy.
+  const samples = await sampleFrames(page, (await link.getAttribute('href'))!, [0.5, DURATION_SEC / 2, 9.5], {
+    full: { x: 0, y: 0, width: 720, height: 1280 },
+    watermark: { x: 460, y: 1238, width: 240, height: 28 },
+    opposite: { x: 20, y: 1238, width: 240, height: 28 },
+  });
+  for (const frame of samples) {
+    expect(frame.watermark!.stddev).toBeGreaterThan(10);
+    expect(frame.opposite!.stddev).toBeLessThan(4);
+  }
+  const middle = samples[1]!;
+  expect(middle.full!.stddev).toBeGreaterThan(10);
+  // The middle corner is a photo's own colour, not the dark stage behind it.
+  const photoColors = PHOTOS.map(({ color }) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
+  const distance = Math.min(
+    ...photoColors.map((rgb) => Math.max(...rgb.map((v, i) => Math.abs(v - middle.opposite!.rgb[i]!)))),
+  );
+  expect(distance).toBeLessThan(30);
+
+  expect(pageErrors).toEqual([]);
+});

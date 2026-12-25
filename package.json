@@ -1,0 +1,31 @@
+{
+  "name": "lifewrapped",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "preview": "WRANGLER_SEND_METRICS=false wrangler dev --port 4317 --ip 127.0.0.1",
+    "typecheck": "next typegen && tsc --noEmit",
+    "e2e": "playwright test",
+    "verify": "bun run typecheck && bun run build && bun run e2e"
+  },
+  "dependencies": {
+    "@fontsource/anton": "5.3.1",
+    "mediabunny": "1.66.8",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}
