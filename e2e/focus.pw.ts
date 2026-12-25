@@ -5,7 +5,8 @@ import { hold, installHolds } from './helpers/hold';
 
 /**
  * Whoever moves with the keyboard can see where they are: every control shows a ring, and some part of it
- * reaches 3:1 against what was there before (WCAG 1.4.11), all the way round.
+ * reaches 3:1 against what was there before (WCAG 1.4.11), all the way round. A text field is the exception: it is
+ * typed into on the picture, on a phone too, so it shows a line under its words and no box.
  */
 
 let pageErrors: Error[];
@@ -18,10 +19,13 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
-const NO_RING = '*:focus-visible { outline: none !important; box-shadow: none !important; }';
+const NO_RING = '*:focus-visible { outline: none !important; box-shadow: none !important; border-color: transparent !important; }';
 
-/** How much of the focused control's edge the ring shows on: pixels at 3:1 or more, per pixel of its outline. */
-async function ringStrength(page: Page) {
+/**
+ * What the focus indicator changes around the focused control, in pixels at 3:1 or more: `ring` per pixel of its
+ * whole outline, `under` per pixel of its bottom edge, and `elsewhere`, the count above and beside it.
+ */
+async function focusStrength(page: Page) {
   const box = await page.evaluate(() => {
     document.activeElement!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const { left, top, right, bottom } = document.activeElement!.getBoundingClientRect();
@@ -53,22 +57,32 @@ async function ringStrength(page: Page) {
       // The band the ring can be in: eight pixels either side of the control's edge.
       const REACH = 8;
       let strong = 0;
+      let under = 0;
+      let elsewhere = 0;
       for (let y = Math.max(0, Math.floor(box.top - REACH)); y < Math.min(a.height, box.bottom + REACH); y++) {
         for (let x = Math.max(0, Math.floor(box.left - REACH)); x < Math.min(a.width, box.right + REACH); x++) {
           const inside = x >= box.left + REACH && x < box.right - REACH && y >= box.top + REACH && y < box.bottom - REACH;
           if (inside) continue;
           const i = (y * a.width + x) * 4;
           const [dark, light] = [luminance(a.data, i), luminance(b.data, i)].sort((m, n) => m - n);
-          if ((light! + 0.05) / (dark! + 0.05) >= 3) strong++;
+          if ((light! + 0.05) / (dark! + 0.05) < 3) continue;
+          strong++;
+          // The pixel row a fractional edge falls in counts as below it.
+          if (y >= Math.floor(box.bottom)) under++;
+          else elsewhere++;
         }
       }
-      return strong / (2 * (box.right - box.left + box.bottom - box.top));
+      return {
+        ring: strong / (2 * (box.right - box.left + box.bottom - box.top)),
+        under: under / (box.right - box.left),
+        elsewhere,
+      };
     },
     { ringed, bare, box },
   );
 }
 
-/** Tabs through the screen until every control on it has had the focus, and measures each one's ring. */
+/** Tabs through the screen until every control on it has had the focus, and measures what each one shows. */
 async function expectRings(page: Page, where: string) {
   // Safari moves between links and buttons with Option held.
   const tab = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -85,7 +99,8 @@ async function expectRings(page: Page, where: string) {
   expect(count, `${where}: controls on the screen`).toBeGreaterThan(0);
 
   const reached = new Set<string>();
-  const strengths: number[] = [];
+  const rings: number[] = [];
+  const lines: number[] = [];
   // Room for a lap round the browser's own stop and for what else takes the focus, a scroller for one.
   for (let i = 0; i < count * 2 + 8 && reached.size < count; i++) {
     await page.keyboard.press(tab);
@@ -93,25 +108,39 @@ async function expectRings(page: Page, where: string) {
       const element = document.activeElement!;
       // Not a stop of the keyboard's: the hidden file input keeps the focus the picker left on it.
       if (element === document.body || element.matches('[tabindex="-1"]')) return null;
-      const { outlineStyle, boxShadow } = getComputedStyle(element);
+      const { outlineStyle, outlineColor, boxShadow, borderBottomWidth } = getComputedStyle(element);
+      const outlined = outlineStyle !== 'none' && outlineColor !== 'rgba(0, 0, 0, 0)';
       return {
         id: element.getAttribute('data-focus'),
         name: `${element.tagName.toLowerCase()} «${(element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 16)}»`,
-        ring: outlineStyle !== 'none' || boxShadow !== 'none',
+        textField: element.matches('textarea'),
+        ring: outlined || boxShadow !== 'none',
+        line: boxShadow !== 'none' || parseFloat(borderBottomWidth) > 0,
+        outlined,
       };
     });
     // Unmarked: the framework's own, or a scrolling region the browser lets the keyboard into.
     if (!focused || (focused.id !== null && reached.has(focused.id))) continue;
-    expect.soft(focused.ring, `${where}: ${focused.name} has a ring`).toBe(true);
-    const strength = await ringStrength(page);
-    expect.soft(strength, `${where}: ${focused.name}, ring at 3:1 around it`).toBeGreaterThanOrEqual(1);
-    strengths.push(strength);
+    const strength = await focusStrength(page);
+    if (focused.textField) {
+      expect.soft(focused.line, `${where}: ${focused.name} has a line under it`).toBe(true);
+      expect.soft(focused.outlined, `${where}: ${focused.name} has no outline`).toBe(false);
+      expect.soft(strength.under, `${where}: ${focused.name}, line at 3:1 along its bottom`).toBeGreaterThanOrEqual(1);
+      expect.soft(strength.elsewhere, `${where}: ${focused.name}, nothing above or beside it`).toBe(0);
+      lines.push(strength.under);
+    } else {
+      expect.soft(focused.ring, `${where}: ${focused.name} has a ring`).toBe(true);
+      expect.soft(strength.ring, `${where}: ${focused.name}, ring at 3:1 around it`).toBeGreaterThanOrEqual(1);
+      rings.push(strength.ring);
+    }
     if (focused.id !== null) reached.add(focused.id);
   }
   expect(reached.size, `${where}: controls the keyboard reached`).toBe(count);
+  const weakest = (what: string, all: number[]) => (all.length ? `, weakest ${what} ${Math.min(...all).toFixed(2)}` : '');
   console.log(
-    `focus (${test.info().project.name}) ${where}: ${reached.size} controls, weakest ring ${Math.min(...strengths).toFixed(2)}`,
+    `focus (${test.info().project.name}) ${where}: ${reached.size} controls${weakest('ring', rings)}${weakest('line', lines)}`,
   );
+  return lines.length;
 }
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
@@ -143,8 +172,12 @@ test('the editor, its sheets, the failed alert, the done screen and a history ro
   await page.getByRole('button', { name: /張照片/ }).click();
   await expectRings(page, 'photo sheet');
   await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
-  await expectRings(page, 'caption');
+  expect(await expectRings(page, 'caption')).toBe(1);
   await page.getByRole('button', { name: '完成' }).last().click();
+  await page.getByRole('button', { name: '完成' }).last().click();
+
+  await page.getByRole('button', { name: '標題' }).click();
+  expect(await expectRings(page, 'title')).toBe(2);
   await page.getByRole('button', { name: '完成' }).last().click();
 
   await hold(page, 'error');
@@ -162,4 +195,14 @@ test('the editor, its sheets, the failed alert, the done screen and a history ro
   await page.getByRole('button', { name: '做新的' }).click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
   await expectRings(page, 'history');
+});
+
+// A white photo is the palest backdrop the text mode can have: it dims it, and no more.
+test('the text fields show their line over a white photo', async ({ page }) => {
+  await page.goto('/');
+  await pickPhotos(page, await makePhotos(page, SMALL.map((photo) => ({ ...photo, color: '#ffffff' }))));
+  await expect(make(page)).toBeEnabled();
+  await page.getByRole('button', { name: '暫停' }).click();
+  await page.getByRole('button', { name: '標題' }).click();
+  expect(await expectRings(page, 'title over white')).toBe(2);
 });

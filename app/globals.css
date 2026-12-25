@@ -89,6 +89,12 @@ section:lang(zh-Hans) {
   outline-offset: -4px;
   box-shadow: inset 0 0 0 6px var(--color-ink);
 }
+/* A text field is typed into on the picture, as in a story editor, and matches `:focus-visible` on every tap: an amber
+   line instead of the ring, on a dark edge for the palest photos. The outline still shows where colours are forced. */
+textarea:focus-visible {
+  outline-color: transparent;
+  box-shadow: 0 2px 0 var(--color-accent), 0 4px 0 var(--color-ink);
+}
 
 /* ---------- the dusk page: sky over a strip of ground ---------- */
 
