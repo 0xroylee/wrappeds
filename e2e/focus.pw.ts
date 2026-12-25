@@ -82,20 +82,23 @@ async function focusStrength(page: Page) {
   );
 }
 
-/** Tabs through the screen until every control on it has had the focus, and measures what each one shows. */
-async function expectRings(page: Page, where: string) {
+/**
+ * Tabs through the screen, or through `root` where a modal dialog keeps the keyboard, until every control there has
+ * had the focus, and measures what each one shows.
+ */
+async function expectRings(page: Page, where: string, root = 'body') {
   // Safari moves between links and buttons with Option held.
   const tab = test.info().project.name === 'webkit' ? 'Alt+Tab' : 'Tab';
   await settle(page);
-  const count = await page.evaluate(() => {
+  const count = await page.evaluate((root) => {
     for (const old of document.querySelectorAll('[data-focus]')) old.removeAttribute('data-focus');
-    const controls = [...document.querySelectorAll('a[href], button, input, textarea, select, [tabindex]')].filter(
+    const controls = [...document.querySelector(root)!.querySelectorAll('a[href], button, input, textarea, select, [tabindex]')].filter(
       (element) =>
         !element.matches(':disabled, [tabindex="-1"]') && !element.closest('[inert]') && element.checkVisibility({ visibilityProperty: true }),
     );
     controls.forEach((element, i) => element.setAttribute('data-focus', String(i)));
     return controls.length;
-  });
+  }, root);
   expect(count, `${where}: controls on the screen`).toBeGreaterThan(0);
 
   const reached = new Set<string>();
@@ -158,7 +161,7 @@ test('the home page shows the focus, on a phone and on a wide screen', async ({ 
   }
 });
 
-test('the editor, its sheets, the failed alert, the done screen and a history row show the focus', async ({ page }) => {
+test('the editor, its sheets, the alerts, the done screen and a history row show the focus', async ({ page }) => {
   test.setTimeout(400_000);
   await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   await installHolds(page);
@@ -174,7 +177,18 @@ test('the editor, its sheets, the failed alert, the done screen and a history ro
   await page.getByRole('button', { name: '第 1 張，寫一句話' }).click();
   expect(await expectRings(page, 'caption')).toBe(1);
   await page.getByRole('button', { name: '完成' }).last().click();
+  // With the offer to put a photo back, which stays for as long as it takes.
+  await hold(page, 'undo');
+  await page.getByRole('button', { name: '刪除第 6 張' }).click();
+  await expect(page.getByTestId('undo-bar')).toBeVisible();
+  await expectRings(page, 'photo sheet with the undo bar');
+  await page.getByRole('button', { name: '復原' }).click();
+  await hold(page, null);
   await page.getByRole('button', { name: '完成' }).last().click();
+
+  await page.getByRole('button', { name: '回首頁' }).click();
+  await expectRings(page, 'leave alert', '[role="alertdialog"]');
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
 
   await page.getByRole('button', { name: '標題' }).click();
   expect(await expectRings(page, 'title')).toBe(2);
@@ -195,6 +209,8 @@ test('the editor, its sheets, the failed alert, the done screen and a history ro
   await page.getByRole('button', { name: '做新的' }).click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
   await expectRings(page, 'history');
+  await page.getByRole('button', { name: /^刪除「/ }).click();
+  await expectRings(page, 'delete alert', '[role="alertdialog"]');
 });
 
 // A white photo is the palest backdrop the text mode can have: it dims it, and no more.

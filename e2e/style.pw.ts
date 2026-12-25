@@ -172,6 +172,9 @@ const templateNames = (locale: Locale) => {
   return [t.templateFlash, t.templatePolaroid, t.templateFilm, t.templateGrid, t.templateMonths];
 };
 
+/** An alert's question and what follows from it, each on a line of its own. */
+const sentences = (text: string) => text.split(/(?<=？)/);
+
 /** The play marks are solid, every other icon is an outline. */
 async function expectIcons(page: Page) {
   const icons = await page.locator('svg[data-icon]').evaluateAll((svgs) =>
@@ -271,6 +274,7 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   const t = dictionaries['zh-Hant'];
   // On the iPhone project this sheet would cover the home page after the first video. It is checked at the end.
   await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  await installHolds(page);
   await page.goto('/');
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
@@ -286,7 +290,31 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   await atEverySize(page, (_w, _h, where) =>
     expectReadable(page, `photo sheet ${where}`, [t.photos, '6 張', t.sheetHint, t.sheetDone, t.addPhotos], '[role="dialog"]'),
   );
+  // The offer to put a photo back, held so that it outlasts the walk.
+  await hold(page, 'undo');
+  await page.getByRole('button', { name: '刪除第 6 張' }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `undo bar ${where}`, [t.photoRemoved, t.undo], '[data-testid="undo-bar"]'),
+  );
+  await page.getByRole('button', { name: t.undo }).click();
+  await hold(page, null);
   await page.getByRole('button', { name: t.sheetDone }).click();
+
+  await page.getByRole('button', { name: t.closeEditor }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `leave alert ${where}`, [...sentences(t.confirmDiscard), t.cancel, t.closeEditor], '[role="alertdialog"]'),
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: t.cancel }).click();
+
+  // As an iPhone would have it: a share sheet, and the line that says what to choose in it.
+  await page.evaluate(() => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
+    const agent = navigator.userAgent;
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => (window as { __agent?: string }).__agent ?? agent });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
+    Object.assign(window, { __agent: iphone });
+  });
 
   await make(page).click();
   await expect(page.getByRole('heading', { name: t.videoReady })).toBeVisible({ timeout: 90_000 });
@@ -294,8 +322,11 @@ test('the editor, the photo sheet, the done screen and the history stay readable
   await expect(page.getByRole('button', { name: t.play })).toBeVisible();
   await expectIcons(page);
   await atEverySize(page, (_w, _h, where) =>
-    expectReadable(page, `done ${where}`, [t.backToEdit, t.startOver, t.videoReady, '720p', t.downloadFile, t.musicTip]),
+    expectReadable(page, `done ${where}`, [
+      t.backToEdit, t.startOver, t.videoReady, '720p', t.saveToAlbum, t.saveVideoHint, t.downloadFile, t.musicTip,
+    ]),
   );
+  await page.evaluate(() => Object.assign(window, { __agent: undefined }));
 
   await page.getByRole('button', { name: t.startOver }).click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
@@ -306,6 +337,12 @@ test('the editor, the photo sheet, the done screen and the history stay readable
       t.historyHeading, '最多保留 10 支', t.videoTitle, '快閃', t.historyLimits, ...howTo, t.pickFromAlbum, t.licensesLink,
     ]),
   );
+
+  await page.getByRole('button', { name: /^刪除「/ }).click();
+  await atEverySize(page, (_w, _h, where) =>
+    expectReadable(page, `delete alert ${where}`, [...sentences(t.historyDeleteConfirm), t.cancel, t.delete], '[role="alertdialog"]'),
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: t.cancel }).click();
 
   if (howTo.length === 0) return;
   await page.getByRole('button', { name: t.historyHowToAdd }).click();
@@ -323,6 +360,26 @@ for (const [path, words] of [
     test.setTimeout(300_000);
     await page.goto(path);
     await atEverySize(page, (_w, _h, where) => expectReadable(page, `${path} ${where}`, words));
+  });
+}
+
+for (const locale of LOCALES) {
+  test(`the ${locale} home page stays readable with the backdrop under its pick button`, async ({ page }) => {
+    const t = dictionaries[locale];
+    await page.goto(LOCALE_PATH[locale]);
+    await expect(page.getByRole('button', { name: t.pickFromAlbum })).toBeEnabled();
+    // Low windows, where the page's words reach under the button.
+    for (const [width, height] of [
+      [360, 520],
+      [375, 500],
+      [320, 480],
+      [720, 450],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => scrollTo(0, 0));
+      await expect(page.getByTestId('pick-backdrop'), `${width}×${height}`).toBeVisible();
+      await expectReadable(page, `backdrop ${width}×${height}`, [t.headlineBefore.trim(), t.free, t.pickFromAlbum]);
+    }
   });
 }
 
