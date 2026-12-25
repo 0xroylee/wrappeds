@@ -191,7 +191,7 @@ export default function PhotoSheet({
           <h2 className="text-[17px] font-extrabold">
             {t.photos}
             <span className="ml-1.5 text-[15px] font-normal text-cream/86 tabular-nums">
-              {fill(t.photosCount, photos.length)}
+              {fill(t.sheetCount, photos.length)}
             </span>
           </h2>
           <button type="button" onClick={onClose} className="h-11 rounded-xl px-2 text-base font-bold hover:bg-cream/12">

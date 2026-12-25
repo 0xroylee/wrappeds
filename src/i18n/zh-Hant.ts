@@ -43,6 +43,8 @@ export const zhHant = {
 
   photos: '照片',
   photosCount: '{n} 張',
+  // Beside the word «Photos», which already says what is counted.
+  sheetCount: '{n} 張',
   photoCount: '{n} 張照片',
   length: `約 {n} 秒 · ${EXPORT_SIZE.width}p`,
   atLeast: `至少要 ${MIN_PHOTOS} 張`,
@@ -143,6 +145,13 @@ export const zhHant = {
   privacyHeading: '隱私',
   privacyBody: '照片不會離開你的裝置。我們用 Google Analytics 了解網站的瀏覽情況（會使用 Cookie），並記錄成功匯出影片的次數。',
   mediabunnySource: '本站使用 Mediabunny 製作影片檔，原始碼在這裡取得：',
+
+  // The site's own source code, on the home page and the licences page.
+  sourceLink: '原始碼',
+  sourcePublic: '這個網站的程式碼公開在 GitHub：',
+  sourceTermsBefore: '非商業用途可以依照 ',
+  sourceTermsAfter: ' 免費使用、修改和分享。',
+  sourceOthers: '本頁列出的字型和函式庫，仍依它們各自的授權。',
 
   // History.
   historyHeading: '我做過的影片',

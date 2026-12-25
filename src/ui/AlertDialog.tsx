@@ -24,7 +24,7 @@ export default function AlertDialog({
   onCancel,
   children,
 }: {
-  /** A question with what follows from it, «…？…», is shown as two lines: the question, then the body. */
+  /** A question with what follows from it, «…？…» or «…? …», is shown as two lines: the question, then the body. */
   title: string;
   body?: string;
   /**
@@ -40,9 +40,9 @@ export default function AlertDialog({
   const back = useRef(home);
   back.current = home;
   const id = useId();
-  const asked = title.indexOf('？') + 1;
+  const asked = title.search(/[？?]/) + 1;
   const heading = asked ? title.slice(0, asked) : title;
-  const detail = body ?? (asked ? title.slice(asked) : '');
+  const detail = body ?? (asked ? title.slice(asked).trimStart() : '');
   useEffect(() => {
     dialog.current!.showModal();
     question.current!.focus();

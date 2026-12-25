@@ -70,9 +70,14 @@ section:lang(zh-Hans) {
 :lang(zh-Hans) {
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
 }
+/* No Chinese face first: it sets an English apostrophe or quote as wide as an ideograph. */
+:lang(en) {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+}
 
 @layer base {
-  [lang='zh-Hans'] {
+  [lang='zh-Hans'],
+  [lang='en'] {
     font-family: var(--font-sans);
   }
   html {

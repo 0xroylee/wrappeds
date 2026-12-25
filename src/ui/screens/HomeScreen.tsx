@@ -14,6 +14,7 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
   const options = [
     { id: 'zh-Hant', href: '/', label: '繁' },
     { id: 'zh-Hans', href: '/zh-cn', label: '简' },
+    { id: 'en', href: '/en', label: 'EN' },
   ] as const;
   return (
     <nav aria-label={t.language} className="flex rounded-full border border-cream/32 bg-[rgb(10_30_30/0.25)] p-0.75">
@@ -222,7 +223,7 @@ export default function HomeScreen({
         className="mt-3 grid grid-cols-3 text-sm leading-4.5 tabular-nums tall:mt-5 tablet-tall:mt-10 tablet-tall:text-base desk:order-2 desk:mt-7.5 desk:flex desk:justify-center desk:gap-3.5 desk:text-[15px] short-desk:mt-4"
       >
         {steps.map(([icon, label]) => (
-          <li key={icon} className="step flex flex-col items-center gap-1.5 desk:flex-row desk:gap-2">
+          <li key={icon} className="step flex flex-col items-center gap-1.5 px-1 text-center desk:flex-row desk:gap-2">
             <StepIcon name={icon} />
             {label}
           </li>
