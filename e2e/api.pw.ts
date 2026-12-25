@@ -65,7 +65,7 @@ test('refuses anything that is not the payload', async ({ request }) => {
       { n: 12.5 },
       { n: '12' },
       { res: 1080 },
-      { loc: 'en' },
+      { loc: 'fr' },
       { name: 'me' },
       { extra: null },
     ].map((change) => JSON.stringify({ ...VALID, ...change })),
