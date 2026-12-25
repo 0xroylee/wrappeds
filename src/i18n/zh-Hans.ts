@@ -26,6 +26,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   stepPreview: '马上看到成品',
   stepSave: '存进相册',
   pickFromAlbum: '从相册选照片',
+  // What a template's card does, for those who cannot see it.
+  cardPick: '用{name}模板选照片',
 
   cancel: '取消',
   preparingTitle: '准备照片',

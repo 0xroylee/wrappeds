@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BRAND, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
+import type { TemplateId } from '../../templates/contract';
 import { templates } from '../../templates/registry';
 import DuskPage, { Art, DESK } from '../Dusk';
 import Icon from '../Icon';
@@ -51,7 +52,8 @@ export default function HomeScreen({
   t: Dictionary;
   locale: Locale;
   ready: boolean;
-  onPick: () => void;
+  /** With a template where a card was tapped. */
+  onPick: (templateId?: TemplateId) => void;
   /** The videos made before. With any, their list takes the place of the introduction. */
   history: ReactNode;
   notice: string | null;
@@ -147,21 +149,31 @@ export default function HomeScreen({
       </div>
       <ul
         hidden={!!history}
-        className={`focus-inset mt-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-1 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
+        className={`focus-inset mt-1 -mb-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
       >
         {Object.values(templates).map(({ id, durationFor }, i) => (
           <li key={id} data-testid="template-card" className="template-card shrink-0">
-            <div className="template-thumb">
-              <div aria-hidden="true" className="size-full rounded-[5px]">
-                <TemplateArt kind={id} t={t} lazy={i > 2} />
-              </div>
-              <Art name="corners" width={128} height={180} lazy={false} className="corners" />
-              <span className="absolute top-1.75 right-1.75 flex h-5 items-center gap-0.75 rounded-full bg-[rgb(18_16_26/0.72)] pr-1.75 pl-1.5 text-[11.5px] font-semibold tabular-nums">
-                <Icon name="play" filled className="size-2" />
-                {clock(durationFor(SAMPLE_PHOTOS))}
+            {/* Opens the picker, and the editor then starts with this template. */}
+            <button
+              type="button"
+              disabled={!ready}
+              aria-label={t.cardPick.replace('{name}', templateName(t, id))}
+              onClick={() => onPick(id)}
+              className="block w-full rounded-lg ease-out motion-safe:transition-[translate,scale] motion-safe:duration-150 enabled:hover:-translate-y-1 motion-safe:enabled:active:scale-[0.96]"
+            >
+              <span className="template-thumb block">
+                <span aria-hidden="true" className="block size-full rounded-[5px]">
+                  <TemplateArt kind={id} t={t} lazy={i > 2} />
+                </span>
+                <Art name="corners" width={128} height={180} lazy={false} className="corners" />
+                <span className="absolute top-1.75 right-1.75 flex h-5 items-center rounded-full bg-[rgb(18_16_26/0.72)] px-1.75 text-[11.5px] font-semibold tabular-nums">
+                  {clock(durationFor(SAMPLE_PHOTOS))}
+                </span>
               </span>
-            </div>
-            <p className="mt-2.25 font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">{templateName(t, id)}</p>
+              <span className="card-name mt-2.25 block font-hand text-base desk:[text-shadow:0_1px_3px_rgb(20_10_40/0.9)]">
+                {templateName(t, id)}
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -187,8 +199,8 @@ export default function HomeScreen({
         <button
           type="button"
           disabled={!ready}
-          onClick={onPick}
-          className="flex h-14 min-w-63 items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
+          onClick={() => onPick()}
+          className="relative flex h-14 min-w-63 scroll-mb-[-5rem] items-center justify-center gap-2.25 rounded-2xl bg-cream px-7 text-[17px] font-semibold tracking-[0.02em] text-ink shadow-[0_12px_26px_rgb(50_20_45/0.38),inset_0_-2px_0_rgb(60_40_20/0.08)] transition-transform enabled:hover:bg-cream-hi active:scale-[0.96] desk:h-14.5 desk:min-w-65 desk:text-lg"
         >
           <Icon name="image" className="size-5.25" />
           {t.pickFromAlbum}

@@ -48,7 +48,8 @@ export type EditorState = {
 };
 
 export type Action =
-  | { type: 'ingestStarted'; total: number; seed: number }
+  /** `templateId` is set where the picker was opened for one template; otherwise the chosen one stays. */
+  | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'textSet'; title: string; subtitle: string }
@@ -97,6 +98,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return {
         ...state,
         phase: 'preparing',
+        templateId: action.templateId ?? state.templateId,
         removed: null,
         // Kept while adding more, so the video does not reshuffle.
         seed: state.photos.length > 0 ? state.seed : action.seed,

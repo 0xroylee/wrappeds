@@ -25,6 +25,8 @@ export const zhHant = {
   stepPreview: '馬上看到成品',
   stepSave: '存進相簿',
   pickFromAlbum: '從相簿選照片',
+  // What a template's card does, for those who cannot see it.
+  cardPick: '用{name}模板選照片',
 
   cancel: '取消',
   preparingTitle: '準備照片',

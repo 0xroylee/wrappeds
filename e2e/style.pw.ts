@@ -189,7 +189,7 @@ const flowerGap = (page: Page) =>
   page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect();
     const list = document.querySelector('[data-testid="template-card"]')!.parentElement!;
-    const row = [document.querySelector('h2')!.parentElement!, list, ...list.querySelectorAll('.corners, p')].map(box);
+    const row = [document.querySelector('h2')!.parentElement!, list, ...list.querySelectorAll('.corners, .card-name')].map(box);
     return Math.min(
       Math.min(...row.map((part) => part.left)) - box(document.querySelector('.meadow .left')!).right,
       box(document.querySelector('.meadow .right')!).left - Math.max(...row.map((part) => part.right)),

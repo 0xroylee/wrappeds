@@ -9,6 +9,7 @@ import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
+import type { TemplateId } from '../templates/contract';
 import { templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW } from './AlertDialog';
 import { buildScene, initialState, reducer } from './editor-state';
@@ -34,6 +35,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [titleOpen, setTitleOpen] = useState(false);
   /** The close button, while the question it asks is up. */
   const [leaving, setLeaving] = useState<HTMLElement | null>(null);
+  /** The template of the card the picker was opened from. */
+  const wanted = useRef<TemplateId>(undefined);
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
@@ -85,7 +88,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
     };
   }, []);
 
-  const pick = () => input.current?.click();
+  function openPicker(templateId?: TemplateId) {
+    wanted.current = templateId;
+    input.current?.click();
+  }
+  const pick = () => openPicker();
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
   const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
 
@@ -102,7 +109,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const existingCount = state.photos.length;
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
-    dispatch({ type: 'ingestStarted', total: Math.min(files.length, MAX_PHOTOS - existingCount), seed: seed! });
+    const total = Math.min(files.length, MAX_PHOTOS - existingCount);
+    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId: wanted.current });
     try {
       const { failed, truncated } = await ingestFiles(files, {
         existingCount,
@@ -242,7 +250,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               locale={locale}
               ready={ready}
-              onPick={pick}
+              onPick={openPicker}
               history={
                 history.projects.length > 0 && (
                   <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
