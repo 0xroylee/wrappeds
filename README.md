@@ -1,0 +1,111 @@
+# Wrappeds
+
+[繁體中文](README.zh-TW.md)
+
+Wrappeds turns 6 to 30 of your photos into a short vertical video about your year. The video is made on your phone, and your photos are not uploaded.
+
+**Open it: [wrappeds.com](https://wrappeds.com)** (free, no account)
+
+<img src="docs/readme/en-videos.webp" width="720" alt="Three frames from videos made with Wrappeds">
+
+<sub>The example photos in this page are from Unsplash.</sub>
+
+## How to make a video
+
+1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. The buttons 繁 / 简 / EN at the top change the language.
+
+2. **Pick a look.** Tap one of the five pictures, or tap **Choose photos** to start with the first look. You can change the look later.
+
+   <img src="docs/readme/en-home.webp" width="260" alt="The home page with the looks and the Choose photos button">
+
+3. **Choose 6 to 30 photos** in your phone's photo picker. If you choose more than 30, the first 30 are kept.
+
+4. **Change what you like.**
+   - Tap a round picture at the bottom to try another look.
+   - Tap the four squares to see your photos. Hold a photo and drag it to change the order. Tap × to remove one.
+   - Tap **Aa** to change the title and the line under it.
+   - Tap **+** to add more photos.
+
+   <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and the five looks"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
+
+5. **Tap Make video.** Keep the screen on and stay on the page until it finishes.
+
+   <img src="docs/readme/en-making.webp" width="260" alt="The progress of the video being made">
+
+6. **Save it.** Tap **Save to Photos**, or **Download video file**.
+
+   <img src="docs/readme/en-done.webp" width="260" alt="The finished video with the save buttons">
+
+## The five looks
+
+<img src="docs/readme/en-looks.webp" width="720" alt="One frame of each look: Nest, Pairs, Pile, New Year, Stickers">
+
+From left to right:
+
+- **Nest.** The view steps back again and again: each photo turns out to sit inside the next one. No words. 10 to 20 seconds, longer with more photos.
+- **Pairs.** A white page with a place for every two months. Photos flash past and one stays in each place. Shows your title, subtitle and a thank-you line. 10 seconds.
+- **Pile.** Small photos appear and disappear in a spiral, then large ones pile up. No words. 10 to 12.5 seconds.
+- **New Year.** Full-screen photos change quickly while 2026 rolls over to 2027. Shows your title and subtitle. 10 seconds.
+- **Stickers.** Photos pop up one after another in the middle of another photo. Your title and subtitle sit at the two sides. A photo with a transparent background is used as a cut-out sticker. 10 seconds.
+
+## Saving and sharing
+
+The video is an MP4 file, 720 × 1280 (upright, 9:16), with no sound. It has a small "wrappeds.com" in the bottom right corner.
+
+**iPhone and iPad.** Tap **Save to Photos**. In the menu that opens, choose **Save Video**. If that does not work, tap **Download video file**.
+
+**Android.** Tap **Save to Photos** if you see it, and pick where to put the video in the menu that opens. Or tap **Download video file**. What the menu offers depends on your phone.
+
+**Opened from Threads, Instagram or another app?** A link you tap inside an app usually opens in that app's own browser, where saving may not work. The page shows a note about this in Threads, Instagram, Facebook, LINE, WeChat, Xiaohongshu and TikTok.
+
+- Best: before you start, tap ⋯ at the top right and choose to open the page in your browser. Or tap **Copy link** and paste it into Safari or Chrome. In LINE there is also an **Open in browser** button.
+- A video you already made does not move to the other browser. You need to choose your photos again there.
+
+**Music.** The video has no sound. Add a song when you post it on Instagram or Threads.
+
+## Your photos
+
+- **Your photos stay on your phone.** The page reads them and makes the video inside your browser. They are not sent to us or to anyone else.
+- **History.** The page keeps your last 10 videos under **My videos**: your settings and smaller copies of the photos, not the video file. They are stored only in this browser on this device. Tap the bin to delete one. Safari clears them after 7 days without a visit, unless you add the site to your Home Screen.
+- **What the site counts.** Each time a video is made, the page sends four things: which look, how many photos, the video size and the language. No photos and no text you typed.
+- **Google Analytics.** On wrappeds.com, the site uses Google Analytics to see how it is visited. It uses cookies.
+
+## Questions
+
+**Is it free?** Yes.
+
+**Do I need an account?** No.
+
+**Does it use AI?** No. Ordinary code draws the video from your photos, in the order you put them.
+
+**Which phones and browsers work?**
+
+- iPhone and iPad: Safari, iOS 16.4 or later
+- Android: Chrome 111 or later
+- Computer: Chrome 111 or later, or Firefox 130 or later
+
+If your browser cannot make the video, the page says so before you choose any photos.
+
+**Why 720p?** It is the one size the site makes. It asks less of a phone than 1080p does.
+
+**How many photos?** At least 6, at most 30.
+
+## Licence
+
+You may use, change and share this code for free for noncommercial purposes, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). For commercial use, [open an issue on GitHub](https://github.com/0xroylee/wrappeds/issues) to ask first.
+
+The fonts and libraries keep their own licences. They are listed on the site's [Licenses and privacy](https://wrappeds.com/en/licenses) page.
+
+## For developers
+
+Next.js 16 (static export), React 19, Tailwind CSS 4 and Bun. Templates draw on a canvas, and the MP4 is encoded in the browser with WebCodecs and Mediabunny. A small Cloudflare Worker serves `/api/count`.
+
+```sh
+bun install
+bun run dev                              # local development
+bunx playwright install chromium webkit  # once, before the tests
+bun run verify                           # typecheck, build and end-to-end tests
+```
+
+- Deploying: [docs/deploy.md](docs/deploy.md).
+- Fonts: the web fonts hold only the characters the site prints. After you change a text in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>`. A test fails if a character is missing.
