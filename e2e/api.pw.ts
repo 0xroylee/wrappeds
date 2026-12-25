@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 
 /** The real Worker and asset rules, as `wrangler dev` serves them. */
@@ -26,6 +27,29 @@ test('refuses a body over 512 bytes', async ({ request }) => {
   expect(await count(request, padded(513))).toBe(413);
 });
 
+/**
+ * Posts with no declared length, one chunk at a time, and gives the status. With `end` false the body is never
+ * finished, so only a server that stops at its limit can answer.
+ */
+const chunked = (baseURL: string, chunks: string[], end: boolean) =>
+  new Promise<number>((resolve, reject) => {
+    const request = httpRequest(new URL('/api/count', baseURL), { method: 'POST' }, (response) => {
+      resolve(response.statusCode!);
+      request.destroy();
+    });
+    request.on('error', reject);
+    for (const chunk of chunks) request.write(chunk);
+    if (end) request.end();
+  });
+
+test('counts a chunked body by what arrives, and stops at the limit', async ({ baseURL }) => {
+  test.setTimeout(20_000);
+  const body = JSON.stringify(VALID);
+  expect(await chunked(baseURL!, [body.slice(0, 10), body.slice(10)], true)).toBe(204);
+  expect(await chunked(baseURL!, [body, ' '.repeat(600)], true)).toBe(413);
+  expect(await chunked(baseURL!, [body, ' '.repeat(600)], false)).toBe(413);
+});
+
 test('refuses anything that is not the payload', async ({ request }) => {
   const bad = [
     '',
@@ -42,6 +66,8 @@ test('refuses anything that is not the payload', async ({ request }) => {
       { n: '12' },
       { res: 1080 },
       { loc: 'en' },
+      { name: 'me' },
+      { extra: null },
     ].map((change) => JSON.stringify({ ...VALID, ...change })),
   ];
   for (const body of bad) expect(await count(request, body), body).toBe(400);

@@ -1,3 +1,5 @@
+import type { EXPORT_SIZE } from './export-size';
+
 /** What one successful export reports, shared by the page and the Worker. No DOM types: the Worker reads this. */
 export const COUNT_PATH = '/api/count';
 export const TEMPLATE_IDS = ['flash', 'polaroid', 'film', 'grid', 'months'] as const;
@@ -8,6 +10,6 @@ export type CountPayload = {
   tpl: (typeof TEMPLATE_IDS)[number];
   /** Photos in the video. */
   n: number;
-  res: 720;
+  res: typeof EXPORT_SIZE.width;
   loc: (typeof LOCALES)[number];
 };
