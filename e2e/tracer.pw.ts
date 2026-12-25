@@ -20,7 +20,7 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
   const downloading = page.waitForEvent('download');
   await link.click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe('lifewrapped-2026.mp4');
+  expect(download.suggestedFilename()).toBe('wrappeds-2026.mp4');
   const file = testInfo.outputPath('video.mp4');
   await download.saveAs(file);
   const bytes = await readFile(file);
