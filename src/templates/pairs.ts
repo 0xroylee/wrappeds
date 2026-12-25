@@ -5,12 +5,15 @@ import { coverPhoto, fitText } from './shared/draw';
 // A white page with six places, one for every two months. The photos of a pair of months flash past, each
 // smaller than the one before, and the last settles in its place. Its length does not depend on the number of photos.
 const INTRO = 20;
-const PAIR = 44;
+const PAIR = 48;
 const OUTRO = 46;
 const TOTAL = INTRO + 6 * PAIR + OUTRO;
-/** Photos flashed for one pair of months, and how long each stays. */
-const FLASHES = 10;
-const HOLD = 3;
+/**
+ * Photos flashed for one pair of months, and how long each stays. Five frames is six changes a second, large on
+ * the screen: the most that stays within three flashes a second (WCAG 2.3.1).
+ */
+const FLASHES = 7;
+const HOLD = 5;
 const PLACE = { width: 420, height: 315, left: [75, 585], top: [470, 970, 1470] } as const;
 const INK = '#26221e';
 

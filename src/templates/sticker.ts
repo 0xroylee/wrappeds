@@ -5,35 +5,35 @@ import { coverPhoto, displayFont, noteCard, placed, sized, fitText } from './sha
 
 // A postcard: a photo fills the screen and moves a little, as a hand-held shot does, while stickers change in
 // the middle, a few to each photo. A photo with transparent parts is a sticker as it is; any other gets a white edge.
+// Photos that are not behind are the stickers. With too few of those left, every photo takes a turn in front too.
 const OUTRO = 40;
 /** Frames a sticker stays, and stickers to one background. */
 const STAY = 8;
 const RUN = 6;
-/** With fewer cut-outs than this, every photo takes a turn as a sticker. */
-const FEW = 3;
 const BOX = { cutout: 600, photo: 500, edge: 18 };
 const MIDDLE = 940;
 
 const frames = (n: number) => pacedFrames(n, 6);
 
-function castOf(scene: Scene) {
-  const cutouts = scene.photos.filter((photo) => photo.cutout);
-  return {
-    stickers: cutouts.length >= FEW ? cutouts : scene.photos,
-    grounds: scene.photos.filter((photo) => !photo.cutout),
-  };
-}
-
 /** The background and the sticker at `frame`. No sticker once the thanks is up. */
 function momentAt(frame: number, scene: Scene) {
-  const { stickers, grounds } = castOf(scene);
   const turns = Math.floor((frames(scene.photos.length) - OUTRO) / STAY);
   const turn = Math.min(turns - 1, Math.floor(frame / STAY));
   const runs = Math.ceil(turns / RUN);
-  const ground: ScenePhoto | null = grounds[Math.floor((Math.floor(turn / RUN) * grounds.length) / runs)] ?? null;
-  // The photo behind is not also the sticker in front of it.
-  const others = stickers.length > 1 ? stickers.filter((photo) => photo !== ground) : stickers;
-  return { ground, sticker: frame < turns * STAY ? others[turn % others.length]! : null, turn, thanks: frame - turns * STAY };
+  // A cut-out is never behind. The photos behind are spread evenly over the others, in order.
+  const plain = scene.photos.filter((photo) => !photo.cutout);
+  const groundOf = (at: number): ScenePhoto | null => plain[Math.floor((Math.floor(at / RUN) * plain.length) / runs)] ?? null;
+  const behind = new Set(Array.from({ length: runs }, (_, run) => groundOf(run * RUN)));
+  const front = scene.photos.filter((photo) => !behind.has(photo));
+  const stickers = front.length >= RUN ? front : scene.photos;
+  // One step along the stickers each turn, and one more past the photo that is behind just then.
+  let next = -1;
+  for (let at = 0; at <= turn; at++) {
+    next++;
+    if (stickers.length > 1 && stickers[next % stickers.length] === groundOf(at)) next++;
+  }
+  const ground = groundOf(turn);
+  return { ground, sticker: frame < turns * STAY ? stickers[next % stickers.length]! : null, turn, thanks: frame - turns * STAY };
 }
 
 export const sticker: Template = {

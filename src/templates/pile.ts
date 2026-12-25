@@ -81,7 +81,8 @@ function pageAt(frame: number, scene: Scene) {
         ? Math.floor((since * bloom.length) / out) + 1
         : since < out + rest
           ? bloom.length
-          : bloom.length - 1 - Math.floor(((since - out - rest) * bloom.length) / back);
+          : // Down to the first one, which the pile then replaces: the page is never empty.
+            Math.max(1, bloom.length - 1 - Math.floor(((since - out - rest) * bloom.length) / back));
     return { shown: bloom.slice(0, count), thanks: -1 };
   }
   const pile = pileOf(scene);

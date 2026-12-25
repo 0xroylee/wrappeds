@@ -15,7 +15,7 @@ const TEMPLATES = [
   { id: 'months', name: '十二個月', frames: 468, plain: [0, 1, 2], look: [20, 210, 450] },
   // The last photo has shrunk onto the dark thanks card by the end; before that a photo fills the frame.
   { id: 'nest', name: '畫中畫', frames: 325, plain: [2], look: [10, 160, 318] },
-  { id: 'pairs', name: '雙月格', frames: 330, plain: [0, 1, 2], look: [60, 150, 320] },
+  { id: 'pairs', name: '雙月格', frames: 354, plain: [0, 1, 2], look: [70, 160, 340] },
   // The pile covers the page, corners included.
   { id: 'pile', name: '照片堆', frames: 310, plain: [0, 1], look: [10, 80, 300] },
   // A photo fills the frame all the way through; the fixtures are flat at the corners.
@@ -94,10 +94,11 @@ for (const { id, name, frames, plain, look } of TEMPLATES) {
 
 test('sticker: a photo with transparent parts is a sticker as it is, in the video too', async ({ page }) => {
   await page.goto('/');
-  const jpegs = (await makePhotos(page)).slice(0, 5);
+  // Six plain photos, which all go behind, and six cut-outs, which are then the stickers.
+  const jpegs = await makeMany(page, 6);
   const cutouts = await makePhotos(
     page,
-    ['#1e8449', '#b9770e', '#1f618d'].map((color) => ({ width: 900, height: 900, color, png: true })),
+    ['#1e8449', '#b9770e', '#1f618d', '#7d3c98', '#117a65', '#b03a2e'].map((color) => ({ width: 900, height: 900, color, png: true })),
   );
   await pickPhotos(page, [...jpegs, ...cutouts.map((file, i) => ({ ...file, name: `cutout-${i + 1}.png` }))]);
   await page.getByRole('button', { name: '貼紙', exact: true }).click();

@@ -435,8 +435,8 @@ test('lasts 10 to 20 seconds in every template at 6 and at 30 photos', async ({ 
   await pickPhotos(page, files.slice(6), '加照片');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
-  expect(six).toEqual([10, 10, 10, 10, 16]);
-  expect(thirty).toEqual([16, 18, 20, 16, 16]);
+  expect(six).toEqual([10, 10, 10, 10, 16, 10, 12, 10, 10, 10]);
+  expect(thirty).toEqual([16, 18, 20, 16, 16, 20, 12, 14, 10, 15]);
   for (const value of [...six, ...thirty]) {
     expect(value).toBeGreaterThanOrEqual(10);
     expect(value).toBeLessThanOrEqual(20);

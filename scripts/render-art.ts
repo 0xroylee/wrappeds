@@ -18,6 +18,8 @@ mkdirSync(out, { recursive: true });
 const QUALITY: Record<string, number> = {
   logo: 90, check: 90, ring: 85, grain: 40,
   'desk-meadow-left': 48, 'desk-meadow-right': 48, 'desk-grass': 48,
+  // Whole-card scenes: heavier than the other template drawings at the same quality.
+  'tpl-nest': 40, 'tpl-pile': 44, 'tpl-sticker': 44,
 };
 // Low alpha quality shows a soft glow as rings.
 const SMOOTH_ALPHA = ['moon', 'desk-moon'];

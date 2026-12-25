@@ -40,8 +40,8 @@ export const rollover: Template = {
     const { width, height } = STAGE;
     const family = displayFont(scene);
     const { photo, cut } = photoAt(frame, scene);
-    // A still photo drifts a little for as long as it is up.
-    const since = frame - Math.ceil(cut * CUT);
+    // A still photo drifts a little when it comes up. The last one does so once, then rests.
+    const since = frame - Math.ceil(Math.min(cut, cuts - REST) * CUT);
     coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height, 1.07 - 0.005 * Math.min(since, 8));
     ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
     ctx.fillRect(0, 0, width, height);
@@ -61,21 +61,28 @@ export const rollover: Template = {
       ctx.fillText(text, x, y);
     };
 
-    fitText(ctx, '365 / 365', left + 4 * scale, middle - size * 0.62, { size: 58 * scale, family, color: '#fff', maxWidth: 600, align: 'left' });
-    fitText(ctx, scene.subtitle, left + 4 * scale, middle + size * 0.6, {
-      size: 50 * scale,
+    ctx.font = `400 ${size}px ${family}`;
+    const stays = year ? ctx.measureText(year.stays).width : 900;
+    // The two small lines keep to the digits that stay, clear of the ones that roll past above and below.
+    // With no room there, they wait until the roll is over.
+    const room = stays >= 200 ? stays - 12 : 900;
+    ctx.globalAlpha = stays >= 200 ? 1 : Math.min(1, Math.max(0, (frame - ROLLED) / 10));
+    fitText(ctx, '365 / 365', left + 4, middle - size * 0.62, { size: 58, family, color: '#fff', maxWidth: room, align: 'left' });
+    fitText(ctx, scene.subtitle, left + 4, middle + size * 0.6, {
+      size: 50,
       weight: 700,
       family,
       color: '#fff',
-      maxWidth: 900,
+      maxWidth: room,
       align: 'left',
     });
+    ctx.globalAlpha = 1;
     if (!year) {
       word(scene.title, left, middle);
       return;
     }
     word(year.stays, left, middle);
-    const at = left + ctx.measureText(year.stays).width;
+    const at = left + stays;
     // The old digits climb a line while the new ones come up from the line below. Nothing hides them on the way.
     const rolled = Math.min(1, frame / ROLLED);
     const line = size * 0.92;
