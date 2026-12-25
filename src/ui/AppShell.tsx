@@ -14,12 +14,14 @@ import DoneScreen from './screens/DoneScreen';
 import EditorScreen from './screens/EditorScreen';
 import FailedAlert from './screens/FailedAlert';
 import HomeScreenSheet from './HomeScreenSheet';
+import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
 import PhotoSheet from './screens/PhotoSheet';
 import PreparingScreen from './screens/PreparingScreen';
 import { CaptionMode, TitleMode } from './screens/TextMode';
 import UnsupportedScreen from './screens/UnsupportedScreen';
 import Toasts from './Toasts';
+import { useHistory } from './use-history';
 
 export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
@@ -31,11 +33,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const input = useRef<HTMLInputElement>(null);
   const reading = useRef<AbortController | null>(null);
   const exporting = useRef<AbortController | null>(null);
+  const history = useHistory(state.phase === 'home');
   const url = state.result?.url;
   const { templateId, title, subtitle, photos, seed } = state;
+  const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
-    () => buildScene({ templateId, title, subtitle, photos, seed }, locale),
-    [templateId, title, subtitle, photos, seed, locale],
+    () => buildScene({ templateId, title, subtitle, photos, seed }, videoLocale),
+    [templateId, title, subtitle, photos, seed, videoLocale],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
 
@@ -141,7 +145,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
       if (controller.signal.aborted) return;
       if (outcome.kind === 'ok') {
         const result = { blob: outcome.blob, url: URL.createObjectURL(outcome.blob), seconds: outcome.durationSec };
-        dispatch({ type: 'exportSucceeded', result });
+        const projectId = state.projectId ?? crypto.randomUUID();
+        dispatch({ type: 'exportSucceeded', result, projectId });
+        // Not awaited, and after the video is on screen: a full or broken store cannot cost the user the video.
+        history.save(state, projectId, videoLocale);
       } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported' });
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -166,6 +173,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
   function startOver() {
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
+  }
+
+  async function reopen(id: string) {
+    const saved = await history.load(id);
+    if (!saved) return;
+    const restored = saved.photos.map((photo) => ({ ...photo, thumb: URL.createObjectURL(photo.small) }));
+    dispatch({ type: 'restored', project: saved.project, photos: restored });
   }
 
   function close() {
@@ -199,7 +213,20 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <UnsupportedScreen t={t} />
       ) : (
         <>
-          {state.phase === 'home' && <HomeScreen t={t} locale={locale} ready={ready} onPick={pick} />}
+          {state.phase === 'home' && (
+            <HomeScreen
+              t={t}
+              locale={locale}
+              ready={ready}
+              onPick={pick}
+              history={
+                history.projects.length > 0 && (
+                  <HistoryList t={t} projects={history.projects} onOpen={reopen} onDelete={history.remove} />
+                )
+              }
+              notice={history.unavailable ? t.historyUnavailable : history.openFailed ? t.historyOpenFailed : null}
+            />
+          )}
           {state.phase === 'preparing' && (
             <PreparingScreen
               t={t}
@@ -267,6 +294,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
+              notice={
+                history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
+              }
               onBack={() => dispatch({ type: 'resultClosed' })}
               onStartOver={startOver}
             />

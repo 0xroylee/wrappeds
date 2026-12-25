@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { BRAND, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import { templates } from '../../templates/registry';
@@ -49,11 +50,16 @@ export default function HomeScreen({
   locale,
   ready,
   onPick,
+  history,
+  notice,
 }: {
   t: Dictionary;
   locale: Locale;
   ready: boolean;
   onPick: () => void;
+  /** The videos made before. With any, their list takes the place of the introduction. */
+  history: ReactNode;
+  notice: string | null;
 }) {
   const [lead, tail] = t.headline.split(String(YEAR));
   const steps = [
@@ -89,11 +95,22 @@ export default function HomeScreen({
         </span>
       </p>
 
-      <div className="flex items-baseline justify-between px-4 pt-4 tall:pt-6">
+      {history}
+      {notice && (
+        <p
+          role="alert"
+          data-testid="history-notice"
+          className="mx-4 mt-4 rounded-xl bg-fill px-3 py-2.5 text-[13px] leading-relaxed text-neutral-700"
+        >
+          {notice}
+        </p>
+      )}
+
+      <div hidden={!!history} className="flex items-baseline justify-between px-4 pt-4 tall:pt-6">
         <h2 className="text-[15px] font-bold">{t.templatesHeading}</h2>
         <span className="text-[13px] text-neutral-400">{t.swipeMore}</span>
       </div>
-      <ul className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
+      <ul hidden={!!history} className="flex gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
         {Object.values(templates).map(({ id, durationFor }) => (
           <li key={id} data-testid="template-card" className="art-card shrink-0">
             <div className="relative overflow-hidden rounded-xl outline-1 -outline-offset-1 outline-black/10">
@@ -110,7 +127,7 @@ export default function HomeScreen({
         ))}
       </ul>
 
-      <ol className="grid grid-cols-3 px-4 pt-5 pb-4 text-[13px] text-neutral-700">
+      <ol hidden={!!history} className="grid grid-cols-3 px-4 pt-5 pb-4 text-[13px] text-neutral-700">
         {steps.map(([icon, label]) => (
           <li key={icon} className="flex flex-col items-center gap-1.5">
             <Icon name={icon} />
