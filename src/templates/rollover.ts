@@ -1,24 +1,26 @@
 import { FPS } from '../core/timeline';
-import { type Scene, STAGE, type Template } from './contract';
-import { coverPhoto, displayFont, fitText } from './shared/draw';
+import { type Ctx2D, type Scene, STAGE, type Template } from './contract';
+import { coverPhoto, displayFont } from './shared/draw';
 
-// A photo every half beat at 120 beats a minute, under a year whose last digit rolls over to the next year.
-// Its length does not depend on the number of photos: they come round again.
+// Hard cuts between still photos, a quarter of a second each, then three slower ones to end on. Over them a small
+// year stands from the first frame to the last, while its last digit rolls over to the next year.
+// The length does not depend on the number of photos: they come round again.
 const TOTAL = 300;
-/** Frames between cuts: a quarter of a second, so the cuts fall on 7 and 8 frames in turn. */
-const CUT = 7.5;
-/** The last photo stays for this many cuts. */
-const REST = 4;
-/** The frame at which the new year is in place. */
-const ROLLED = 225;
-const SIZE = 300;
+/** Shots of 7.5 frames, so the cuts fall on 8 and 7 frames in turn. */
+const EVEN = 34;
+/** The first frame of every shot. The last three shots last 10, 14 and 21 frames. */
+const STARTS = [...Array.from({ length: EVEN }, (_, i) => Math.round(i * 7.5)), 255, 265, 279];
+/** The frame at which the new year is in place and the old digit is gone. */
+const ROLLED = 149;
 
-const cuts = Math.floor(TOTAL / CUT);
-
+/** The last three shots are the last three photos. Before them the photos go in order and come round again. */
 function photoAt(frame: number, scene: Scene) {
-  const cut = Math.floor(frame / CUT);
+  const shot = STARTS.findLastIndex((start) => start <= frame);
   const n = scene.photos.length;
-  return { photo: scene.photos[cut < cuts - REST ? cut % n : n - 1]!, cut };
+  let index = shot < EVEN ? shot % n : n - (STARTS.length - shot);
+  // With some counts the last quarter-second shot would show the same photo as the shot after it.
+  if (shot === EVEN - 1 && index === n - 3) index = n - 2;
+  return scene.photos[index]!;
 }
 
 /** A title that is a year splits into the digits that stay and the ones that roll, before and after. */
@@ -31,63 +33,138 @@ function yearOf(title: string) {
   return { stays: title.slice(0, same), from: title.slice(same), to: next.slice(same) };
 }
 
+// Sizes of the title block. Widths are shares of the stage or of the title, the rest are digit heights.
+const YEAR_WIDTH = 0.34;
+const WIDEST = 0.6;
+const CENTRE = 0.512;
+const DIGIT_GAP = 0.08;
+/** How far the old digit climbs, and how far below the new one starts. */
+const CLIMB = 1;
+const RISE = 1.09;
+const COUNT = { cap: 0.26, above: 0.07, indent: 0.06, slashGap: 0.046 };
+const LINE = { cap: 0.16, ideograph: 0.2, below: 0.1, width: 0.72 };
+
+/** The ink of a text set at `px`: how far it reaches from the point it is drawn at. */
+function ink(ctx: Ctx2D, text: string, px: number, family: string, weight = 400) {
+  // A canvas reports ink in whole pixels, so it is measured large and scaled down.
+  ctx.font = `${weight} 1000px ${family}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const m = ctx.measureText(text);
+  const k = px / 1000;
+  return {
+    left: m.actualBoundingBoxLeft * k,
+    width: (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) * k,
+    ascent: m.actualBoundingBoxAscent * k,
+    height: (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) * k,
+  };
+}
+
+/** Digits set ink to ink with one gap between them. `x` is where each one is drawn, from the left of the first. */
+function setDigits(ctx: Ctx2D, text: string, px: number, family: string, gap: number) {
+  let end = -gap;
+  const digits = [...text].map((char) => {
+    const box = ink(ctx, char, px, family);
+    const x = end + gap + box.left;
+    end += gap + box.width;
+    return { char, x, end };
+  });
+  return { digits, width: Math.max(0, end) };
+}
+
+/** The size of the title, its digit height and its width. A four-digit year takes `YEAR_WIDTH` of the stage. */
+function measureTitle(ctx: Ctx2D, title: string, isYear: boolean, family: string) {
+  const digit = ink(ctx, '2026', 100, family).height / 100;
+  const widthOf = (text: string, px: number) => setDigits(ctx, text, px, family, DIGIT_GAP * digit * px).width;
+  const yearWidth = YEAR_WIDTH * STAGE.width;
+  let px = (yearWidth / widthOf('2026', 100)) * 100;
+  const natural = isYear ? widthOf(title, px) : ink(ctx, title, px, family).width;
+  px *= Math.min(1, (WIDEST * STAGE.width) / natural);
+  const width = isYear ? widthOf(title, px) : ink(ctx, title, px, family).width;
+  return { px, height: digit * px, width: width || yearWidth };
+}
+
+/** «365 / 365», its ink starting at `x` and ending at `bottom`. */
+function drawCount(ctx: Ctx2D, x: number, bottom: number, digit: number, maxWidth: number, family: string) {
+  const probe = ink(ctx, '365', 100, family);
+  const set = (px: number) => {
+    const gap = (COUNT.slashGap / COUNT.cap) * ((probe.height * px) / 100);
+    const parts = ['365', '/', '365'].map((text) => ({ text, ...ink(ctx, text, px, family) }));
+    return { parts, gap, width: parts.reduce((sum, part) => sum + part.width, 2 * gap) };
+  };
+  let px = (COUNT.cap * digit * 100) / probe.height;
+  px *= Math.min(1, maxWidth / set(px).width);
+  const { parts, gap } = set(px);
+  const number = ink(ctx, '365', px, family);
+  const baseline = bottom - (number.height - number.ascent);
+  ctx.font = `400 ${px}px ${family}`;
+  let at = x;
+  for (const part of parts) {
+    ctx.fillText(part.text, at + part.left, baseline);
+    at += part.width + gap;
+  }
+}
+
+/** The subtitle, its ink starting at `x` and hanging from `top`. A long one gets smaller, not squeezed. */
+function drawLine(ctx: Ctx2D, text: string, x: number, top: number, digit: number, maxWidth: number, family: string) {
+  // Ideographs fill their square, so they stand a little taller than capitals to look the same size.
+  const ideographs = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(text);
+  const sample = ideographs ? '我' : 'H';
+  let px = ((ideographs ? LINE.ideograph : LINE.cap) * digit * 100) / ink(ctx, sample, 100, family, 700).height;
+  px *= Math.min(1, maxWidth / ink(ctx, text, px, family, 700).width);
+  const { ascent } = ink(ctx, sample, px, family, 700);
+  const { left } = ink(ctx, text, px, family, 700);
+  ctx.font = `700 ${px}px ${family}`;
+  ctx.fillText(text, x + left, top + ascent);
+}
+
 export const rollover: Template = {
   id: 'rollover',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
-  assetsAt: (frame, scene) => [{ id: photoAt(frame, scene).photo.id, tier: 'L' }],
+  assetsAt: (frame, scene) => [{ id: photoAt(frame, scene).id, tier: 'L' }],
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
-    const family = displayFont(scene);
-    const { photo, cut } = photoAt(frame, scene);
-    // A still photo drifts a little when it comes up. The last one does so once, then rests.
-    const since = frame - Math.ceil(Math.min(cut, cuts - REST) * CUT);
-    coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height, 1.07 - 0.005 * Math.min(since, 8));
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    const photo = photoAt(frame, scene);
+    coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#fff';
 
+    const family = displayFont(scene);
     const year = yearOf(scene.title);
-    ctx.font = `400 ${SIZE}px ${family}`;
-    const scale = Math.min(1, 900 / ctx.measureText(scene.title).width);
-    const size = SIZE * scale;
-    ctx.font = `400 ${size}px ${family}`;
-    const left = (width - ctx.measureText(scene.title).width) / 2;
-    const middle = height / 2;
-    const word = (text: string, x: number, y: number) => {
-      ctx.font = `400 ${size}px ${family}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(text, x, y);
-    };
+    const title = measureTitle(ctx, scene.title, year !== null, family);
+    const digit = title.height;
+    const left = (width - title.width) / 2;
+    const box = ink(ctx, year ? scene.title : scene.title || '2026', title.px, family);
+    const top = CENTRE * height - box.height / 2;
+    const baseline = top + box.ascent;
+    const bottom = top + box.height;
 
-    ctx.font = `400 ${size}px ${family}`;
-    const stays = year ? ctx.measureText(year.stays).width : 900;
-    // The two small lines keep to the digits that stay, clear of the ones that roll past above and below.
-    // With no room there, they wait until the roll is over.
-    const room = stays >= 200 ? stays - 12 : 900;
-    ctx.globalAlpha = stays >= 200 ? 1 : Math.min(1, Math.max(0, (frame - ROLLED) / 10));
-    fitText(ctx, '365 / 365', left + 4, middle - size * 0.62, { size: 58, family, color: '#fff', maxWidth: room, align: 'left' });
-    fitText(ctx, scene.subtitle, left + 4, middle + size * 0.6, {
-      size: 50,
-      weight: 700,
-      family,
-      color: '#fff',
-      maxWidth: room,
-      align: 'left',
-    });
-    ctx.globalAlpha = 1;
+    const set = (text: string) => setDigits(ctx, text, title.px, family, DIGIT_GAP * digit);
+    const stays = year ? set(year.stays).width : 0;
+    // The rolling digits pass above and below their own column, so the small lines keep to the digits that stay.
+    // When every digit rolls there is no such column, and the lines stand clear of the whole way instead.
+    const allRoll = year !== null && !year.stays;
+    const room = Math.min(LINE.width * title.width, stays || Infinity);
+    const indent = COUNT.indent * digit;
+    drawCount(ctx, left + indent, top - (COUNT.above + (allRoll ? CLIMB : 0)) * digit, digit, room - indent, family);
+    drawLine(ctx, scene.subtitle, left, bottom + (LINE.below + (allRoll ? RISE : 0)) * digit, digit, room, family);
+
     if (!year) {
-      word(scene.title, left, middle);
+      ctx.font = `400 ${title.px}px ${family}`;
+      ctx.fillText(scene.title, left + box.left, baseline);
       return;
     }
-    word(year.stays, left, middle);
-    const at = left + stays;
-    // The old digits climb a line while the new ones come up from the line below. Nothing hides them on the way.
+    const before = set(year.stays + year.from).digits;
+    const after = set(year.stays + year.to).digits;
+    ctx.font = `400 ${title.px}px ${family}`;
     const rolled = Math.min(1, frame / ROLLED);
-    const line = size * 0.92;
-    word(year.to, at, middle + (1 - rolled) * line);
-    ctx.globalAlpha = 1 - Math.min(1, Math.max(0, (rolled - 0.72) / 0.28));
-    word(year.from, at, middle - rolled * line);
+    const kept = year.stays.length;
+    for (const { char, x } of before.slice(0, kept)) ctx.fillText(char, left + x, baseline);
+    if (rolled < 1) {
+      for (const { char, x } of before.slice(kept)) ctx.fillText(char, left + x, baseline - rolled * CLIMB * digit);
+    }
+    for (const { char, x } of after.slice(kept)) ctx.fillText(char, left + x, baseline + (1 - rolled) * RISE * digit);
   },
 };

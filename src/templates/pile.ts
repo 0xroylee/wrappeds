@@ -1,120 +1,174 @@
-import { ease, FPS, pacedFrames } from '../core/timeline';
-import { rng } from '../core/rng';
-import { type Scene, type ScenePhoto, STAGE, type Template } from './contract';
-import { displayFont, fitText, noteCard, placed, sized } from './shared/draw';
+import { clampFrames, FPS, MIN_FRAMES } from '../core/timeline';
+import { type PhotoId, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 
-// Photos land on white one at a time, uncropped and square to the page. First a few bloom out from the
-// middle and are taken back; then a pile grows from the top until no white is left, and the thanks lands on it.
-const INTRO = 24;
-const OUTRO = 54;
-/** The most photos in the bloom. */
-const BLOOM = 12;
-/** The pile is laid over this grid, so that it leaves no gap. */
-const GRID = { columns: 4, rows: 6 };
+// Photos on white, uncropped and square to the page, and every change a hard cut. First a clockwise spiral
+// is built from the middle outwards and taken back in reverse; then, on the beat, large photos pile up.
+// The numbers below were measured frame by frame on the reference video.
 
-const frames = (n: number) => pacedFrames(n, 5);
+/** The frames at which the spiral's photos appear. */
+const ADDS = [5, 7, 9, 12, 14, 16, 18, 20, 23, 26, 30, 33, 36, 41];
+/** From the last photo of the spiral to the first one taken back. */
+const SPIRAL_HOLD = 5;
+/** The gaps between removals: the first half slows down, the second half rattles off. */
+const SLOW_GAPS = [6, 7, 7, 9, 15, 16];
+const RATTLE_GAPS = [2, 2, 2, 3, 2, 2, 2];
+/** The spiral, innermost first: the centre in % of the stage, the area in % of the stage. */
+const SPIRAL: readonly (readonly [x: number, y: number, area: number])[] = [
+  [39, 65, 1.0],
+  [32.6, 48.9, 1.2],
+  [45.6, 41.6, 1.9],
+  [59.9, 46.5, 1.7],
+  [62, 72, 3.3],
+  [46.7, 86, 3.9],
+  [29.2, 92, 3.4],
+  [11.7, 60.7, 7.2],
+  [16.9, 31.9, 3.8],
+  [36.3, 16.7, 7.2],
+  [55.8, 10.2, 3.1],
+  [77.9, 30.3, 5.4],
+  [88.3, 58, 7.2],
+  [78.2, 93, 6.0],
+];
+/** The pile's centres in % of the stage, first photo first. */
+const PILE: readonly (readonly [x: number, y: number])[] = [
+  [25, 27], [50, 36], [73, 37], [75, 74], [27, 59], [19, 75], [45, 69], [81, 25],
+  [50, 22], [29, 34], [50, 50], [82, 50], [64, 83], [18, 18], [23, 50], [33, 78],
+];
+const PILE_AREA = 13.7;
+/** The photo in the middle of the pile stays above everything that lands after it. */
+const ON_TOP = 10;
+const BEAT = 15.65;
+const SLOWEST_BEAT = 30;
+/** The frames after the one on which the last photo lands. */
+const END_HOLD = 16;
 
-type Placed = { photo: ScenePhoto; x: number; y: number; width: number; height: number };
-
-/** The bloom, innermost first: each photo further out and larger than the one before. */
-function bloomOf(scene: Scene): Placed[] {
-  const random = rng(scene.seed + 104729);
-  const turn = random() * Math.PI * 2;
-  return scene.photos.slice(0, BLOOM).map((photo, i) => {
-    const angle = turn + i * 2.39996;
-    const reach = 100 * Math.sqrt(i) + 28 * i;
-    return {
-      photo,
-      x: STAGE.width / 2 + Math.cos(angle) * reach * 0.66,
-      y: 930 + Math.sin(angle) * reach,
-      ...sized(photo.aspect, 190 + 26 * i, 190 + 26 * i, true),
-    };
-  });
+function timeline(n: number) {
+  const spiral = Math.min(ADDS.length, n);
+  const adds = ADDS.slice(0, spiral);
+  const slow = Math.ceil(spiral / 2);
+  const gaps = [...SLOW_GAPS.slice(0, slow - 1), ...RATTLE_GAPS.slice(0, spiral - slow)];
+  let at = adds[spiral - 1]! + SPIRAL_HOLD;
+  const removals = [at, ...gaps.map((gap) => (at += gap))];
+  // The frame of the last removal is the one blank frame.
+  const pileStart = at + 1;
+  const pile = Math.min(PILE.length, n);
+  const lengthAt = (beat: number) => pileStart + Math.round((pile - 1) * beat) + 1 + END_HOLD;
+  // Too few photos to last: each beat takes longer, and what is still missing goes into the final hold.
+  const beat =
+    lengthAt(BEAT) >= MIN_FRAMES
+      ? BEAT
+      : Math.min(SLOWEST_BEAT, (MIN_FRAMES - 1 - END_HOLD - pileStart) / (pile - 1));
+  return {
+    adds,
+    removals,
+    beats: Array.from({ length: pile }, (_, i) => pileStart + Math.round(i * beat)),
+    total: clampFrames(lengthAt(beat)),
+  };
 }
 
-/** The pile, bottom first. One photo for each cell of the grid, larger than the cell, then the rest anywhere. */
-function pileOf(scene: Scene): Placed[] {
-  const random = rng(scene.seed + 7907);
-  const n = scene.photos.length;
-  const cell = { width: STAGE.width / GRID.columns, height: STAGE.height / GRID.rows };
-  const cells = GRID.columns * GRID.rows;
-  // Roughly from the top down, as a person lays them.
-  const order = Array.from({ length: cells }, (_, i) => ({ i, at: Math.floor(i / GRID.columns) + random() * 1.4 }))
-    .sort((a, b) => a.at - b.at)
-    .map(({ i }) => i);
-  return Array.from({ length: Math.max(cells, n) }, (_, turn) => {
-    const photo = scene.photos[turn % n]!;
-    const i = order[turn];
-    // Slack on each side lets the photo move off the centre of its cell and still cover it.
-    const slack = { x: 30, y: 35 };
-    if (i === undefined) {
-      return {
-        photo,
-        x: random() * STAGE.width,
-        y: 150 + random() * (STAGE.height - 450),
-        ...sized(photo.aspect, 330, 330),
-      };
+const frames = (n: number) => timeline(n).total;
+
+type Rect = { x: number; y: number; width: number; height: number };
+type Placed = Rect & { id: PhotoId };
+
+/** The size that keeps the photo's shape and covers this share of the stage, unless that makes a side too long. */
+function sizeFor({ aspect }: ScenePhoto, share: number) {
+  const area = (STAGE.width * STAGE.height * share) / 100;
+  const width = Math.sqrt(area * aspect);
+  const height = width / aspect;
+  // The longest sides allowed shrink with the photo, so a small one of an extreme shape stays small.
+  const reach = Math.sqrt(share / PILE_AREA);
+  const fit = Math.min(1, (0.62 * STAGE.width * reach) / width, (0.4 * STAGE.height * reach) / height);
+  return { width: width * fit, height: height * fit };
+}
+
+/** The rectangle around this centre, pushed inside the stage. */
+function inside(cx: number, cy: number, { width, height }: { width: number; height: number }): Rect {
+  return {
+    x: Math.min(STAGE.width - width, Math.max(0, cx - width / 2)),
+    y: Math.min(STAGE.height - height, Math.max(0, cy - height / 2)),
+    width,
+    height,
+  };
+}
+
+/** White left between two photos of the spiral where their shapes allow it. */
+const GAP = 16;
+const PASSES = 240;
+
+/**
+ * The spiral. The ellipse of the tall stage gives each photo its place; shapes differ from the
+ * reference's, so photos that run into each other are then pushed apart, a little on each pass, while
+ * a pull that fades out holds each one near its place.
+ */
+function spiralOf(photos: readonly ScenePhoto[]): Placed[] {
+  const spiral = photos.slice(0, SPIRAL.length).map((photo, i) => {
+    const [px, py, share] = SPIRAL[i]!;
+    const size = sizeFor(photo, share);
+    const home = inside((px / 100) * STAGE.width, (py / 100) * STAGE.height, size);
+    return { id: photo.id, home, ...home };
+  });
+  for (let pass = 0; pass < PASSES; pass++) {
+    const pull = 0.08 * Math.max(0, 1 - (2 * pass) / PASSES);
+    for (const photo of spiral) {
+      photo.x += (photo.home.x - photo.x) * pull;
+      photo.y += (photo.home.y - photo.y) * pull;
     }
-    return {
-      photo,
-      x: ((i % GRID.columns) + 0.5) * cell.width + (random() * 2 - 1) * slack.x,
-      y: (Math.floor(i / GRID.columns) + 0.5) * cell.height + (random() * 2 - 1) * slack.y,
-      ...sized(photo.aspect, cell.width + 2 * slack.x, cell.height + 2 * slack.y),
-    };
-  });
+    for (const [i, a] of spiral.entries()) {
+      for (const b of spiral.slice(i + 1)) {
+        const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) + GAP;
+        const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) + GAP;
+        if (across <= 0 || down <= 0) continue;
+        // Apart along the way that is shorter; half each.
+        const axis = across < down ? 'x' : 'y';
+        const side = axis === 'x' ? 'width' : 'height';
+        const push = (Math.min(across, down) / 2) * (a[axis] + a[side] / 2 <= b[axis] + b[side] / 2 ? 1 : -1);
+        a[axis] = Math.min(STAGE[side] - a[side], Math.max(0, a[axis] - push));
+        b[axis] = Math.min(STAGE[side] - b[side], Math.max(0, b[axis] + push));
+      }
+    }
+  }
+  return spiral.map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
 }
 
-/** What lies on the page at `frame`, bottom first, and how long the thanks has been there. */
-function pageAt(frame: number, scene: Scene) {
-  const total = frames(scene.photos.length);
-  const play = total - INTRO - OUTRO;
-  const first = Math.round(play * 0.38);
-  const since = frame - INTRO;
-  if (since < 0) return { shown: [], thanks: -1 };
-  if (since < first) {
-    const bloom = bloomOf(scene);
-    const out = Math.round(first * 0.55);
-    const rest = Math.round(first * 0.12);
-    const back = first - out - rest;
-    const count =
-      since < out
-        ? Math.floor((since * bloom.length) / out) + 1
-        : since < out + rest
-          ? bloom.length
-          : // Down to the first one, which the pile then replaces: the page is never empty.
-            Math.max(1, bloom.length - 1 - Math.floor(((since - out - rest) * bloom.length) / back));
-    return { shown: bloom.slice(0, count), thanks: -1 };
+/** The layout takes many passes, so it is kept for as long as its photos are. */
+const spirals = new WeakMap<readonly ScenePhoto[], Placed[]>();
+
+/** What lies on the page at `frame`, bottom first. */
+function pageAt(frame: number, { photos }: Scene): Placed[] {
+  const { adds, removals, beats } = timeline(photos.length);
+  if (frame < beats[0]!) {
+    // The spiral's last photo is the first to go, so what is left is always its beginning.
+    const added = adds.filter((at) => at <= frame).length;
+    const count = Math.min(added, adds.length - removals.filter((at) => at <= frame).length);
+    if (count === 0) return [];
+    let spiral = spirals.get(photos);
+    if (!spiral) spirals.set(photos, (spiral = spiralOf(photos)));
+    return spiral.slice(0, count);
   }
-  const pile = pileOf(scene);
-  const count = Math.floor(((since - first) * pile.length) / (play - first - 8)) + 1;
-  return { shown: pile.slice(0, count), thanks: frame - (total - OUTRO) };
+  const shown = photos
+    .slice(-beats.length)
+    .slice(0, beats.filter((at) => at <= frame).length)
+    .map((photo, i) => {
+      const [px, py] = PILE[i]!;
+      const at = inside((px / 100) * STAGE.width, (py / 100) * STAGE.height, sizeFor(photo, PILE_AREA));
+      return { id: photo.id, ...at };
+    });
+  const top = shown[ON_TOP];
+  return top ? [...shown.slice(0, ON_TOP), ...shown.slice(ON_TOP + 1), top] : shown;
 }
 
 export const pile: Template = {
   id: 'pile',
   frames,
   durationFor: (n) => frames(n) / FPS,
-  // Many at once, none much wider than a third of the screen: the small tier is enough.
-  assetsAt: (frame, scene) =>
-    [...new Set(pageAt(frame, scene).shown.map(({ photo }) => photo.id))].map((id) => ({ id, tier: 'S' as const })),
+  // Up to sixteen at once: only the small tier stays within what may be held in memory.
+  assetsAt: (frame, scene) => pageAt(frame, scene).map(({ id }) => ({ id, tier: 'S' as const })),
   draw(ctx, frame, scene, assets) {
-    const { width, height } = STAGE;
-    const family = displayFont(scene);
-    ctx.fillStyle = '#fffdf8';
-    ctx.fillRect(0, 0, width, height);
-
-    const { shown, thanks } = pageAt(frame, scene);
-    if (frame < INTRO) {
-      fitText(ctx, scene.title, width / 2, height / 2 - 100, { size: 320, family, color: '#17171b', maxWidth: 960 });
-      fitText(ctx, scene.subtitle, width / 2, height / 2 + 160, { size: 80, family, color: '#17171b', maxWidth: 960 });
-    }
-    for (const { photo, x, y, width: w, height: h } of shown) {
-      ctx.drawImage(assets(photo.id, 'S'), x - w / 2, y - h / 2, w, h);
-    }
-    if (thanks >= 0) {
-      placed(ctx, width / 2, height / 2, 0.8 + 0.2 * ease.outBack((thanks + 1) / 9), (-3 * Math.PI) / 180, () => {
-        noteCard(ctx, scene.strings.outro, family);
-      });
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, STAGE.width, STAGE.height);
+    for (const { id, x, y, width, height } of pageAt(frame, scene)) {
+      ctx.drawImage(assets(id, 'S'), x, y, width, height);
     }
   },
 };

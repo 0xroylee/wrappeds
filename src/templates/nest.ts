@@ -1,104 +1,104 @@
-import { distribute, ease, FPS, layout, pacedFrames } from '../core/timeline';
+import { distribute, FPS, layout, pacedFrames } from '../core/timeline';
 import { rng } from '../core/rng';
 import { type AssetReq, type Scene, STAGE, type Template } from './contract';
-import { coverPhoto, displayFont, fitText } from './shared/draw';
+import { coverPhoto } from './shared/draw';
 
-// Picture in picture: a photo fills the screen, then shrinks into a corner of the next one, which keeps it
-// as that one shrinks in turn. The last photo shrinks onto the thanks.
-const INTRO = 30;
-const OUTRO = 24;
-/** The longest a shrink takes. The rest of a photo's turn it rests. */
-const SHRINK = 14;
-/** Pictures inside the outer one that are still drawn. The next would be under 2% of the width. */
-const DEPTH = 4;
-/** How far in the outer picture starts while the one before it shrinks. */
-const PUSH = 0.5;
-const CARD = '#17171b';
+// Picture in picture, as one rigid camera move per photo. Picture `k` is a still that already holds picture
+// `k - 1`, with all that one holds, as a small inset. The camera starts close on the inset and steps back
+// until the whole picture is in view. Picture `n` is the first photo again, around the last one.
 
-const frames = (n: number) => pacedFrames(n, 12.5);
+/** How long the first photo stands alone. */
+const FIRST = 8;
+/** Added to the rest of the last picture, so that the video ends on a still one even with many photos. */
+const TAIL = 6;
+/** Zoom states on the way out. The state after them is the whole picture, at zoom 1. */
+const STEPS = 6;
+/** The longest a move takes, in frames and as a share of the photo's turn. */
+const MOVE = 21;
+const MOVE_SHARE = 0.62;
+/** The shortest a zoom state is held. Turns are too short for a longer one when there are many photos. */
+const HOLD = 2;
+/** Insets inside the outer picture that are drawn. The next would be under 1% of the width. */
+const DEPTH = 3;
+/** An inset drawn wider than this needs the large bitmap. */
+const LARGE = 480;
 
-/** Where layer `k` rests inside layer `k + 1`: its top left corner and its size as a share of the stage. */
-function restOf(k: number, scene: Scene) {
-  // On the thanks card, the last photo stands above the words.
-  if (k === scene.photos.length - 1) return { x: 270, y: 240, scale: 0.5 };
-  const random = rng(scene.seed + k * 6151);
-  const scale = 0.36;
-  return {
-    x: 60 + random() * (STAGE.width * (1 - scale) - 120),
-    y: 170 + random() * (STAGE.height * (1 - scale) - 420),
-    scale,
-  };
+/** 32 frames a turn at 12 photos. */
+const frames = (n: number) => pacedFrames(n, 49 / 3);
+
+/**
+ * Where picture `k - 1` rests in picture `k`, as its top left corner and its size as a share of the stage.
+ * The corners take turns: top left, then bottom right.
+ */
+function insetOf(k: number, seed: number) {
+  const random = rng(seed + k * 6151);
+  const scale = 0.18 + random() * 0.04;
+  const marginX = (0.06 + random() * 0.03) * STAGE.width;
+  const marginY = (0.06 + random() * 0.03) * STAGE.width;
+  return k % 2 === 1
+    ? { x: marginX, y: marginY, scale }
+    : { x: STAGE.width * (1 - scale) - marginX, y: STAGE.height * (1 - scale) - marginY, scale };
 }
 
-/** The layer that is outermost at `frame`, and how far the one before it has shrunk into it, 0 to 1. */
-function stepAt(frame: number, scene: Scene) {
+/** The outer picture at `frame` and the part of it in view: its top left corner and the zoom. */
+function cameraAt(frame: number, scene: Scene) {
   const n = scene.photos.length;
-  const turns = layout(distribute(frames(n) - INTRO - OUTRO, new Array<number>(n).fill(1), 1), INTRO);
+  const turns = layout(distribute(frames(n) - FIRST - TAIL, new Array<number>(n).fill(1), 1), FIRST);
   const turn = turns.findLast((segment) => frame >= segment.start);
-  if (!turn) return { outer: 0, shrunk: 1 };
-  const length = Math.min(SHRINK, Math.ceil((turn.end - turn.start) * 0.55));
-  return { outer: turn.index + 1, shrunk: ease.inOutCubic((frame - turn.start + 1) / length) };
+  if (!turn) return { picture: 0, zoom: 1, left: 0, top: 0 };
+
+  const picture = turn.index + 1;
+  const length = Math.max(STEPS * HOLD, Math.min(MOVE, Math.floor((turn.end - turn.start) * MOVE_SHARE)));
+  const states = layout(distribute(length, new Array<number>(STEPS).fill(1), HOLD), turn.start);
+  const state = states.find((segment) => frame < segment.end)?.index ?? STEPS;
+
+  const inset = insetOf(picture, scene.seed);
+  // Far enough in that the inset starts at about 80% of the frame, whatever its size.
+  const start = Math.min(4.5, Math.max(3.9, 0.82 / inset.scale));
+  // Equal ratios from one state to the next: a hard start and a hard stop.
+  const zoom = start ** (1 - state / STEPS);
+  /** The view's near edge on one axis: centred on the inset, but never outside the picture. */
+  const edge = (from: number, side: number) =>
+    Math.min(side - side / zoom, Math.max(0, from + (side * inset.scale) / 2 - side / zoom / 2));
+  return { picture, zoom, left: edge(inset.x, STAGE.width), top: edge(inset.y, STAGE.height) };
 }
 
-/** Layers from the outer one inwards. Only the outer two are ever large on screen. */
-function layersAt(frame: number, scene: Scene) {
-  const { outer, shrunk } = stepAt(frame, scene);
-  const layers: (AssetReq & { layer: number })[] = [];
-  for (let layer = outer; layer >= Math.max(0, outer - DEPTH); layer--) {
-    const photo = scene.photos[layer];
-    if (photo) layers.push({ layer, id: photo.id, tier: outer - layer < 2 ? 'L' : 'S' });
+/** The camera and the pictures it sees, from the outer one inwards. */
+function viewAt(frame: number, scene: Scene) {
+  const camera = cameraAt(frame, scene);
+  const layers: (AssetReq & { picture: number; index: number })[] = [];
+  /** The width of the layer on screen. */
+  let width = STAGE.width * camera.zoom;
+  for (let depth = 0; depth <= Math.min(DEPTH, camera.picture); depth++) {
+    const picture = camera.picture - depth;
+    const index = picture % scene.photos.length;
+    const photo = scene.photos[index];
+    if (!photo) break;
+    layers.push({ picture, index, id: photo.id, tier: depth === 0 || (depth === 1 && width > LARGE) ? 'L' : 'S' });
+    if (picture > 0) width *= insetOf(picture, scene.seed).scale;
   }
-  return { outer, shrunk, layers };
+  return { ...camera, layers };
 }
 
 export const nest: Template = {
   id: 'nest',
   frames,
   durationFor: (n) => frames(n) / FPS,
-  assetsAt: (frame, scene) => layersAt(frame, scene).layers.map(({ id, tier }) => ({ id, tier })),
+  assetsAt: (frame, scene) => viewAt(frame, scene).layers.map(({ id, tier }) => ({ id, tier })),
   draw(ctx, frame, scene, assets) {
-    const { width, height } = STAGE;
-    const family = displayFont(scene);
-    const { outer, shrunk, layers } = layersAt(frame, scene);
-    const tierOf = new Map(layers.map(({ layer, tier }) => [layer, tier]));
-
-    /** Draws layer `k` over the whole stage of the current transform, then the layers inside it. */
-    const drawLayer = (k: number, zoom: number, inner: { x: number; y: number; scale: number } | null) => {
-      const photo = scene.photos[k];
-      if (photo) coverPhoto(ctx, assets(photo.id, tierOf.get(k)!), photo, 0, 0, width, height, zoom);
-      else {
-        ctx.fillStyle = CARD;
-        ctx.fillRect(0, 0, width, height);
-        fitText(ctx, scene.strings.outro, width / 2, 1440, { size: 110, family, color: '#fff', maxWidth: 940 });
+    const { zoom, left, top, layers } = viewAt(frame, scene);
+    ctx.save();
+    ctx.scale(zoom, zoom);
+    ctx.translate(-left, -top);
+    for (const { picture, index, id, tier } of layers) {
+      coverPhoto(ctx, assets(id, tier), scene.photos[index]!, 0, 0, STAGE.width, STAGE.height);
+      // The next layer lies in this one's inset, at the inset's own scale.
+      if (picture > 0) {
+        const inset = insetOf(picture, scene.seed);
+        ctx.translate(inset.x, inset.y);
+        ctx.scale(inset.scale, inset.scale);
       }
-      if (!inner || !tierOf.has(k - 1)) return;
-      ctx.save();
-      ctx.translate(inner.x, inner.y);
-      ctx.scale(inner.scale, inner.scale);
-      drawLayer(k - 1, 1, k - 1 > 0 ? restOf(k - 2, scene) : null);
-      ctx.restore();
-    };
-
-    if (outer === 0) {
-      drawLayer(0, 1, null);
-    } else {
-      // The picture before grows smaller from the full screen to its resting place.
-      const rest = restOf(outer - 1, scene);
-      drawLayer(outer, 1 + PUSH * (1 - shrunk), {
-        x: rest.x * shrunk,
-        y: rest.y * shrunk,
-        scale: 1 + (rest.scale - 1) * shrunk,
-      });
     }
-
-    // The title lies on the first photo and is gone before that one starts to shrink.
-    const title = 1 - ease.outCubic((frame - (INTRO - 8)) / 8);
-    if (frame < INTRO && title > 0) {
-      ctx.globalAlpha = title;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
-      ctx.fillRect(0, 0, width, height);
-      fitText(ctx, scene.title, width / 2, height / 2 - 100, { size: 320, family, color: '#fff', maxWidth: 960 });
-      fitText(ctx, scene.subtitle, width / 2, height / 2 + 160, { size: 80, family, color: '#fff', maxWidth: 960 });
-    }
+    ctx.restore();
   },
 };

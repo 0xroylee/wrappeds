@@ -13,14 +13,14 @@ const TEMPLATES = [
   { id: 'film', name: '底片', frames: 324, plain: [0, 1, 2], look: [20, 160, 310] },
   { id: 'grid', name: '九宮格', frames: 316, plain: [0, 1, 2], look: [100, 200, 305] },
   { id: 'months', name: '十二個月', frames: 468, plain: [0, 1, 2], look: [20, 210, 450] },
-  // The last photo has shrunk onto the dark thanks card by the end; before that a photo fills the frame.
-  { id: 'nest', name: '畫中畫', frames: 325, plain: [2], look: [10, 160, 318] },
-  { id: 'pairs', name: '雙月格', frames: 354, plain: [0, 1, 2], look: [70, 160, 340] },
-  // The pile covers the page, corners included.
-  { id: 'pile', name: '照片堆', frames: 310, plain: [0, 1], look: [10, 80, 300] },
+  // A photo fills the frame. The first two looks are at rest with the inset at the top left, clear of both corners.
+  { id: 'nest', name: '畫中畫', frames: 333, plain: [0, 1], look: [40, 200, 325] },
+  { id: 'pairs', name: '雙月格', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
+  // Only the first small photos leave both bottom corners white for certain.
+  { id: 'pile', name: '照片堆', frames: 300, plain: [0], look: [8, 150, 295] },
   // A photo fills the frame all the way through; the fixtures are flat at the corners.
   { id: 'rollover', name: '跨年', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
-  { id: 'sticker', name: '貼紙', frames: 312, plain: [0, 1, 2], look: [10, 150, 305] },
+  { id: 'sticker', name: '貼紙', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
 ] as const;
 
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -107,16 +107,17 @@ test('sticker: a photo with transparent parts is a sticker as it is, in the vide
   await page.getByRole('button', { name: '製作影片' }).click();
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });
-  // The first sticker is the first cut-out: a green disc, 400 wide on the 1080 stage, over the first photo.
-  const [first] = await sampleFrames(page, (await link.getAttribute('href'))!, [4.5 / 30], {
-    disc: { x: 350, y: 617, width: 20, height: 20 },
-    // Inside the sticker's square and outside its disc, clear of the number on the photo behind.
-    beside: { x: 512, y: 459, width: 16, height: 16 },
+  // The first sticker is the first cut-out, a green disc in the exact middle, over the first photo. Its square is
+  // 30% to 40% of the width, so 216 to 288 in the 720 video, and the disc two thirds of that.
+  const [first] = await sampleFrames(page, (await link.getAttribute('href'))!, [8.5 / 30], {
+    disc: { x: 350, y: 630, width: 20, height: 20 },
+    // Inside the smallest square and outside the largest disc, clear of the number on the photo behind.
+    beside: { x: 448, y: 538, width: 14, height: 14 },
   });
   const near = (rgb: number[], to: number[]) => rgb.every((value, c) => Math.abs(value - to[c]!) < 30);
   expect(near(first!.disc!.rgb, [30, 132, 73]), `disc ${first!.disc!.rgb}`).toBe(true);
-  // The photo behind, #b03a2e under the template's shade, and not the white a flattened PNG would bring.
-  expect(near(first!.beside!.rgb, [148, 49, 39]), `beside ${first!.beside!.rgb}`).toBe(true);
+  // The photo behind, #b03a2e, and not the white a flattened PNG would bring.
+  expect(near(first!.beside!.rgb, [176, 58, 46]), `beside ${first!.beside!.rgb}`).toBe(true);
 });
 
 const ALL = TEMPLATES.map(({ id, name }) => ({ id, name }));
@@ -144,6 +145,8 @@ function frameWithFourthPhoto(id: TemplateId) {
   if (id === 'grid') return 200;
   // The outer picture, at rest, with the earlier ones inside it.
   if (id === 'nest') return where((shown) => shown[0]?.id === '4').at(-1)!;
+  // The finished page: before it, a photo flashing past can lie over the place photo 4 settled in.
+  if (id === 'pairs') return tpl.frames(8) - 1;
   return middle(where(has));
 }
 
@@ -198,8 +201,8 @@ test('a caption is drawn by Polaroid and Months, and by no other template', asyn
         }
         return { from, to, fourth: fourth / (a.width * a.height) };
       },
-      // #7d3c98, the colour of the fourth fixture. Rollover lays a 22% shade over its photos.
-      { one: captioned.get(id)!, two: bare, colour: id === 'rollover' ? [98, 47, 119] : [125, 60, 152] },
+      // #7d3c98, the colour of the fourth fixture. Rollover lays a 28% shade over its photos.
+      { one: captioned.get(id)!, two: bare, colour: id === 'rollover' ? [90, 43, 109] : [125, 60, 152] },
     );
     expect(fourth, `${id} shows photo 4`).toBeGreaterThan(0.01);
     if (id === 'polaroid' || id === 'months') {

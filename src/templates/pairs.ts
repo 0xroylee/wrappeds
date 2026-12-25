@@ -1,87 +1,112 @@
-import { ease, FPS } from '../core/timeline';
-import { type AssetReq, type Scene, STAGE, type Template } from './contract';
+import { FPS } from '../core/timeline';
+import { type Scene, STAGE, type Template } from './contract';
 import { coverPhoto, fitText } from './shared/draw';
 
 // A white page with six places, one for every two months. The photos of a pair of months flash past, each
-// smaller than the one before, and the last settles in its place. Its length does not depend on the number of photos.
-const INTRO = 20;
-const PAIR = 48;
-const OUTRO = 46;
-const TOTAL = INTRO + 6 * PAIR + OUTRO;
-/**
- * Photos flashed for one pair of months, and how long each stays. Five frames is six changes a second, large on
- * the screen: the most that stays within three flashes a second (WCAG 2.3.1).
- */
-const FLASHES = 7;
-const HOLD = 5;
-const PLACE = { width: 420, height: 315, left: [75, 585], top: [470, 970, 1470] } as const;
-const INK = '#26221e';
+// smaller than the one before and nearer to the pair's place, where the last one stays. The page is complete
+// from the first frame, and the video's length does not depend on the number of photos.
+const TOTAL = 300;
+/** Flashes of each pair of months. */
+const FLASHES = [11, 14, 14, 18, 18, 25] as const;
+const PLACE = { width: 422, height: 316, left: [81, 577], top: [422, 902, 1382] } as const;
+/** The first flash of a pair: as wide as the page, in its middle. */
+const WIDE = { x: 0, y: (STAGE.height - STAGE.width * 0.75) / 2, width: STAGE.width, height: STAGE.width * 0.75 };
+const GROUND = '#fcfcfc';
+const INK = '#242424';
 
 /** The photos of pair 0..5, in the user's order. From 6 photos up, every pair has its own. */
 function pairPhotos(pair: number, n: number): [from: number, to: number] {
   return [Math.floor((pair * n) / 6), Math.floor(((pair + 1) * n) / 6)];
 }
 
-/** The photo that settles in the place of `pair`: the last one flashed. */
-function settledOf(pair: number, scene: Scene) {
-  const [from, to] = pairPhotos(pair, scene.photos.length);
-  return scene.photos[from + ((FLASHES - 1) % (to - from))]!;
-}
-
-function momentAt(frame: number, scene: Scene) {
-  const since = frame - INTRO;
-  const pair = Math.min(6, Math.max(0, Math.floor(since / PAIR)));
-  const flash = since >= 0 && pair < 6 ? Math.floor((since % PAIR) / HOLD) : FLASHES;
-  if (flash >= FLASHES) return { settled: since < 0 ? 0 : Math.min(6, pair + 1), pair, flash: null };
-  const [from, to] = pairPhotos(pair, scene.photos.length);
-  return { settled: pair, pair, flash: { step: flash, photo: scene.photos[from + (flash % (to - from))]! } };
-}
+/** The photo that stays in the place of `pair`: the pair's last one. */
+const settledOf = (pair: number, scene: Scene) => scene.photos[pairPhotos(pair, scene.photos.length)[1] - 1]!;
 
 const placeOf = (pair: number) => ({ x: PLACE.left[pair % 2]!, y: PLACE.top[pair >> 1]! });
+
+/** How many places are filled on this frame, and the flash that is on its way to the next one, if one is. */
+function momentAt(frame: number) {
+  // Flashes stay 2 and 3 frames in turn.
+  let step = Math.floor((2 * frame + 1) / 5);
+  for (const [pair, count] of FLASHES.entries()) {
+    // The last flash of a pair is already in its place, and is drawn as it will be from then on.
+    if (step === count - 1) return { settled: pair + 1, flight: null };
+    if (step < count) return { settled: pair, flight: { pair, step } };
+    step -= count;
+  }
+  return { settled: 6, flight: null };
+}
+
+/** The photo of one flash and where it is drawn: straight from the middle of the page to the place. */
+function flashAt({ pair, step }: { pair: number; step: number }, scene: Scene) {
+  const [from, to] = pairPhotos(pair, scene.photos.length);
+  const last = FLASHES[pair]! - 1;
+  // The pair's photos in order, over and over, counted back from the last flash so that it has the last one.
+  const photo = scene.photos[to - 1 - ((last - step) % (to - from))]!;
+  const place = placeOf(pair);
+  const between = (a: number, b: number) => a + ((b - a) * step) / last;
+  const width = between(WIDE.width, PLACE.width);
+  return {
+    photo,
+    tier: width > 500 ? ('L' as const) : ('S' as const),
+    x: between(WIDE.x, place.x),
+    y: between(WIDE.y, place.y),
+    width,
+    height: between(WIDE.height, PLACE.height),
+  };
+}
 
 export const pairs: Template = {
   id: 'pairs',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene) {
-    const { settled, flash } = momentAt(frame, scene);
-    const reqs: AssetReq[] = Array.from({ length: settled }, (_, pair) => ({ id: settledOf(pair, scene).id, tier: 'S' }));
-    return flash ? [...reqs, { id: flash.photo.id, tier: 'L' }] : reqs;
+    const { settled, flight } = momentAt(frame);
+    const reqs = Array.from({ length: settled }, (_, pair) => ({ id: settledOf(pair, scene).id, tier: 'S' as const }));
+    if (!flight) return reqs;
+    const { photo, tier } = flashAt(flight, scene);
+    return [...reqs, { id: photo.id, tier }];
   },
   draw(ctx, frame, scene, assets) {
-    const { width, height } = STAGE;
     // A typewriter face where the device has one. The same device draws the preview and the video.
     const mono = `"Courier New", Courier, ${scene.fontStack}`;
     const months = scene.strings.months;
     const label = (pair: number) => `${months[pair * 2]} – ${months[pair * 2 + 1]}`;
-    const small = { size: 32, family: mono, color: INK, maxWidth: 440 };
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = GROUND;
+    ctx.fillRect(0, 0, STAGE.width, STAGE.height);
 
-    fitText(ctx, scene.subtitle, PLACE.left[0], 170, { ...small, size: 38, align: 'left' });
-    fitText(ctx, scene.title, width / 2, 290, { ...small, size: 48 });
-    ctx.globalAlpha = ease.outCubic((frame - (TOTAL - OUTRO) - 6) / 12);
-    fitText(ctx, scene.strings.outro, width - PLACE.left[0], 220, { ...small, size: 38, align: 'right' });
-    ctx.globalAlpha = 1;
+    // Three lines scattered over the head of the page.
+    const head = { size: 24, family: mono, color: INK };
+    fitText(ctx, scene.subtitle, 83, 260, { ...head, maxWidth: 855, align: 'left' });
+    fitText(ctx, scene.strings.outro, 938, 285, { ...head, maxWidth: 855, align: 'right' });
+    fitText(ctx, scene.title, 450, 323, { ...head, maxWidth: 700 });
 
-    const { settled, pair, flash } = momentAt(frame, scene);
-    for (let at = 0; at < 6; at++) {
-      const { x, y } = placeOf(at);
-      fitText(ctx, label(at), x, y - 34, { ...small, align: 'left' });
-      if (at >= settled) continue;
-      const photo = settledOf(at, scene);
+    const { settled, flight } = momentAt(frame);
+    ctx.font = `400 21px ${mono}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = INK;
+    for (let pair = 0; pair < 6; pair++) {
+      const { x, y } = placeOf(pair);
+      // The bottom of the ink, not the baseline, is 12 above the place: Chinese glyphs hang below it.
+      const hang = ctx.measureText(label(pair)).actualBoundingBoxDescent;
+      ctx.fillText(label(pair), x, y - 12 - hang, PLACE.width);
+    }
+    for (let pair = 0; pair < settled; pair++) {
+      const { x, y } = placeOf(pair);
+      const photo = settledOf(pair, scene);
       coverPhoto(ctx, assets(photo.id, 'S'), photo, x, y, PLACE.width, PLACE.height);
     }
-    if (!flash) return;
+    if (!flight) return;
 
-    // From the width of the page down to nearly the place, and from the middle of the page over to it.
-    const along = flash.step / FLASHES;
-    const place = placeOf(pair);
-    const w = width + (PLACE.width - width) * along;
-    const h = (w * PLACE.height) / PLACE.width;
-    const x = (width - w) / 2 + (place.x + PLACE.width / 2 - width / 2) * along;
-    const centre = place.y + PLACE.height / 2;
-    coverPhoto(ctx, assets(flash.photo.id, 'L'), flash.photo, x, centre - h / 2, w, h);
-    fitText(ctx, label(pair), x + w / 2, centre, { size: w * 0.085, weight: 300, family: scene.fontStack, color: '#fff', maxWidth: w * 0.8 });
+    const { photo, tier, x, y, width, height } = flashAt(flight, scene);
+    coverPhoto(ctx, assets(photo.id, tier), photo, x, y, width, height);
+    fitText(ctx, label(flight.pair), x + width / 2, y + height * 0.515, {
+      size: width * 0.077,
+      weight: 300,
+      family: scene.fontStack,
+      color: '#fff',
+      maxWidth: width * 0.8,
+    });
   },
 };
