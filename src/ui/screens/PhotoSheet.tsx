@@ -11,13 +11,36 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 
-const IMAGE = 'size-full rounded-lg object-cover outline-1 -outline-offset-1 outline-black/10 [-webkit-touch-callout:none]';
+const IMAGE = 'size-full rounded-lg object-cover outline-1 -outline-offset-1 outline-cream/15 [-webkit-touch-callout:none]';
+
+/** How long a deleted photo can be put back. */
+const UNDO_MS = 6000;
+
+/** Offers the photo just deleted back. Mounted anew for each delete, so each gets its full time. */
+function Offer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onExpire: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onExpire, UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [onExpire]);
+  return (
+    <div
+      data-testid="undo-bar"
+      className="enter-rise pointer-events-auto flex items-center gap-1 rounded-full bg-cream py-0.5 pr-1 pl-4 text-sm text-ink shadow-[0_8px_22px_rgb(0_0_0/0.45)]"
+    >
+      {t.photoRemoved}
+      <span aria-hidden="true">·</span>
+      <button type="button" onClick={onUndo} className="focus-inset h-11 rounded-full px-3 font-bold hover:bg-ink/8">
+        {t.undo}
+      </button>
+    </div>
+  );
+}
 
 function Badge({ number }: { number: number }) {
   return (
@@ -94,6 +117,9 @@ export default function PhotoSheet({
   onReorder,
   onCaption,
   onRemove,
+  offer,
+  onUndo,
+  onExpire,
   onClose,
 }: {
   t: Dictionary;
@@ -103,6 +129,10 @@ export default function PhotoSheet({
   onReorder: (from: string, to: string) => void;
   onCaption: (id: string) => void;
   onRemove: (id: string) => void;
+  /** The id of the deleted photo that can still be put back. */
+  offer: string | null;
+  onUndo: () => void;
+  onExpire: () => void;
   onClose: () => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
@@ -164,7 +194,10 @@ export default function PhotoSheet({
             },
           }}
         >
-          <ol className="focus-inset grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pt-2.5 pb-8">
+          {/* While a photo is on offer, the last row can be scrolled clear of the bar. */}
+          <ol
+            className={`focus-inset grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto px-4 pt-2.5 ${offer ? 'pb-20' : 'pb-8'}`}
+          >
             {photos.length < MAX_PHOTOS && (
               <li className="aspect-square">
                 <button
@@ -199,6 +232,10 @@ export default function PhotoSheet({
             )}
           </DragOverlay>
         </DndContext>
+        {/* Always there, so that what appears in it is announced. */}
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+          {offer && <Offer key={offer} t={t} onUndo={onUndo} onExpire={onExpire} />}
+        </div>
       </div>
     </div>
   );

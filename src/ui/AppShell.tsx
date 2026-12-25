@@ -48,6 +48,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     [templateId, title, subtitle, photos, seed, videoLocale],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
+  const removed = state.removed?.photo;
+  const kept = useRef(photos);
+  kept.current = photos;
 
   useEffect(() => {
     setReady(true);
@@ -59,6 +62,13 @@ export default function AppShell({ locale }: { locale: Locale }) {
   useEffect(() => {
     if (url) return () => URL.revokeObjectURL(url);
   }, [url]);
+  // A deleted photo's thumbnail lives for as long as the photo can be put back, and no longer.
+  useEffect(() => {
+    if (removed)
+      return () => {
+        if (!kept.current.some((photo) => photo.id === removed.id)) URL.revokeObjectURL(removed.thumb);
+      };
+  }, [removed]);
 
   // Preflight: find out before any photo is picked whether this browser can make the video.
   useEffect(() => {
@@ -77,6 +87,12 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
   const pick = () => input.current?.click();
   const expireToast = useCallback((id: number) => dispatch({ type: 'toastExpired', id }), []);
+  const dropRemoval = useCallback(() => dispatch({ type: 'removalDropped' }), []);
+
+  function closeSheet() {
+    setSheetOpen(false);
+    dropRemoval();
+  }
 
   async function addFiles(files: File[]) {
     if (files.length === 0 || reading.current) return;
@@ -109,12 +125,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
     reading.current = null;
     for (const photo of state.incoming) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'ingestCancelled' });
-  }
-
-  function remove(id: string) {
-    const photo = state.photos.find((p) => p.id === id);
-    if (photo) URL.revokeObjectURL(photo.thumb);
-    dispatch({ type: 'removed', id });
   }
 
   async function make() {
@@ -282,8 +292,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAdd={pick}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
               onCaption={setCaptionId}
-              onRemove={remove}
-              onClose={() => setSheetOpen(false)}
+              onRemove={(id) => dispatch({ type: 'removed', id })}
+              offer={state.removed?.photo.id ?? null}
+              onUndo={() => dispatch({ type: 'removalUndone' })}
+              onExpire={dropRemoval}
+              onClose={closeSheet}
             />
           )}
           {state.phase === 'edit' && sheetOpen && captioned >= 0 && (
