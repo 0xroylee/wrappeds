@@ -185,9 +185,10 @@ section:lang(zh-Hans) {
 }
 @media (min-width: 1024px) {
   .meadow .grass { width: max(1920px, 100%); }
-  /* No wider than the margin beside the card row, nor so tall on a low window that they reach the stars. */
+  /* 24px short of the margin beside the card row, which keeps 16px clear of the cards' paper corners, nor so tall on
+     a low window that they reach the stars. `%` is of the meadow, which a scrollbar narrows as it does the row. */
   .meadow .left,
-  .meadow .right { width: clamp(96px, min(50vw - var(--card) * 2.5 - 40px, 37vh), 340px); }
+  .meadow .right { width: min(50% - var(--card) * 2.5 - 64px, max(96px, 37vh), 340px); }
 }
 
 /* The sheet over the finished video, the Home Screen dialog. */

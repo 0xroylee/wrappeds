@@ -181,6 +181,48 @@ async function expectIcons(page: Page) {
   expect(icons.filter(([name, filled]) => filled !== (name === 'play'))).toEqual([]);
 }
 
+/**
+ * The clear width between the side flowers and the nearer end of the card row: its heading, its cards, their paper
+ * corners and their names. Zero or less where a flower reaches them.
+ */
+const flowerGap = (page: Page) =>
+  page.evaluate(() => {
+    const box = (element: Element) => element.getBoundingClientRect();
+    const list = document.querySelector('[data-testid="template-card"]')!.parentElement!;
+    const row = [document.querySelector('h2')!.parentElement!, list, ...list.querySelectorAll('.corners, p')].map(box);
+    return Math.min(
+      Math.min(...row.map((part) => part.left)) - box(document.querySelector('.meadow .left')!).right,
+      box(document.querySelector('.meadow .right')!).left - Math.max(...row.map((part) => part.right)),
+    );
+  });
+
+async function expectFlowerGap(page: Page, where: string) {
+  const gap = await flowerGap(page);
+  console.log(`flowers (${test.info().project.name}) ${where}: ${gap.toFixed(1)} px clear of the card row`);
+  expect.soft(gap, `${where}: clear width between the flowers and the card row`).toBeGreaterThanOrEqual(16);
+}
+
+/**
+ * A scrollbar that takes its own room, as on Windows, narrows the page but not `vw` or the media queries. The test
+ * browsers draw none, so the page is narrowed by hand. 1024×900 has the largest cards in the narrowest window.
+ */
+test('the side flowers stay clear of the card row beside a visible scrollbar', async ({ page }) => {
+  await page.goto('/');
+  await expect(pickButton(page)).toBeEnabled();
+  await page.addStyleTag({ content: 'html { width: calc(100% - 17px); }' });
+  for (const [width, height] of [
+    [1024, 768],
+    [1024, 900],
+    [1280, 720],
+    [1366, 650],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await page.locator('.meadow').evaluate((meadow) => meadow.getBoundingClientRect().width)).toBe(width - 17);
+    await expectFlowerGap(page, `${width}×${height} less a scrollbar`);
+  }
+});
+
 for (const locale of LOCALES) {
   test(`the ${locale} home page holds together and stays readable at every size`, async ({ page }) => {
     test.setTimeout(300_000);
@@ -212,6 +254,8 @@ for (const locale of LOCALES) {
         };
       });
       expect.soft(layout.scrollsSideways, `${where}: the page scrolls sideways`).toBe(false);
+      // On the wide page the flowers stand beside the card row, with room between them.
+      if (width >= 1024) await expectFlowerGap(page, where);
       // Above a phone's width all five fit: none is cut by the edge of the column.
       if (width > 640) expect.soft(layout.cardsOnScreen, `${where}: template cards wholly on screen`).toBe(5);
       expect.soft(layout.grassWidth, `${where}: the grass spans the page`).toBeGreaterThanOrEqual(width);
