@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
+import { hold, installHolds } from './helpers/hold';
 
 /**
  * A picture of every screen, for docs/iphone-test.md. Every run takes them all into `artifacts/`; run with
@@ -30,36 +31,9 @@ const done = (page: Page) => page.getByRole('heading', { name: '影片做好了'
 const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
 const doneButton = (page: Page) => page.getByRole('button', { name: '完成' }).last();
 
-/** Faults a picture needs, switched on from the test through `window.__hold`. */
-type Hold = 'reading' | 'encoding' | 'error' | null;
-
-const hold = (page: Page, what: Hold) =>
-  page.evaluate((what) => void Object.assign(window, { __hold: what }), what);
-
 test('the whole flow, screen by screen', async ({ page }) => {
+  await installHolds(page);
   await page.addInitScript(() => {
-    const held = () => (window as unknown as { __hold?: string }).__hold;
-    const decode = window.createImageBitmap;
-    window.createImageBitmap = ((source: ImageBitmapSource) =>
-      held() === 'reading' && source instanceof File && source.name === 'photo-4.jpg'
-        ? new Promise<ImageBitmap>(() => {})
-        : decode(source)) as typeof createImageBitmap;
-    const stalled = new WeakSet<VideoEncoder>();
-    const { encode } = VideoEncoder.prototype;
-    const queueSize = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'encodeQueueSize')!;
-    VideoEncoder.prototype.encode = function (frame, options) {
-      const number = Math.round((frame.timestamp * 30) / 1e6);
-      if (held() === 'error' && number >= 40) throw new DOMException('injected', 'EncodingError');
-      // Swallowed from the middle on, and the queue then reads as full, so the percentage stops there.
-      if (held() === 'encoding' && number >= 150) stalled.add(this);
-      else encode.call(this, frame, options);
-    };
-    Object.defineProperty(VideoEncoder.prototype, 'encodeQueueSize', {
-      configurable: true,
-      get() {
-        return stalled.has(this as VideoEncoder) ? 100 : queueSize.get!.call(this);
-      },
-    });
     // The iPhone's share sheet, so the done screen looks as it does there.
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
