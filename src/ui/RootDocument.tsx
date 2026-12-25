@@ -12,6 +12,17 @@ export const metadataFor = (locale: Locale): Metadata => ({
   metadataBase: new URL(`https://${DOMAIN}`),
   title: BRAND,
   description: dictionaries[locale].tagline,
+  // What a link shows when it is shared on Threads, Instagram or LINE: the top of the home page.
+  openGraph: {
+    type: 'website',
+    siteName: BRAND,
+    title: BRAND,
+    description: dictionaries[locale].tagline,
+    url: locale === 'zh-Hans' ? '/zh-cn' : '/',
+    locale: locale === 'zh-Hans' ? 'zh_CN' : 'zh_TW',
+    images: [{ url: `/og/${locale.toLowerCase()}.jpg`, width: 1200, height: 630, alt: BRAND }],
+  },
+  twitter: { card: 'summary_large_image' },
 });
 
 /** The browser's own bars take the colour at the top of the sky. */
