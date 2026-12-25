@@ -50,7 +50,7 @@ function Badge({ number }: { number: number }) {
   );
 }
 
-/** A photo: hold and drag to move it, tap to write its caption. */
+/** A photo: hold and drag to move it, and where the template draws captions, tap to write one. */
 function Tile({
   t,
   photo,
@@ -61,7 +61,8 @@ function Tile({
   t: Dictionary;
   photo: Photo;
   number: number;
-  onCaption: () => void;
+  /** Absent when the template draws no caption. */
+  onCaption?: () => void;
   /** `focused` is whether the delete button had the focus, which goes with the tile. */
   onRemove: (focused: boolean) => void;
 }) {
@@ -80,14 +81,14 @@ function Tile({
         type="button"
         {...attributes}
         {...listeners}
-        aria-label={fill(t.writeCaption, number)}
+        aria-label={fill(onCaption ? t.writeCaption : t.photoTile, number)}
         onClick={onCaption}
         className="block size-full touch-manipulation rounded-lg select-none hover:brightness-110"
       >
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
       <Badge number={number} />
-      {photo.caption && (
+      {onCaption && photo.caption && (
         <span
           data-testid="caption-mark"
           className="pointer-events-none absolute bottom-1 left-1 grid h-4.5 place-items-center rounded-[5px] bg-cream px-1 text-[10px] font-extrabold text-ink"
@@ -128,7 +129,8 @@ export default function PhotoSheet({
   covered: boolean;
   onAdd: () => void;
   onReorder: (from: string, to: string) => void;
-  onCaption: (id: string) => void;
+  /** Absent when the template draws no caption. */
+  onCaption?: (id: string) => void;
   onRemove: (id: string) => void;
   /** The id of the deleted photo that can still be put back. */
   offer: string | null;
@@ -196,7 +198,7 @@ export default function PhotoSheet({
             {t.sheetDone}
           </button>
         </div>
-        <p className="px-4 text-[13px] text-cream/86">{t.sheetHint}</p>
+        <p className="px-4 text-[13px] text-cream/86">{onCaption ? t.sheetHint : t.sheetHintPlain}</p>
         <DndContext
           id="photos"
           sensors={sensors}
@@ -238,7 +240,7 @@ export default function PhotoSheet({
                   t={t}
                   photo={photo}
                   number={i + 1}
-                  onCaption={() => onCaption(photo.id)}
+                  onCaption={onCaption && (() => onCaption(photo.id))}
                   onRemove={(focused) => {
                     deletedAt.current = i;
                     if (focused) landing.current = i;

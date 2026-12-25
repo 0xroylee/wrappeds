@@ -10,7 +10,7 @@ import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import type { TemplateId } from '../templates/contract';
-import { templates } from '../templates/registry';
+import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
 import { buildScene, initialState, reducer } from './editor-state';
 import DoneScreen from './screens/DoneScreen';
@@ -302,7 +302,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               covered={captioned >= 0}
               onAdd={pick}
               onReorder={(from, to) => dispatch({ type: 'reordered', from, to })}
-              onCaption={setCaptionId}
+              onCaption={drawsCaption(state.templateId) ? setCaptionId : undefined}
               onRemove={(id) => dispatch({ type: 'removed', id })}
               offer={state.removed?.photo.id ?? null}
               onUndo={() => dispatch({ type: 'removalUndone' })}

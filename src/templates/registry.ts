@@ -24,5 +24,8 @@ export const templates: Record<TemplateId, Template> = {
   sticker,
 };
 
+/** Whether the template draws a photo's caption. Where it does not, there is nowhere to write one. */
+export const drawsCaption = (id: TemplateId) => id === 'polaroid' || id === 'months';
+
 /** The ones a person can pick, in the order they are shown. The others only play videos that were made with them. */
 export const offered: readonly Template[] = [nest, pairs, pile, rollover, sticker];
