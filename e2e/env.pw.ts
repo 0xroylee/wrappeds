@@ -55,6 +55,21 @@ for (const [name, userAgent, shown] of IN_APPS) {
   });
 }
 
+test.describe('inside an app that cannot make videos', () => {
+  test.use({ userAgent: IN_APPS[4][1] });
+  test('the unsupported screen still offers the way out', async ({ page }) => {
+    await page.addInitScript(() => {
+      delete (window as { VideoEncoder?: unknown }).VideoEncoder;
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
+    await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
+    const href = await banner(page).getByRole('link', { name: '用瀏覽器開啟' }).getAttribute('href');
+    expect(new URL(href!).searchParams.get('openExternalBrowser')).toBe('1');
+    await expect(banner(page).getByRole('button', { name: '繼續在這裡做' })).toHaveCount(0);
+  });
+});
+
 test.describe('plain Safari', () => {
   test.use({ userAgent: SAFARI });
 

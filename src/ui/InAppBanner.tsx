@@ -17,7 +17,7 @@ const appName = (app: InApp, t: Dictionary) =>
   })[app];
 
 /** Inside another app's browser the video may not save, so say how to leave. The flow stays usable. */
-export default function InAppBanner({ t }: { t: Dictionary }) {
+export default function InAppBanner({ t, canStay = true }: { t: Dictionary; canStay?: boolean }) {
   const [found, setFound] = useState<{ app: InApp; href: string } | null>(null);
   useEffect(() => {
     const app = detectInApp(navigator.userAgent);
@@ -41,9 +41,11 @@ export default function InAppBanner({ t }: { t: Dictionary }) {
           </a>
         )}
         <CopyLinkButton t={t} className={`${button} border border-neutral-200 bg-white`} />
-        <button type="button" className={button} onClick={() => setFound(null)}>
-          {t.inAppStay}
-        </button>
+        {canStay && (
+          <button type="button" className={button} onClick={() => setFound(null)}>
+            {t.inAppStay}
+          </button>
+        )}
       </div>
     </aside>
   );

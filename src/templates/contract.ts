@@ -1,10 +1,11 @@
+import type { TEMPLATE_IDS } from '../core/count';
 import type { Locale } from '../i18n';
 
 /** Logical drawing space. Templates draw in these units; the compositor scales to the output size. */
 export const STAGE = { width: 1080, height: 1920 } as const;
 
 export type PhotoId = string;
-export type TemplateId = 'flash' | 'polaroid' | 'film' | 'grid' | 'months';
+export type TemplateId = (typeof TEMPLATE_IDS)[number];
 /** S: at most 480 px on the long edge. L: at most 1600 px. */
 export type Tier = 'S' | 'L';
 export type AssetReq = { id: PhotoId; tier: Tier };

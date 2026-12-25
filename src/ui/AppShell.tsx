@@ -7,6 +7,7 @@ import { BitmapCache } from '../media/bitmap-cache';
 import { detectFullRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { ingestFiles } from '../media/photo-pipeline';
+import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import { templates } from '../templates/registry';
 import { buildScene, initialState, reducer } from './editor-state';
@@ -149,6 +150,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
         dispatch({ type: 'exportSucceeded', result, projectId });
         // Not awaited, and after the video is on screen: a full or broken store cannot cost the user the video.
         history.save(state, projectId, videoLocale);
+        reportExport({ tpl: scene.templateId, n: scene.photos.length, loc: locale });
       } else if (outcome.kind === 'unsupported') dispatch({ type: 'unsupported' });
     } catch (error) {
       if (controller.signal.aborted) return;

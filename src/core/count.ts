@@ -1,0 +1,13 @@
+/** What one successful export reports, shared by the page and the Worker. No DOM types: the Worker reads this. */
+export const COUNT_PATH = '/api/count';
+export const TEMPLATE_IDS = ['flash', 'polaroid', 'film', 'grid', 'months'] as const;
+export const LOCALES = ['zh-Hant', 'zh-Hans'] as const;
+
+export type CountPayload = {
+  v: 1;
+  tpl: (typeof TEMPLATE_IDS)[number];
+  /** Photos in the video. */
+  n: number;
+  res: 720;
+  loc: (typeof LOCALES)[number];
+};
