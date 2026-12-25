@@ -34,23 +34,23 @@ export default function InAppBanner({
   }, []);
   if (!found) return null;
 
-  const button = 'flex h-11 items-center rounded-full px-4 text-sm font-semibold';
+  const button = 'flex h-11 items-center rounded-xl px-4 text-sm font-semibold';
   return (
-    <aside data-testid="in-app-banner" className="mx-4 mt-4 rounded-2xl bg-fill p-4">
+    <aside data-testid="in-app-banner" className="mx-4 mt-4 rounded-2xl bg-cream p-4 text-ink">
       <p className="flex items-center gap-2 text-[15px] font-bold">
         <Icon name="info" className="size-5" />
         {t.inAppTitle.replace('{app}', appName(found.app, t))}
       </p>
       {/* UNVERIFIED: each app's real menu wording needs a check on a phone, so the steps stay neutral. */}
-      <p className="pt-1.5 text-sm leading-relaxed text-neutral-700">{t.inAppSteps}</p>
+      <p className="pt-1.5 text-sm leading-relaxed text-ink-2">{t.inAppSteps}</p>
       {note && <p className="pt-1.5 text-sm leading-relaxed font-semibold">{note}</p>}
       <div className="flex flex-wrap items-center gap-2 pt-3">
         {found.app === 'line' && (
-          <a href={lineExternalUrl(found.href)} className={`${button} bg-black text-white`}>
+          <a href={lineExternalUrl(found.href)} className={`${button} bg-ink text-cream`}>
             {t.inAppOpenExternal}
           </a>
         )}
-        <CopyLinkButton t={t} className={`${button} border border-neutral-200 bg-white`} />
+        <CopyLinkButton t={t} className={`${button} border border-ink/20`} />
         {canStay && (
           <button type="button" className={button} onClick={() => setFound(null)}>
             {t.inAppStay}

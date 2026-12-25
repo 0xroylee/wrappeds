@@ -127,7 +127,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   mediabunnySource: '本站使用 Mediabunny 制作视频文件，源代码在这里获取：',
 
   // History.
-  historyHeading: '最近做的',
+  historyHeading: '我做过的视频',
   historyCap: '最多保留 {n} 个',
   historyDelete: '删除「{title}」',
   historyDeleteConfirm: '删除这条记录？照片和设置会一起清掉。',
@@ -138,4 +138,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   historyDeleteFailed: '没能删除，这条记录还在。请再试一次。',
   historyNotSavedFull: '视频已做好，记录已满，这次没有存进记录。',
   historyNotSaved: '视频已做好，但这次没能存进记录。',
+
+  // Dusk style.
+  desktopHint: '手机上也一样能做',
 };

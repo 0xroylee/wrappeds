@@ -126,7 +126,7 @@ export const zhHant = {
   mediabunnySource: '本站使用 Mediabunny 製作影片檔，原始碼在這裡取得：',
 
   // History.
-  historyHeading: '最近做的',
+  historyHeading: '我做過的影片',
   historyCap: '最多保留 {n} 支',
   historyDelete: '刪除「{title}」',
   historyDeleteConfirm: '刪除這筆紀錄？照片和設定會一起清掉。',
@@ -137,4 +137,7 @@ export const zhHant = {
   historyDeleteFailed: '沒能刪除，這筆紀錄還在。請再試一次。',
   historyNotSavedFull: '影片已做好，紀錄已滿，這次沒有存進紀錄。',
   historyNotSaved: '影片已做好，但這次沒能存進紀錄。',
+
+  // Dusk style.
+  desktopHint: '手機上也一樣能做',
 };

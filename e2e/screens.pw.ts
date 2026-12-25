@@ -153,7 +153,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
   await shoot(page, '12-home-with-history');
   // The list by itself, with the note on how long it is kept.
   await page
-    .getByRole('region', { name: '最近做的' })
+    .getByRole('region', { name: '我做過的影片' })
     .screenshot({ path: `${FOLDER}/13-history-list.png`, scale: 'css', animations: 'disabled' });
 });
 

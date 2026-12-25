@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @custom-variant tall (@media (min-height: 701px));
+/* The wide home page: one-line headline, five cards in a row, the large meadow. */
+@custom-variant desk (@media (min-width: 1024px));
 
 /* Subsets of the characters the site prints, see `scripts/subset-fonts.ts`. One weight each; the wide
    `font-weight` range stops the browser from faking a bold. */
@@ -34,13 +36,13 @@
 @theme {
   --font-display: 'Anton', ui-sans-serif, sans-serif;
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang TC', 'Noto Sans TC', 'Helvetica Neue', sans-serif;
-  /* The dusk palette. */
+  /* The dusk palette. The sky's own colours are in `.sky` below. */
   --color-night: #0b2624;
   --color-navy: #1b2740;
   --color-cream: #f7f0e1;
   --color-ink: #1d1b2a;
   --color-ink-2: #5a5368;
-  --color-accent: #ff5b2e;
+  --color-accent: #f6b765;
   --color-fill: #efefef;
 }
 
@@ -60,58 +62,171 @@ section:lang(zh-Hans) {
 }
 :lang(zh-Hans) {
   --font-sans: -apple-system, 'SF Pro Text', 'PingFang SC', 'Noto Sans SC', 'Helvetica Neue', sans-serif;
-  font-family: var(--font-sans);
 }
 
-/* A tile standing in for a photo. */
-.ph {
+@layer base {
+  [lang='zh-Hans'] {
+    font-family: var(--font-sans);
+  }
+  html {
+    background: var(--color-night);
+  }
+}
+
+/* ---------- the dusk page: sky over a strip of ground ---------- */
+
+.dusk {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  color: var(--color-cream);
+}
+.sky {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  /* `clip`, not `hidden`: the pick button stays sticky. */
+  overflow: clip;
+  /* The colours near the horizon are fixed in pixels from the ground, so text above it keeps its contrast
+     however tall the page grows. A short screen lowers them all, or the glow would reach up into the words. */
+  --horizon: 1;
+  background:
+    url('/art/grain.webp') 0 0 / 96px 96px,
+    radial-gradient(
+      75% calc(var(--horizon) * 203px) at 50% calc(100% - var(--horizon) * 35px),
+      rgb(255 214 150 / 0.9), rgb(248 176 122 / 0.5) 38%, rgb(240 150 120 / 0) 72%
+    ),
+    linear-gradient(
+      #0b2624, #113332 88px, #19394a 206px, #2a3c5b 324px, #3f3f6a calc(100% - var(--horizon) * 322px),
+      #57457a calc(100% - var(--horizon) * 246px), #7a5381 calc(100% - var(--horizon) * 170px),
+      #a8657f calc(100% - var(--horizon) * 102px), #d9867a calc(100% - var(--horizon) * 52px),
+      #f1a874 calc(100% - var(--horizon) * 18px), #f6c27a
+    );
+}
+@media (max-height: 700px) and (max-width: 1023px) {
+  .sky {
+    --horizon: 0.65;
+  }
+}
+.ground {
+  position: relative;
+  background: var(--color-navy);
+}
+
+/* The crayon flowers and grass, standing on the ground at the foot of the sky. */
+.meadow {
+  position: absolute;
+  inset: auto 0 0;
+  pointer-events: none;
+}
+.meadow img {
+  position: absolute;
+  bottom: 0;
+  max-width: none;
+}
+.meadow .left { left: 0; width: 132px; }
+.meadow .right { right: 0; width: 132px; }
+.meadow .grass { left: 50%; width: 640px; translate: -50%; }
+@media (min-width: 641px) {
+  .meadow .grass { width: 1920px; }
+}
+/* Smaller flowers on a short or narrow phone, where they would reach up into the words. */
+@media (max-height: 700px), (max-width: 359px) {
+  .meadow .left,
+  .meadow .right { width: 84px; }
+}
+/* The sheet over the finished video, the Home Screen dialog. */
+.dusk-sheet {
+  background: linear-gradient(#123534, #1b3a4a 34%, #2c3d5c 68%, #3d3f69);
+  color: var(--color-cream);
+}
+
+/* Long pages of small text: the same sky without its bright horizon. */
+.dusk-deep {
+  min-height: 100dvh;
+  background:
+    url('/art/grain.webp') 0 0 / 96px 96px,
+    linear-gradient(#0b2624, #113332 160px, #19394a 420px, #2a3c5b 900px, #33385f);
+  color: var(--color-cream);
+}
+
+/* The editor and the done screen stay dark, with a little of the dusk left in them. */
+.dusk-editor {
+  background:
+    url('/art/editor-stars.webp') bottom center / 390px 264px no-repeat,
+    radial-gradient(130% 34% at 50% 106%, rgb(241 168 116 / 0.3), rgb(122 83 129 / 0.62) 30%, rgb(42 60 91 / 0.32) 60%, rgb(11 38 36 / 0) 85%),
+    radial-gradient(90% 30% at 50% -6%, rgb(17 51 50 / 0.7), rgb(11 38 36 / 0) 70%),
+    #0a0c10;
+  color: var(--color-cream);
+}
+/* ---------- home ---------- */
+
+/* The year in the headline, with the crayon lines under it. */
+.year {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.14em 0 0.04em;
+  color: var(--color-accent);
+  font: italic 400 1.36em / 0.8 var(--font-serif);
+  letter-spacing: 0;
+}
+.year img {
+  position: absolute;
+  top: -14px;
+  left: -14px;
+  width: calc(100% + 28px);
+  height: calc(100% + 30px);
+  max-width: none;
+  pointer-events: none;
+}
+
+/* A template's card: smaller on a short phone screen, so the three steps stay above the button. */
+:root { --card: 96px; }
+@media (min-height: 701px) {
+  :root { --card: 118px; }
+}
+.template-card { width: var(--card); }
+.template-thumb {
+  position: relative;
+  width: var(--card);
+  aspect-ratio: 118 / 170;
+  border-radius: 5px;
+  box-shadow: 0 10px 22px rgb(8 10 30 / 0.38);
+}
+.template-card:nth-child(1) .template-thumb { rotate: -1.4deg; }
+.template-card:nth-child(2) .template-thumb { rotate: 1deg; }
+.template-card:nth-child(3) .template-thumb { rotate: -0.6deg; }
+.template-card:nth-child(4) .template-thumb { rotate: 1.2deg; }
+.template-card:nth-child(5) .template-thumb { rotate: -1deg; }
+/* The paper corners of a photo album. */
+.template-thumb .corners {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  max-width: none;
+  pointer-events: none;
+}
+
+/* A template's crayon drawing with its words over it, see `TemplateArt`. */
+.art {
   position: relative;
   display: block;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
-  background: linear-gradient(140deg, hsl(var(--h) 72% 80%), hsl(calc(var(--h) + 38) 58% 60%));
+  border-radius: inherit;
 }
-
-/* Template drawings on the home screen, in a 104×185 box scaled to the card. */
-:root { --art-zoom: 1.5385; }
-/* A short phone screen still shows the three steps above the button. */
-@media (max-height: 700px) {
-  :root { --art-zoom: 1.2; }
+.art > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
-.art-card { width: calc(104px * var(--art-zoom)); }
-.art-card > div { height: calc(185px * var(--art-zoom)); }
-.art { position: relative; width: 104px; height: 185px; zoom: var(--art-zoom); }
-.art-flash { background: #17171b; }
-.art-flash .ph { position: absolute; left: 12%; top: 16%; width: 76%; height: 46%; border-radius: 6px; rotate: -4deg; }
-.art-flash .yy { position: absolute; left: 10px; bottom: 26px; font: 40px/1 var(--font-display); color: #fff; letter-spacing: 1px; }
-.art-flash .ss { position: absolute; left: 11px; bottom: 12px; font-size: 10px; color: rgb(255 255 255 / 0.7); }
-.art-pola { background: #eadfce; }
-.art-pola .cardp { position: absolute; width: 66px; height: 80px; background: #fff; border-radius: 3px; padding: 5px 5px 0; box-shadow: 0 4px 10px -4px rgb(0 0 0 / 0.35); }
-.art-pola .cardp .ph { width: 56px; height: 54px; border-radius: 1px; }
-.art-pola .cardp i { display: block; margin: 6px 4px 0; height: 4px; border-radius: 2px; background: #c9c3b9; }
-.art-film { background: #1a1a1a; }
-.art-film .strip { position: absolute; left: 14px; right: 14px; top: 0; bottom: 0; background: #2b2723; }
-.art-film .strip::before,
-.art-film .strip::after { content: ''; position: absolute; top: 0; bottom: 0; width: 8px; background: repeating-linear-gradient(#2b2723 0 6px, #e9e2d6 6px 11px, #2b2723 11px 16px); }
-.art-film .strip::before { left: 2px; }
-.art-film .strip::after { right: 2px; }
-.art-film .fr { position: absolute; left: 13px; right: 13px; height: 70px; border-radius: 2px; }
-.art-grid { background: #f3efe9; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 26px 8px; align-content: center; }
-.art-grid .ph { aspect-ratio: 1; border-radius: 2px; }
-.art-months { background: #fff6ec; color: #000; }
-.art-months .mo { position: absolute; left: 10px; top: 12px; font-size: 21px; font-weight: 800; }
-.art-months .en { position: absolute; right: 10px; top: 14px; font: 15px/1 var(--font-display); color: var(--color-accent); letter-spacing: 1px; }
-.art-months .ph { position: absolute; left: 10px; right: 10px; top: 48px; height: 104px; border-radius: 6px; }
-.art-months i { position: absolute; left: 10px; bottom: 14px; height: 4px; width: 52px; border-radius: 2px; background: #d9cfc2; }
-
-/* A template drawing cut to a circle. */
-.circ { --art-zoom: 0.5; }
-.circ .art { flex: none; }
-/* Only the middle of the box shows, so these two move what names them into it. */
-.circ .art-flash .ph { top: 27%; height: 26%; left: 20%; width: 60%; }
-.circ .art-flash .yy { left: 0; right: 0; bottom: 42px; text-align: center; }
-.circ .art-months .mo { left: 0; right: 0; top: 56px; text-align: center; font-size: 34px; }
-.circ .art-months .en { left: 0; right: 0; top: 98px; text-align: center; font-size: 30px; }
-.circ .art-flash .ss, .circ .art-months .ph, .circ .art-months i { display: none; }
 
 /* The failed alert grows into place. */
 .alert { animation: alert-in 0.18s ease-out; }
