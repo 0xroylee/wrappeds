@@ -143,7 +143,7 @@ export default function HomeScreen({
             width={100}
             height={100}
             lazy={false}
-            className="absolute top-11 -right-2.5 [&:lang(en)]:-right-6 max-[641px]:[&:lang(en)]:top-2 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
+            className="absolute top-11 -right-2.5 [&:lang(en)]:-right-8 max-[641px]:[&:lang(en)]:top-2 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
           />
         </picture>
         <h1 className="text-center font-hand text-[34px] leading-[1.24] font-medium tracking-[0.02em] tall:text-[38px] tablet-tall:text-[54px] desk:text-[clamp(48px,4.7vw,68px)] desk:leading-[1.2] short-desk:text-[clamp(44px,min(4.7vw,8vh),68px)]">
