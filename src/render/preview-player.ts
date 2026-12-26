@@ -34,6 +34,7 @@ export class PreviewPlayer {
     private canvas: HTMLCanvasElement,
     blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
     private onFrame: (frame: number, total: number) => void,
+    private onDrawn?: (frame: number) => void,
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.cache = new BitmapCache(blobOf);
@@ -142,6 +143,7 @@ export class PreviewPlayer {
         renderFrame(this.ctx, frame, scene, tpl, assets, this.canvas.width / STAGE.width);
         this.canvas.dataset.frame = String(frame);
         this.canvas.dataset.template = tpl.id;
+        this.onDrawn?.(frame);
         this.cache.prefetch(schedule.upcoming(frame));
       } catch (error) {
         // Dropped on purpose: go round again with what is current.

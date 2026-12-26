@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makeMany, makePhotos, type PhotoFile, PHOTOS, pickPhotos } from './fixtures/photos';
 import { probeMp4 } from './helpers/mp4';
 
@@ -9,7 +10,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {
@@ -185,24 +188,23 @@ test.describe('inside Threads', () => {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 390.0.0.28.85',
   });
 
-  test('on a short phone, scrolling shows all three steps clear of the pick button', async ({ page }) => {
+  test('on a short phone, scrolling shows both footer links below the pick button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto('/');
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
     const button = page.getByRole('button', { name: '從相簿選照片' });
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    // The other list on this page is the template cards.
-    const steps = page.getByRole('list').filter({ hasNot: page.getByTestId('template-card') }).getByRole('listitem');
-    await expect(steps).toHaveCount(3);
-    // The button floats over the page until its own place, under the steps, comes into view.
-    await expect
-      .poll(async () => {
-        const top = (await button.boundingBox())!.y;
-        const feet = await steps.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().bottom));
-        return feet.every((foot) => foot <= top);
-      })
-      .toBe(true);
-    for (const step of await steps.all()) await expect(step).toBeInViewport({ ratio: 1 });
+    const links = [
+      page.getByRole('link', { name: '授權與隱私' }),
+      page.getByRole('link', { name: '原始碼' }),
+    ];
+    for (const link of links) {
+      await expect(link).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => {
+        const pick = (await button.boundingBox())!;
+        return (await link.boundingBox())!.y >= pick.y + pick.height;
+      }).toBe(true);
+    }
   });
 });

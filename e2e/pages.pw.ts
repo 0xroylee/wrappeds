@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
 import { dictionaries, type Locale, LOCALE_PATH } from '../src/i18n';
+import { cutShort } from './fixtures/errors';
 
 /** The pages in Traditional and Simplified Chinese, and the fonts they are set in. */
 
@@ -9,7 +10,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {

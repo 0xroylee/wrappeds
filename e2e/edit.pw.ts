@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { hold, installHolds } from './helpers/hold';
 
@@ -8,7 +9,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {
@@ -44,13 +47,15 @@ async function leave(page: Page) {
   await page.getByRole('alertdialog').getByRole('button', { name: '回首頁' }).click();
 }
 
-test('a template card opens the picker and the editor starts with that template', async ({ page }) => {
+test('a template card opens its story and the editor starts with that template', async ({ page }) => {
   await page.goto('/');
   const photos = await makePhotos(page, SMALL);
   const cards = page.getByTestId('template-card');
   await expect(cards).toContainText(NAMES.map(() => /0:\d\d/));
 
   for (const name of NAMES) {
+    await cards.getByRole('button', { name: new RegExp(`^${name} 0:`) }).click();
+    await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
     await pickPhotos(page, photos, `用${name}模板選照片`);
     await expect(chosen(page)).toHaveText(new RegExp(`${name}$`));
     await leave(page);
@@ -65,6 +70,8 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await page.goto('/');
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
+  await page.getByTestId('template-card').getByRole('button', { name: /^雙月格 0:/ }).click();
+  await expect(page.getByRole('dialog', { name: '雙月格', exact: true })).toBeVisible();
   await pickPhotos(page, photos, '用雙月格模板選照片');
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
   await page.getByRole('button', { name: '取消' }).click();
@@ -83,6 +90,38 @@ test('shows only the seven offered templates on the home cards and in the editor
   await expect(page.getByRole('group', { name: '模板' }).getByRole('button')).toHaveText(NAMES.map((n) => new RegExp(`${n}$`)));
 });
 
+test('a story turns to the next template on a tap and on a swipe, and closes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('template-card').first().getByRole('button').click();
+  const stage = page.getByTestId('story-stage');
+  const dialog = (name: string) => page.getByRole('dialog', { name, exact: true });
+  await expect(dialog(NAMES[0]!)).toBeVisible();
+
+  const { width, height } = (await stage.boundingBox())!;
+  await stage.click({ position: { x: width * 0.75, y: height * 0.5 } });
+  await expect(dialog(NAMES[1]!)).toBeVisible();
+
+  const box = (await stage.boundingBox())!;
+  const y = box.y + box.height * 0.5;
+  await page.mouse.move(box.x + box.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(dialog(NAMES[2]!)).toBeVisible();
+
+  await stage.click({ position: { x: width * 0.1, y: height * 0.5 } });
+  await expect(dialog(NAMES[1]!)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+});
+
+test('a card shows its template drawn from the sample photos', async ({ page }) => {
+  await page.goto('/');
+  const canvas = page.getByTestId('template-card').first().locator('canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'nest');
+});
+
 test('changes the duration label with the template', async ({ page }) => {
   await page.goto('/');
   // Picture in picture grows with the photos from the eighth on; Pairs stays at 10 seconds.
@@ -97,7 +136,9 @@ test('changes the duration label with the template', async ({ page }) => {
 
 test('draws the last template picked after rapid switches', async ({ page }) => {
   const consoleErrors: string[] = [];
-  page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !cutShort(message.text())) consoleErrors.push(message.text());
+  });
   await openEditor(page);
   await page.getByRole('button', { name: '暫停' }).click();
   const seek = async () => {

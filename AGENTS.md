@@ -84,8 +84,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 | File in `e2e/` | What it covers |
 | --- | --- |
 | `tracer.pw.ts` | The shortest whole run: 6 photos to an MP4, with the right colours. |
-| `pick.pw.ts` | Choosing photos: order, limits, bad and transparent files, preparing and cancel, a video of 30 photos, the home page steps inside Threads. |
-| `edit.pw.ts` | Editing: templates, title, reorder, delete and undo, preview, leaving. |
+| `pick.pw.ts` | Choosing photos: order, limits, bad and transparent files, preparing and cancel, a video of 30 photos, the home page inside Threads. |
+| `edit.pw.ts` | Editing: templates, title, reorder, delete and undo, preview, leaving, and the home page's template stories. |
 | `publish.pw.ts` | Making and cancelling the video, the colours of the file, saving and sharing it, in-app browsers, unsupported browsers, history. |
 | `effects.pw.ts` | Each offered template, checked from the exported file, and that typed words and a deleted photo reach it. |
 | `pages.pw.ts` | Pages in Traditional and Simplified Chinese, manifests, 404, licences, font subsets. |

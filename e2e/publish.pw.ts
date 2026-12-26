@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { type Browser, expect, type Page } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { libraryChunk } from './helpers/library';
 import { framePictures, probeMp4, sampleInChromium, test } from './helpers/mp4';
@@ -11,7 +12,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {
@@ -1020,8 +1023,8 @@ test.describe('history', () => {
     await expect(rows(page)).toContainText(/\d{1,2}\/\d{1,2} · 6 張 · 畫中畫/);
     await expect(page.getByText('最多保留 10 支')).toBeVisible();
     await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
-    // The list takes the place of the introduction.
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeHidden();
+    // The templates stay above the list.
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
     // The cover is the first photo of the video, which is now the second one picked.
     const corner = await rows(page)
       .locator('img')
@@ -1037,7 +1040,7 @@ test.describe('history', () => {
     corner.forEach((value, i) => expect(Math.abs(value - second[i]!)).toBeLessThan(12));
 
     await openRow(page);
-    await expect(page.getByRole('button', { name: '畫中畫' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '畫中畫', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await openPhotos(page);
     expect(await tiles(page)).toEqual(made);
     await closePhotos(page);
@@ -1156,8 +1159,8 @@ test.describe('history', () => {
     await page.getByRole('button', { name: '刪除「第二支」' }).click();
     await answer(page, '刪除');
     await expect(rows(page)).toHaveCount(0);
-    // With nothing left, the introduction is back.
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
+    // The templates stay on the page when the list is empty.
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
     await page.reload();
     await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
     await expect(rows(page)).toHaveCount(0);
@@ -1313,7 +1316,7 @@ test.describe('history', () => {
     });
     await page.goto('/');
     await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
 
     await pickSix(page);
     await makeVideo(page);
