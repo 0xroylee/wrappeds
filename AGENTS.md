@@ -20,7 +20,8 @@ GitHub Actions runs `.github/workflows/verify.yml` on every pull request and pus
 hand from the Actions tab:
 
 - on Linux: lint, type check and build;
-- on macOS, one job for Chromium and one for WebKit: the end-to-end suite against that build.
+- on macOS, one job for Chromium (Apple silicon) and one for WebKit (Intel, where it draws like the reference
+  pictures): the end-to-end suite against that build.
 
 A push that passes is deployed by the same run. `develop` goes to the preview Worker and `main` goes to
 wrappeds.com. Nobody deploys production by hand, except to roll back. A failed end-to-end job keeps its report

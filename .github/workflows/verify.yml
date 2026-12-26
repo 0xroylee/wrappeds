@@ -40,7 +40,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
@@ -58,7 +58,8 @@ jobs:
           retention-days: 7
 
   # macOS, where the reference pictures of e2e/effects.pw.ts were made. Each engine has its own machine, and each
-  # machine runs one test at a time.
+  # machine runs one test at a time. WebKit runs on Intel: on the hosted Apple silicon machines, which are virtual,
+  # it draws the edges of pictures and text a little differently from the references.
   e2e:
     needs: build
     runs-on: ${{ matrix.os }}
@@ -66,8 +67,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [webkit]
-        os: [macos-15-intel]
+        include:
+          - project: chromium
+            os: macos-15
+          - project: webkit
+            os: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +85,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       # Chromium in the WebKit job too: files made by WebKit are checked in it.
       - run: bunx playwright install chromium ${{ matrix.project == 'webkit' && 'webkit' || '' }}
@@ -90,11 +94,11 @@ jobs:
         with:
           name: site-${{ github.sha }}
           path: out
-      - run: bunx playwright test --project=${{ matrix.project }} e2e/effects.pw.ts
+      - run: bunx playwright test --project=${{ matrix.project }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.project }}-${{ matrix.os }}
+          name: e2e-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/
