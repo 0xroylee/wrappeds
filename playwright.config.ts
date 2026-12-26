@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 120_000,
   workers: 1,
   reporter: 'list',
-  // Entrances are off, so that a test never catches a screen half way in. `e2e/motion.pw.ts` turns them on.
+  // Entrances are off, so that a test never catches a screen half way in.
   use: { baseURL: url, contextOptions: { reducedMotion: 'reduce' } },
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'] } },
