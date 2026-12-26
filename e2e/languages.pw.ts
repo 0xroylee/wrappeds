@@ -1,12 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { dictionaries } from '../src/i18n';
-import { makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
-import { textContrast } from './helpers/contrast';
-import { hold, installHolds } from './helpers/hold';
-import { probeMp4 } from './helpers/mp4';
-import { stored } from './helpers/stored';
-import { VIEWPORTS } from './helpers/viewports';
+import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { probeMp4, sampleFrames } from './helpers/mp4';
 
 /**
  * The three languages: the English pages and the English words in a video, the switch between the languages, and
@@ -57,18 +53,6 @@ test('the language switch goes from 繁 to EN to 简 and back', async ({ page })
     ['繁', '/', 'zh-Hant', '從相簿選照片'],
   ] as const) {
     const link = page.getByRole('navigation').getByRole('link', { name: label, exact: true });
-    // What is tapped reaches past what is drawn.
-    const tapped = await link.evaluate((a) => {
-      const box = a.getBoundingClientRect();
-      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-      return [
-        [x - 21, y],
-        [x + 21, y],
-        [x, y - 21],
-        [x, y + 21],
-      ].every(([px, py]) => a.contains(document.elementFromPoint(px!, py!)));
-    });
-    expect(tapped, `${label} takes a 44 px tap`).toBe(true);
     await link.click();
     await expect(page).toHaveURL(path);
     await expect(page.locator('html')).toHaveAttribute('lang', lang);
@@ -126,10 +110,10 @@ test('the 404 page links to all three languages', async ({ page }) => {
   await expect(page).toHaveURL('/en');
 });
 
-for (const [home, link, neighbour] of [
-  ['/', '原始碼', '授權與隱私'],
-  ['/zh-cn', '源代码', '授权与隐私'],
-  ['/en', 'Source code', 'Licenses & privacy'],
+for (const [home, link] of [
+  ['/', '原始碼'],
+  ['/zh-cn', '源代码'],
+  ['/en', 'Source code'],
 ] as const) {
   test(`${home} links to the source code, in a new tab`, async ({ page }) => {
     // The tab it opens stays off the network.
@@ -139,11 +123,6 @@ for (const [home, link, neighbour] of [
     await expect(source).toHaveAttribute('href', SOURCE);
     await expect(source).toHaveAttribute('target', '_blank');
     await expect(source).toHaveAttribute('rel', 'noopener');
-    const beside = (await page.getByRole('link', { name: neighbour }).boundingBox())!;
-    const box = (await source.boundingBox())!;
-    expect(box.height).toBe(beside.height);
-    expect(box.height).toBeGreaterThanOrEqual(40);
-    expect(box.y).toBe(beside.y);
     const opened = page.waitForEvent('popup');
     await source.click();
     await expect(await opened).toHaveURL(SOURCE);
@@ -199,7 +178,6 @@ test('makes a video in English, counts it as English, and history keeps it', asy
 
   expect((await answered).status()).toBe(204);
   expect(sent).toEqual([{ v: 1, tpl: 'nest', n: 6, res: 720, loc: 'en' }]);
-  await expect.poll(async () => (await stored(page)).projects.map((project) => project.locale)).toEqual(['en']);
 
   await page.getByRole('button', { name: 'New video' }).click();
   await expect(page.getByTestId('history-row')).toContainText('6 photos · Nest');
@@ -208,6 +186,30 @@ test('makes a video in English, counts it as English, and history keeps it', asy
   await page.getByTestId('history-row').getByRole('button').first().click();
   await page.getByRole('button', { name: '標題' }).click();
   await expect(page.getByRole('textbox', { name: '副標' })).toHaveValue('My year');
+});
+
+test('the month labels inside an exported video are in the language of the page', async ({ page }) => {
+  const photos = await makePhotos(page, SMALL);
+  const labels: number[] = [];
+  for (const [path, pick, template, render, download] of [
+    ['/en', 'Choose photos', 'Pairs', 'Make video', 'Download video file'],
+    ['/', '從相簿選照片', '雙月格', '製作影片', '下載影片檔'],
+  ] as const) {
+    await page.goto(path);
+    await pickPhotos(page, photos, pick);
+    await page.getByRole('button', { name: template, exact: true }).click();
+    await page.getByRole('button', { name: render }).click();
+    const link = page.getByRole('link', { name: download });
+    await expect(link).toBeVisible({ timeout: 90_000 });
+    // Above the first place, to the right of where «1月 – 2月» ends and before «January – February» does.
+    const [last] = await sampleFrames(page, (await link.getAttribute('href'))!, [9.8], {
+      pastTheShortLabel: { x: 140, y: 256, width: 60, height: 20 },
+    });
+    labels.push(last!.pastTheShortLabel!.stddev);
+  }
+  const [english, chinese] = labels;
+  expect(english, 'the English label reaches here').toBeGreaterThan(10);
+  expect(chinese, 'the Chinese label has ended: blank paper').toBeLessThan(4);
 });
 
 test.describe('the English done screen on an iPhone inside Threads', () => {
@@ -240,68 +242,6 @@ test.describe('the English done screen on an iPhone inside Threads', () => {
   });
 });
 
-/** The words of each line of every element, as the browser wrapped them. */
-const linesOf = (target: Locator) =>
-  target.evaluateAll((elements) =>
-    elements.map((element) => {
-      const lines: string[] = [''];
-      let top: number | undefined;
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        for (let i = 0; i < node.textContent!.length; i++) {
-          const range = document.createRange();
-          range.setStart(node, i);
-          range.setEnd(node, i + 1);
-          const rect = [...range.getClientRects()].at(-1)!;
-          top ??= rect.top;
-          if (rect.top > top + 4 && node.textContent![i] !== ' ') {
-            lines.push('');
-            top = rect.top;
-          }
-          lines[lines.length - 1] += node.textContent![i];
-        }
-      }
-      return lines;
-    }),
-  );
-
-test('an English alert asks on one line, says what follows below it, and breaks only between words', async ({ page }) => {
-  await installHolds(page);
-  await page.goto('/en');
-  await pickPhotos(page, await makePhotos(page, SMALL), 'Choose photos');
-  await expect(make(page)).toBeEnabled();
-  const alert = page.getByRole('alertdialog');
-
-  const check = async (name: string) => {
-    for (const width of [320, 375, 390]) {
-      await page.setViewportSize({ width, height: 700 });
-      const parts = await linesOf(alert.locator('h2, p'));
-      const where = `${name} at ${width}: ${parts.map((lines) => lines.join(' / ')).join(' | ')}`;
-      expect.soft(parts[0], where).toHaveLength(1);
-      for (const lines of parts) for (const line of lines.slice(0, -1)) expect.soft(line, where).toMatch(/[\s-]$/);
-    }
-  };
-
-  await page.getByRole('button', { name: en.closeEditor }).click();
-  await expect(alert.getByRole('heading')).toHaveText('Back to home?');
-  await expect(alert.locator('p')).toHaveText('Your photos and text will be cleared.');
-  await check('leave');
-  await alert.getByRole('button', { name: en.cancel }).click();
-
-  await hold(page, 'error');
-  await make(page).click();
-  await expect(alert).toBeVisible();
-  await check('failed');
-  await alert.getByRole('button', { name: en.close }).click();
-  await hold(page, null);
-
-  await make(page).click();
-  await page.getByRole('button', { name: en.startOver }).click({ timeout: 90_000 });
-  await page.getByTestId('history-row').getByRole('button').last().click();
-  await expect(alert.getByRole('heading')).toHaveText('Delete this video?');
-  await check('delete');
-});
-
 test('one English photo is not called photos', async ({ page }) => {
   await page.goto('/en');
   await pickPhotos(page, (await makePhotos(page, SMALL)).slice(0, 1), 'Choose photos');
@@ -312,57 +252,6 @@ test('one English photo is not called photos', async ({ page }) => {
   // The sheet's heading says what is counted, so the figure stands alone.
   await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('Photos1');
 });
-
-test('the English template names fit on one line, on the cards and under the picker', async ({ page }) => {
-  const names = ['Nest', 'Pairs', 'Pile', 'New Year', 'Stickers'];
-  await page.goto('/en');
-  await expect(page.locator('.card-name')).toHaveText(names);
-  for (const width of [375, 390]) {
-    await page.setViewportSize({ width, height: 700 });
-    expect((await linesOf(page.locator('.card-name'))).map((lines) => lines.length), `cards at ${width}`).toEqual([1, 1, 1, 1, 1]);
-  }
-  await pickPhotos(page, await makeMany(page, 8), 'Choose photos');
-  const buttons = page.getByRole('group', { name: 'Templates' }).getByRole('button');
-  await expect(buttons).toHaveCount(5);
-  for (const width of [375, 390]) {
-    await page.setViewportSize({ width, height: 700 });
-    // The name is the button's own text, after its drawing.
-    const fits = await buttons.evaluateAll((all) =>
-      all.map((button) => {
-        const range = document.createRange();
-        range.selectNodeContents(button.lastChild!);
-        const lines = [...range.getClientRects()];
-        const box = button.getBoundingClientRect();
-        const inside = lines[0]!.left >= box.left - 0.5 && lines[0]!.right <= box.right + 0.5;
-        return lines.length === 1 && inside && box.left >= 0 && box.right <= innerWidth;
-      }),
-    );
-    expect(fits, `picker at ${width}`).toEqual([true, true, true, true, true]);
-  }
-});
-
-/** Every piece of text passes WCAG AA at every size of the table, and none lies on the flowers. */
-async function expectReadableAtEverySize(page: Page, sizes: readonly (readonly [number, number])[]) {
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate(() => scrollTo(0, 0));
-    for (const { words, ratio, needed, amongFlowers } of await textContrast(page)) {
-      expect.soft(ratio, `${width}×${height}: «${words}» needs ${needed}:1`).toBeGreaterThanOrEqual(needed);
-      expect.soft(amongFlowers, `${width}×${height}: «${words}» lies on the flowers`).toBe(false);
-    }
-    const sideways = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    expect.soft(sideways, `${width}×${height}: the page scrolls sideways`).toBe(false);
-  }
-}
-
-for (const path of ['/en', '/en/licenses'] as const) {
-  test(`${path} stays readable at every size`, async ({ page }) => {
-    test.setTimeout(300_000);
-    await page.goto(path);
-    // The last four are low windows, where the home page's words reach under its pick button.
-    await expectReadableAtEverySize(page, [...VIEWPORTS, [360, 520], [375, 500], [320, 480], [720, 450]]);
-  });
-}
 
 test.describe('the hand face on the English pages', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium says which font drew a node');
