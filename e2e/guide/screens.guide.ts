@@ -1,17 +1,14 @@
 import { mkdir } from 'node:fs/promises';
 import { devices, expect, type Page, test } from '@playwright/test';
-import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
-import { settle } from './helpers/contrast';
-import { hold, installHolds } from './helpers/hold';
-import { openSavedAs } from './helpers/stored';
+import { makePhotos, pickPhotos, SMALL } from '../fixtures/photos';
+import { hold, installHolds } from '../helpers/hold';
+import { openSavedAs } from '../helpers/stored';
 
 /**
- * A picture of every screen, for docs/iphone-test.md. Every run takes them all into `artifacts/`; run with
- * `UPDATE_SCREENS=1` to replace the committed ones, which differ a little from run to run.
+ * A picture of every screen, for docs/iphone-test.md. Not a test: `bun run guide` takes them all into `artifacts/`;
+ * run with `UPDATE_SCREENS=1` to replace the committed ones, which differ a little from run to run.
  */
 const FOLDER = process.env.UPDATE_SCREENS ? 'docs/iphone-test' : 'artifacts/screens';
-
-test.skip(({ browserName }) => browserName !== 'webkit', 'the guide is for an iPhone');
 
 let pageErrors: Error[];
 
@@ -23,6 +20,19 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
+
+/** Every picture the page holds is loaded, the lazy ones too, every font, and nothing is still fading in. */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    for (const image of document.images) image.loading = 'eager';
+    await document.fonts.ready;
+    const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.all(ending.map((animation) => animation.finished.catch(() => {})));
+  });
+  await expect
+    .poll(() => page.evaluate(() => [...document.images].filter((i) => i.checkVisibility()).every((i) => i.complete)))
+    .toBe(true);
+}
 
 /** Every picture on the page is loaded, decoded and drawn, so that none of them is blank in the guide. */
 async function drawn(page: Page) {
