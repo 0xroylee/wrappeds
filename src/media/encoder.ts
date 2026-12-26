@@ -1,4 +1,5 @@
 import { FPS } from '../core/timeline';
+import { score } from './soundtrack';
 
 let warned = false;
 
@@ -6,6 +7,7 @@ let warned = false;
 export async function openEncoder(
   canvas: HTMLCanvasElement,
   onPacket: (packet: import('mediabunny').EncodedPacket, meta: EncodedVideoChunkMetadata | undefined) => void,
+  music = false,
 ) {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } = await import('mediabunny');
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
@@ -13,8 +15,12 @@ export async function openEncoder(
   // `onPacket` runs before the muxer reads `meta`.
   const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
   output.addVideoTrack(source, { frameRate: FPS });
+  const audio = music ? await score() : null;
+  if (audio) output.addAudioTrack(audio.source);
   await output.start();
-  // A private field of the pinned version, read by `cancel`; `export.pw.ts` checks it.
+  if (audio) await audio.write();
+  // A private field of the pinned version, read by `cancel`. No test notices if it is renamed: after upgrading
+  // Mediabunny, check that it is still there.
   const internals = source as unknown as { _encoder?: { encoder?: VideoEncoder | null } };
   if (!internals._encoder && !warned) {
     warned = true;

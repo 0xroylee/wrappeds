@@ -1,6 +1,6 @@
 import { rng } from '../core/rng';
 import { ease, FPS } from '../core/timeline';
-import { type AssetReq, type Ctx2D, type Scene, STAGE, type Template } from './contract';
+import { type AssetReq, type Ctx2D, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 import { coverPhoto, sized } from './shared/draw';
 import { drawYear } from './shared/year';
 
@@ -62,15 +62,20 @@ function shadow(ctx: Ctx2D, radius: number) {
   ctx.shadowOffsetY = pixels * 0.32;
 }
 
+function picture(photo: ScenePhoto, tier: 'L' | 'S', frame: number): AssetReq {
+  const sample = photo.samples ? frame % photo.samples : undefined;
+  return { id: photo.id, tier, sample };
+}
+
 export const portal: Template = {
   id: 'portal',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene) {
     const { hero, subject, cards } = at(frame, scene);
-    const reqs: AssetReq[] = [{ id: hero.id, tier: 'L' }];
+    const reqs: AssetReq[] = [picture(hero, 'L', frame)];
     if (subject) reqs.push({ id: subject.id, tier: 'C' });
-    for (const { photo } of cards) reqs.push({ id: photo.id, tier: 'S' });
+    for (const { photo, start } of cards) reqs.push(picture(photo, 'S', frame - start));
     return reqs;
   },
   draw(ctx, frame, scene, assets) {

@@ -32,7 +32,7 @@ export class PreviewPlayer {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    blobOf: (id: PhotoId, tier: Tier) => Blob,
+    blobOf: (id: PhotoId, tier: Tier, sample?: number) => Blob,
     private onFrame: (frame: number, total: number) => void,
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;

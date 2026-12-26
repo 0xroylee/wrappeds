@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BRAND } from '../../config/brand';
+import { BRAND, SOURCE_URL } from '../../config/brand';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 
 // Read while the static page is built, so the notices are the ones that ship with the installed versions.
@@ -9,6 +9,9 @@ const notice = (file: string) => read('node_modules', file);
 /** The two web fonts that are cut from sources outside the packages; their licences ship beside them. */
 const fontNotice = (file: string) => read('public', 'fonts', file);
 const copyrightLine = (text: string) => text.split('\n').find((line) => line.startsWith('Copyright'))!;
+
+/** The licence of the site's own code, see `LICENSE.md`. */
+const SITE_LICENCE = 'https://polyformproject.org/licenses/noncommercial/1.0.0/';
 
 const MEDIABUNNY_VERSION: string = JSON.parse(notice('mediabunny/package.json')).version;
 const MEDIABUNNY_SOURCE = `https://github.com/Vanilagy/mediabunny/tree/v${MEDIABUNNY_VERSION}`;
@@ -45,6 +48,22 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         <section className={section}>
           <h2 className={`${heading} pb-2`}>{t.privacyHeading}</h2>
           <p>{t.privacyBody}</p>
+        </section>
+
+        <section className={section}>
+          <h2 className={`${heading} pb-2`}>{t.sourceLink}</h2>
+          <p>{t.sourcePublic}</p>
+          <a className="break-all underline hover:decoration-2" href={SOURCE_URL}>
+            {SOURCE_URL}
+          </a>
+          <p className="pt-2">
+            {t.sourceTermsBefore}
+            <a className="underline hover:decoration-2" href={SITE_LICENCE}>
+              PolyForm Noncommercial License 1.0.0
+            </a>
+            {t.sourceTermsAfter}
+          </p>
+          <p className="pt-2">{t.sourceOthers}</p>
         </section>
 
         <section className={section}>

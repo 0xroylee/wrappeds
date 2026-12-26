@@ -10,7 +10,7 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
  * C: the photo with its transparency, at most 800 px. Only a photo whose `cutout` is true has one.
  */
 export type Tier = 'S' | 'L' | 'C';
-export type AssetReq = { id: PhotoId; tier: Tier };
+export type AssetReq = { id: PhotoId; tier: Tier; sample?: number };
 export type AssetLookup = (id: PhotoId, tier: Tier) => CanvasImageSource;
 export interface AssetProvider {
   ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup>;
@@ -19,7 +19,7 @@ export interface AssetProvider {
 }
 
 /** `cutout`: the picked file had transparent parts, as a subject lifted out of a photo has. */
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; detail?: Uint8Array };
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; samples?: number; detail?: Uint8Array };
 
 export type Scene = {
   templateId: TemplateId;

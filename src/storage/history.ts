@@ -39,6 +39,7 @@ type PhotoRow = {
   large: ArrayBuffer;
   small: ArrayBuffer;
   cutout?: ArrayBuffer;
+  motion?: ArrayBuffer[];
   detail?: Uint8Array;
 };
 
@@ -188,6 +189,7 @@ export function loadProject(id: string): Promise<SavedProject | null> {
           ...photo,
           large: jpeg(row.large),
           small: jpeg(row.small),
+          ...(Array.isArray(row.motion) && { motion: row.motion.map(jpeg) }),
           ...(row.detail instanceof Uint8Array && { detail: row.detail }),
           ...(row.cutout instanceof ArrayBuffer && { cutout: new Blob([row.cutout], { type: 'image/png' }) }),
         });
@@ -204,12 +206,13 @@ export function loadProject(id: string): Promise<SavedProject | null> {
 export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
   // Read before the transaction opens: it would commit while waiting for these.
   const rows: PhotoRow[] = await Promise.all(
-    assets.map(async ({ id, large, small, cutout, detail }) => ({
+    assets.map(async ({ id, large, small, cutout, motion, detail }) => ({
       projectId: project.id,
       photoId: id,
       detail,
       large: await large.arrayBuffer(),
       small: await small.arrayBuffer(),
+      ...(motion && { motion: await Promise.all(motion.map((frame) => frame.arrayBuffer())) }),
       ...(cutout && { cutout: await cutout.arrayBuffer() }),
     })),
   );

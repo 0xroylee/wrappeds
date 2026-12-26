@@ -7,7 +7,7 @@ import RootDocument, { metadataFor } from '../src/ui/RootDocument';
 export const metadata: Metadata = metadataFor('zh-Hant');
 export { viewport } from '../src/ui/RootDocument';
 
-/** One static page answers every unknown address, so it speaks both scripts. */
+/** One static page answers every unknown address, so it speaks all three languages. */
 export default function NotFound() {
   return (
     <RootDocument locale="zh-Hant">
@@ -16,7 +16,7 @@ export default function NotFound() {
           <p className="pb-5 font-serif text-[104px] leading-none italic">
             4<span className="text-accent">0</span>4
           </p>
-          {(['zh-Hant', 'zh-Hans'] as const).map((locale) => (
+          {(['zh-Hant', 'zh-Hans', 'en'] as const).map((locale) => (
             <section key={locale} lang={locale} className="border-t border-cream/25 py-5">
               <p className="pb-4 font-hand text-xl">{dictionaries[locale].notFound}</p>
               <a

@@ -1,6 +1,7 @@
 import { untilAborted } from '../core/abort';
 import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { MAX_PHOTOS } from '../core/timeline';
+import { readClip } from './clip';
 import type { Tier } from '../templates/contract';
 
 /** Long edge of the two JPEG tiers kept for each photo. */
@@ -19,14 +20,15 @@ export type PhotoAsset = {
   height: number;
   large: Blob;
   small: Blob;
+  motion?: Blob[];
   detail?: Uint8Array;
   /** The photo with its transparency. Absent for a photo that has none. */
   cutout?: Blob;
 };
 
 /** The file a template's tier stands for. A photo without a cut-out answers `C` with its small tier. */
-export const blobOfTier = (asset: PhotoAsset, tier: Tier): Blob =>
-  tier === 'L' ? asset.large : tier === 'C' ? (asset.cutout ?? asset.small) : asset.small;
+export const blobOfTier = (asset: PhotoAsset, tier: Tier, sample?: number): Blob =>
+  sample !== undefined ? asset.motion![sample]! : tier === 'L' ? asset.large : tier === 'C' ? (asset.cutout ?? asset.small) : asset.small;
 
 export class PhotoDecodeError extends Error {
   constructor(
@@ -43,7 +45,7 @@ export type IngestResult = { failed: PhotoDecodeError[]; truncated: number };
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 
-async function decode(file: File): Promise<Decoded> {
+async function decode(file: Blob): Promise<Decoded> {
   try {
     const bitmap = await createImageBitmap(file);
     return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
@@ -116,8 +118,11 @@ function compositionOf(source: HTMLCanvasElement) {
   }
 }
 
-async function toAsset(file: File): Promise<PhotoAsset> {
-  const full = await decode(file);
+export const isVideo = (file: File) => file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
+
+async function toAsset(file: File, background: boolean, signal: AbortSignal): Promise<PhotoAsset> {
+  const motion = isVideo(file) ? await readClip(file, background, signal) : undefined;
+  const full = await decode(motion?.[0] ?? file);
   let large: HTMLCanvasElement;
   let clear: HTMLCanvasElement | null = null;
   try {
@@ -134,6 +139,7 @@ async function toAsset(file: File): Promise<PhotoAsset> {
     return {
       id: crypto.randomUUID(),
       name: file.name,
+      motion,
       width: large.width,
       height: large.height,
       detail: compositionOf(small),
@@ -171,7 +177,7 @@ export async function ingestFiles(
     let asset: PhotoAsset | null = null;
     try {
       // A decode may never settle, so cancel does not wait for it.
-      asset = await untilAborted(toAsset(file), signal);
+      asset = await untilAborted(toAsset(file, existingCount + index === result.failed.length, signal), signal);
     } catch (error) {
       result.failed.push(new PhotoDecodeError(file.name, error));
     }

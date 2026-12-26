@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { BRAND, YEAR } from '../../config/brand';
+import { BRAND, SOURCE_URL, YEAR } from '../../config/brand';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
@@ -14,6 +14,7 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
   const options = [
     { id: 'zh-Hant', href: '/', label: '繁' },
     { id: 'zh-Hans', href: '/zh-cn', label: '简' },
+    { id: 'en', href: '/en', label: 'EN' },
   ] as const;
   return (
     <nav aria-label={t.language} className="flex rounded-full border border-cream/32 bg-[rgb(10_30_30/0.25)] p-0.75">
@@ -31,6 +32,9 @@ function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
     </nav>
   );
 }
+
+const FOOTER_LINK =
+  'focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10';
 
 /** The photo count the card durations are shown for: one a month. */
 const SAMPLE_PHOTOS = 12;
@@ -103,12 +107,14 @@ export default function HomeScreen({
     <DuskPage
       className="desk:max-w-none"
       footer={
-        <a
-          href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`}
-          className="focus-inset flex h-11 items-center rounded-lg px-6 text-[13px] text-cream/88 underline decoration-cream/45 underline-offset-3 hover:decoration-cream desk:h-10"
-        >
-          {t.licensesLink}
-        </a>
+        <>
+          <a href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`} className={FOOTER_LINK}>
+            {t.licensesLink}
+          </a>
+          <a href={SOURCE_URL} target="_blank" rel="noopener" className={FOOTER_LINK}>
+            {t.sourceLink}
+          </a>
+        </>
       }
     >
       <InAppBanner t={t} />
@@ -129,6 +135,7 @@ export default function HomeScreen({
       <div className="relative mt-2.5 tall:mt-4 desk:mt-15.5 short-desk:mt-4">
         {/* Lazy and hidden on the wide page, so it does not load there. */}
         <Art name="stars" width={390} height={263} className="absolute -top-21 tall:-top-18 left-1/2 -z-10 max-w-none -translate-x-1/2 desk:hidden" />
+        {/* The English line of facts is the longest: there the moon stands nearer the edge, and on a phone higher, clear of it. */}
         <picture>
           <source media={DESK} srcSet="/art/desk-moon.webp" width={190} height={190} />
           <Art
@@ -136,7 +143,7 @@ export default function HomeScreen({
             width={100}
             height={100}
             lazy={false}
-            className="absolute top-11 -right-2.5 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
+            className="absolute top-11 -right-2.5 [&:lang(en)]:-right-8 max-[641px]:[&:lang(en)]:top-2 tall:top-17 -z-10 max-[340px]:hidden desk:-top-10 desk:right-auto desk:left-[min(calc(50%+447px),calc(100%-190px))] desk:size-47.5"
           />
         </picture>
         <h1 className="text-center font-hand text-[34px] leading-[1.24] font-medium tracking-[0.02em] tall:text-[38px] tablet-tall:text-[54px] desk:text-[clamp(48px,4.7vw,68px)] desk:leading-[1.2] short-desk:text-[clamp(44px,min(4.7vw,8vh),68px)]">
@@ -203,6 +210,11 @@ export default function HomeScreen({
                   <span aria-hidden="true" className="block size-full rounded-[5px]">
                     <TemplateArt kind={id} t={t} lazy={i > 2} />
                   </span>
+                  {id === 'portal' && (
+                    <span className="absolute inset-x-0 bottom-0 rounded-b-[5px] bg-black/70 py-1 text-center text-[11px] font-medium text-white">
+                      {t.portalMedia}
+                    </span>
+                  )}
                   <Art name="corners" width={128} height={180} lazy={false} className="corners" />
                   <span className="absolute top-1.75 right-1.75 flex h-5 items-center rounded-full bg-[rgb(18_16_26/0.72)] px-1.75 text-[11.5px] font-semibold tabular-nums">
                     {clock(durationFor(SAMPLE_PHOTOS))}
@@ -222,7 +234,7 @@ export default function HomeScreen({
         className="mt-3 grid grid-cols-3 text-sm leading-4.5 tabular-nums tall:mt-5 tablet-tall:mt-10 tablet-tall:text-base desk:order-2 desk:mt-7.5 desk:flex desk:justify-center desk:gap-3.5 desk:text-[15px] short-desk:mt-4"
       >
         {steps.map(([icon, label]) => (
-          <li key={icon} className="step flex flex-col items-center gap-1.5 desk:flex-row desk:gap-2">
+          <li key={icon} className="step flex flex-col items-center gap-1.5 [&:lang(en)]:px-1 [&:lang(en)]:text-center desk:flex-row desk:gap-2">
             <StepIcon name={icon} />
             {label}
           </li>

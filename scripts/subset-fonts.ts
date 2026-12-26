@@ -4,7 +4,7 @@
  *
  *   bun run fonts <folder> [<folder>...]
  *
- * Run it again after changing a dictionary; `e2e/style.pw.ts` fails until the new characters are in.
+ * Run it again after changing a dictionary; `e2e/pages.pw.ts` fails until the new characters are in.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,8 @@ const SOURCES = [
     file: 'LXGWWenKaiTC-Medium.ttf',
     url: `${WENKAI}/LxgwWenKaiTC/releases/download/v1.530/LXGWWenKaiTC-Medium.ttf`,
     sha256: '649efd8516f42d36eacc05480d5dbd2713fb28fbd2bbee8ea76fc40875045c49',
-    dictionary: 'zh-Hant',
+    // English headings are set in this face too.
+    dictionaries: ['zh-Hant', 'en'],
   },
   {
     // Its reserved names may stay on a subset made for web delivery only; see `WenKai-OFL.txt`.
@@ -31,7 +32,7 @@ const SOURCES = [
     file: 'LXGWWenKai-Medium.ttf',
     url: `${WENKAI}/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Medium.ttf`,
     sha256: 'f4b8a34d1f838fe411540cb7c97b1c384ac9738a876c4104500bc42508b2312a',
-    dictionary: 'zh-Hans',
+    dictionaries: ['zh-Hans'],
   },
   {
     out: 'instrument-serif',
@@ -72,7 +73,9 @@ for (const source of SOURCES) {
   const sha256 = createHash('sha256').update(font).digest('hex');
   if (sha256 !== source.sha256) throw new Error(`${path} has SHA-256 ${sha256}, expected ${source.sha256}`);
 
-  const wanted = source.dictionary ? ASCII + CJK_MARKS + charactersOf(source.dictionary) : ASCII + LATIN_MARKS;
+  const wanted = source.dictionaries
+    ? ASCII + CJK_MARKS + source.dictionaries.map(charactersOf).join('')
+    : ASCII + LATIN_MARKS;
   const text = [...new Set(wanted)].filter((character) => character >= ' ').join('');
   const target = join(out, `${source.out}.woff2`);
   writeFileSync(target, await subsetFont(font, text, { targetFormat: 'woff2', preserveNameIds: [13, 14] }));

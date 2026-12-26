@@ -1,18 +1,20 @@
+import { en } from './en';
 import { zhHans } from './zh-Hans';
 import { zhHant } from './zh-Hant';
 
-export type Locale = 'zh-Hant' | 'zh-Hans';
+export type Locale = 'zh-Hant' | 'zh-Hans' | 'en';
 
-export const dictionaries = { 'zh-Hant': zhHant, 'zh-Hans': zhHans } as const;
+export const dictionaries = { 'zh-Hant': zhHant, 'zh-Hans': zhHans, en } as const;
 export type Dictionary = typeof zhHans;
-export const LOCALE_PATH: Record<Locale, string> = { 'zh-Hant': '/', 'zh-Hans': '/zh-cn' };
+export const LOCALE_PATH: Record<Locale, string> = { 'zh-Hant': '/', 'zh-Hans': '/zh-cn', en: '/en' };
 
-/** Puts a number where the text says `{n}`. */
-export const fill = (text: string, n: number) => text.replace('{n}', String(n));
+/** Puts a number where the text says `{n}`, and the English plural ending of that number where it says `{s}`. */
+export const fill = (text: string, n: number) => text.replace('{n}', String(n)).replace('{s}', n === 1 ? '' : 's');
 
 const FONT_STACKS: Record<Locale, string> = {
   'zh-Hant': '"PingFang TC", "Noto Sans TC", sans-serif',
   'zh-Hans': '"PingFang SC", "Noto Sans SC", sans-serif',
+  en: '-apple-system, "Helvetica Neue", Arial, sans-serif',
 };
 
 /** The words and fonts that end up inside the video. */

@@ -88,6 +88,11 @@ function Tile({
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
       <Badge number={number} />
+      {photo.motion && (
+        <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-black/60 p-1 text-white">
+          <Icon name="play" filled className="size-3" />
+        </span>
+      )}
       {onCaption && photo.caption && (
         <span
           data-testid="caption-mark"
@@ -191,7 +196,7 @@ export default function PhotoSheet({
           <h2 className="text-[17px] font-extrabold">
             {t.photos}
             <span className="ml-1.5 text-[15px] font-normal text-cream/86 tabular-nums">
-              {fill(t.photosCount, photos.length)}
+              {fill(t.sheetCount, photos.length)}
             </span>
           </h2>
           <button type="button" onClick={onClose} className="h-11 rounded-xl px-2 text-base font-bold hover:bg-cream/12">

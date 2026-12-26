@@ -6,7 +6,7 @@ import { dictionaries, type Locale } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
-import { blobOfTier, ingestFiles } from '../media/photo-pipeline';
+import { blobOfTier, isVideo, ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
 import type { TemplateId } from '../templates/contract';
@@ -111,7 +111,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const total = Math.min(files.length, MAX_PHOTOS - existingCount);
-    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId: wanted.current });
+    const hasClips = files.slice(0, total).some(isVideo);
+    const templateId = hasClips ? 'portal' : wanted.current;
+    dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
     try {
       const { failed, truncated } = await ingestFiles(files, {
         existingCount,
@@ -152,7 +154,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     document.addEventListener('visibilitychange', watch);
 
     const byId = new Map(state.photos.map((photo) => [photo.id, photo]));
-    const assets = new BitmapCache((id, tier) => blobOfTier(byId.get(id)!, tier));
+    const assets = new BitmapCache((id, tier, sample) => blobOfTier(byId.get(id)!, tier, sample));
     let tidied = false;
     const tidy = () => {
       if (tidied) return;
@@ -230,7 +232,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <input
           ref={input}
           type="file"
-          accept="image/*"
+          accept="image/*,video/*"
           multiple
           tabIndex={-1}
           aria-hidden="true"
@@ -340,6 +342,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
+              soundtrack={scene.templateId === 'portal'}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }

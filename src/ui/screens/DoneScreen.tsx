@@ -14,18 +14,21 @@ const OUTLINE = `${BUTTON} border-[1.5px] border-cream/55 text-cream hover:bg-cr
 export default function DoneScreen({
   t,
   result,
+  soundtrack,
   notice,
   onBack,
   onStartOver,
 }: {
   t: Dictionary;
   result: Result;
+  soundtrack: boolean;
   /** Why the video was not kept in history. */
   notice: string | null;
   onBack: () => void;
   onStartOver: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
   const sharing = useRef(false);
@@ -66,7 +69,7 @@ export default function DoneScreen({
               ref={video}
               src={result.url}
               autoPlay
-              muted
+              muted={muted}
               loop
               playsInline
               onPlay={() => setPlaying(true)}
@@ -74,6 +77,21 @@ export default function DoneScreen({
               onClick={() => video.current?.pause()}
               className="size-full cursor-pointer object-cover"
             />
+            {soundtrack && (
+              <button
+                type="button"
+                aria-label={muted ? t.listen : t.mute}
+                className="absolute right-2 bottom-7 grid size-11 place-items-center rounded-full bg-black/50"
+                onClick={() => {
+                  const el = video.current!;
+                  el.muted = !muted;
+                  setMuted(el.muted);
+                  if (!el.muted) void el.play().catch(() => setPlaying(false));
+                }}
+              >
+                <Icon name={muted ? 'muted' : 'sound'} className="size-5" />
+              </button>
+            )}
             {!playing && (
               <button
                 type="button"
@@ -142,7 +160,7 @@ export default function DoneScreen({
             </p>
             <p className="flex items-center gap-1.75 px-5 pt-4 text-[13.5px] leading-4.5 text-cream/90">
               <Icon name="music" className="size-4" />
-              {t.musicTip}
+              {soundtrack ? t.portalMusic : t.musicTip}
             </p>
           </section>
         </div>

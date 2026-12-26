@@ -136,7 +136,7 @@ export default function EditorScreen({
           </span>
         </span>
         <span>
-          <span className="block font-hand text-lg leading-6 tabular-nums">{fill(t.photoCount, photos.length)}</span>
+          <span className="block font-hand text-lg leading-6 tabular-nums">{fill(photos.some((p) => p.motion) ? t.mediaCount : t.photoCount, photos.length)}</span>
           <span data-testid="duration" className="block text-[13px] leading-4.5 text-cream/78 tabular-nums">
             {missing > 0 ? t.atLeast : fill(t.length, seconds)}
           </span>

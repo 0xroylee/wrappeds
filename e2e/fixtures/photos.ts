@@ -14,6 +14,14 @@ export const PHOTOS = [
 export const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
 
 export type PhotoSpec = { width: number; height: number; color: string; png?: boolean };
+
+/**
+ * Eight photos of eight colours, so that a test can tell from a video which photos are in it. The colours stay apart
+ * under the shade 跨年 lays over its photos.
+ */
+export const EIGHT: readonly PhotoSpec[] = ['#b03a2e', '#1f618d', '#1e8449', '#7d3c98', '#b9770e', '#d4c21a', '#e0559a', '#18bcd0'].map(
+  (color, i) => ({ ...PHOTOS[i % PHOTOS.length]!, color }),
+);
 export type PhotoFile = { name: string; mimeType: string; buffer: Buffer };
 
 /**

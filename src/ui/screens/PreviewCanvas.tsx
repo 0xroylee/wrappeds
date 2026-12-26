@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
+import { FPS } from '../../core/timeline';
+import { portalMusic } from '../../media/soundtrack';
 import { blobOfTier } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
@@ -23,6 +25,9 @@ export default function PreviewCanvas({
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
   const byId = useRef(new Map<string, Photo>());
+  const music = useRef<HTMLAudioElement>(null);
+  const [audible, setAudible] = useState(false);
+  const [ready, setReady] = useState(false);
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(true);
@@ -34,9 +39,13 @@ export default function PreviewCanvas({
     const track = segments.current!;
     const created = new PreviewPlayer(
       canvas.current!,
-      (id, tier) => blobOfTier(byId.current.get(id)!, tier),
+      (id, tier, sample) => blobOfTier(byId.current.get(id)!, tier, sample),
       (frame, count) => {
         // The player owns progress. Updating the timeline needn't render the React tree.
+        const audio = music.current;
+        if (audio && !audio.paused && !audio.seeking && Math.abs(audio.currentTime - frame / FPS) > 0.12) {
+          audio.currentTime = frame / FPS;
+        }
         input.value = String(frame);
         input.style.setProperty('--played', `${(frame / (count - 1)) * 100}%`);
         track.style.setProperty('--photos', String((frame / count) * byId.current.size));
@@ -51,6 +60,37 @@ export default function PreviewCanvas({
     player.current!.setScene(scene, tpl);
   }, [scene, tpl, photos]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
+
+  useEffect(() => {
+    const audio = music.current;
+    if (!audio) return;
+    let disposed = false;
+    void portalMusic().then(({ url }) => {
+      if (disposed) return;
+      audio.src = url;
+      setReady(true);
+    }).catch(() => { if (!disposed) setReady(false); });
+    return () => {
+      disposed = true;
+      setReady(false);
+      audio.pause();
+    };
+  }, [tpl.id]);
+
+  useEffect(() => {
+    const audio = music.current;
+    if (!audio) {
+      setAudible(false);
+      return;
+    }
+    if (audible && playing && hold === 'none') {
+      audio.currentTime = Number(scrubber.current!.value) / FPS;
+      void audio.play().catch((error: Error) => {
+        if (error.name !== 'AbortError') setAudible(false);
+      });
+    }
+    return () => audio.pause();
+  }, [audible, playing, hold, tpl.id]);
 
   return (
     <>
@@ -116,6 +156,23 @@ export default function PreviewCanvas({
           }}
           className="scrubber h-11 min-w-0 flex-1 hover:brightness-125"
         />
+        {tpl.id === 'portal' && (
+          <>
+            <audio ref={music} preload="auto" loop />
+            <button
+              type="button"
+              disabled={!ready}
+              aria-label={audible ? t.mute : t.listen}
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-black/35 hover:bg-black/55"
+              onClick={() => {
+                if (!audible) setPlaying(true);
+                setAudible(!audible);
+              }}
+            >
+              <Icon name={audible ? 'sound' : 'muted'} className="size-5" />
+            </button>
+          </>
+        )}
       </div>
     </>
   );

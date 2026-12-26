@@ -15,7 +15,7 @@ export function assetSchedule(tpl: Template, scene: Scene, loop: boolean) {
       if (!arrivals[index]) {
         const previous = at((i - 1) % total);
         arrivals[index] = at(index).filter(
-          ({ id, tier }) => !previous.some((item) => item.id === id && item.tier === tier),
+          ({ id, tier, sample }) => !previous.some((item) => item.id === id && item.tier === tier && item.sample === sample),
         );
       }
       if (arrivals[index].length) return arrivals[index];

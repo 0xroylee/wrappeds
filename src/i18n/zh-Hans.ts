@@ -27,6 +27,11 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   templatePile: '照片堆',
   templateRollover: '跨年',
   templatePortal: '时光门',
+  portalMedia: '照片＋短片',
+  portalMusic: '已加入原创配乐，短片原声已静音。',
+  listen: '播放声音',
+  mute: '预览静音',
+  mediaCount: '{n} 个项目',
   templateSticker: '贴纸',
   stepPick: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张`,
   stepPreview: '马上看到成品',
@@ -45,6 +50,8 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
 
   photos: '照片',
   photosCount: '{n} 张',
+  // Beside the word «Photos», which already says what is counted.
+  sheetCount: '{n} 张',
   photoCount: '{n} 张照片',
   length: `约 {n} 秒 · ${EXPORT_SIZE.width}p`,
   atLeast: `至少要 ${MIN_PHOTOS} 张`,
@@ -145,6 +152,13 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   privacyHeading: '隐私',
   privacyBody: '照片不会离开你的设备。我们用 Google Analytics 了解网站的访问情况（会使用 Cookie），并记录成功导出视频的次数。',
   mediabunnySource: '本站使用 Mediabunny 制作视频文件，源代码在这里获取：',
+
+  // The site's own source code, on the home page and the licences page.
+  sourceLink: '源代码',
+  sourcePublic: '这个网站的代码公开在 GitHub：',
+  sourceTermsBefore: '非商业用途可以依照 ',
+  sourceTermsAfter: ' 免费使用、修改和分享。',
+  sourceOthers: '本页列出的字体和函数库，仍按它们各自的许可。',
 
   // History.
   historyHeading: '我做过的视频',

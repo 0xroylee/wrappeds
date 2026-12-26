@@ -2,6 +2,7 @@
   "name": "wrappeds",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "dev": "next dev",
@@ -10,6 +11,7 @@
     "cf:dry": "bun run build && WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --name wrappeds-preview",
     "typecheck": "next typegen && tsc --noEmit && tsc -p worker",
     "e2e": "playwright test",
+    "guide": "playwright test -c playwright.guide.config.ts",
     "verify": "bun run typecheck && bun run build && bun run e2e",
     "art": "node scripts/render-art.ts",
     "fonts": "node scripts/subset-fonts.ts"
