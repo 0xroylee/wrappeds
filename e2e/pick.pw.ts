@@ -192,7 +192,8 @@ test.describe('inside Threads', () => {
     const button = page.getByRole('button', { name: '從相簿選照片' });
     await expect(button).toBeEnabled();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const steps = page.locator('li.step');
+    // The other list on this page is the template cards.
+    const steps = page.getByRole('list').filter({ hasNot: page.getByTestId('template-card') }).getByRole('listitem');
     await expect(steps).toHaveCount(3);
     // The button floats over the page until its own place, under the steps, comes into view.
     await expect

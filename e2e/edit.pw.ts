@@ -164,6 +164,19 @@ test('keeps title and subtitle to one clean line within the limits', async ({ pa
   await expect(subtitle).toHaveValue('從 1 月到 12 月');
 });
 
+test('a tap on a photo opens nothing under the templates offered, which draw no caption', async ({ page }) => {
+  await openEditor(page);
+  const sheet = page.getByRole('dialog', { name: '照片' });
+  for (const name of NAMES) {
+    await choose(page, name);
+    await openPhotos(page);
+    await handle(page, 1).click();
+    await expect(page.getByRole('textbox')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: /寫一句話/ })).toHaveCount(0);
+    await sheet.getByRole('button', { name: '完成' }).click();
+  }
+});
+
 test('reorders by dragging', async ({ page }) => {
   await openEditor(page);
   await openPhotos(page);
@@ -228,7 +241,6 @@ test('plays the preview, pauses, and seeks with the scrubber', async ({ page }) 
   await openEditor(page);
   await expect(page.getByTestId('segments').locator('> i')).toHaveCount(6);
   await expect.poll(() => drawnFrame(page)).toBeGreaterThan(45);
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
 
   await page.getByRole('button', { name: '暫停' }).click();
   await page.waitForTimeout(200);
