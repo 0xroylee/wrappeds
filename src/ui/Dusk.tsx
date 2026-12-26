@@ -18,6 +18,7 @@ export function Art({
   lazy?: boolean;
 }) {
   return (
+    // oxlint-disable-next-line nextjs/no-img-element -- static export: there is no image optimiser to serve next/image
     <img
       src={`/art/${name}.webp`}
       alt=""

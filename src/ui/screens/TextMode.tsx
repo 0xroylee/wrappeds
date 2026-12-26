@@ -80,6 +80,7 @@ function Screen({
   return (
     <div className="enter-fade fixed inset-0 z-30 flex justify-center bg-black text-white">
       <div role="dialog" aria-modal="true" aria-label={heading} className="relative flex w-full max-w-md flex-col">
+        {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
         <img src={background} alt="" className="absolute inset-0 size-full object-cover opacity-45" />
         <div className="relative flex h-14 items-center justify-between pr-2 pl-4">
           <h2 className="text-[15px] font-bold drop-shadow-md">{heading}</h2>

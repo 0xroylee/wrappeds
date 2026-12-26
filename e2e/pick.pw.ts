@@ -34,7 +34,7 @@ async function thumbnails(page: Page) {
         canvas.width = canvas.height = 1;
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(image, 2, 2, 1, 1, 0, 0, 1, 1);
-        return { corner: [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)] };
+        return { corner: Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)) };
       }),
     ),
   );
@@ -165,7 +165,7 @@ test('shows a photo the fast decoder refuses', async ({ page }) => {
 
 test('30 large photos make a video', async ({ page }, testInfo) => {
   await page.goto('/');
-  await pickPhotos(page, await makeMany(page, 30));
+  await pickPhotos(page, await makeMany(page, 30, PHOTOS));
   await page.getByRole('button', { name: '製作影片' }).click({ timeout: 60_000 });
   const link = page.getByRole('link', { name: '下載影片檔' });
   await expect(link).toBeVisible({ timeout: 90_000 });

@@ -10,7 +10,7 @@ export const PHOTOS = [
   { width: 2000, height: 1500, color: '#117a65' },
 ];
 
-/** Smaller than the usual fixtures, so that tests with many real exports stay quick. */
+/** The same pictures at a quarter of the size, for tests where the size of a photo does not matter. */
 export const SMALL = PHOTOS.map((photo) => ({ ...photo, width: photo.width / 4, height: photo.height / 4 }));
 
 export type PhotoSpec = { width: number; height: number; color: string; png?: boolean };
@@ -24,47 +24,55 @@ export const EIGHT: readonly PhotoSpec[] = ['#b03a2e', '#1f618d', '#1e8449', '#7
 );
 export type PhotoFile = { name: string; mimeType: string; buffer: Buffer };
 
+/** Each drawing is made once in a worker: the same photo, asked for again, is the same bytes. */
+const drawn = new Map<string, Buffer>();
+
 /**
  * Draws the photos in the page, so no binary file lives in the repository. A JPEG is filled with its
  * colour; a PNG is transparent except for a disc of that colour.
  */
 export async function makePhotos(page: Page, specs: readonly PhotoSpec[] = PHOTOS): Promise<PhotoFile[]> {
-  const encoded = await page.evaluate(
-    (specs) =>
-      specs.map(({ width, height, color, png }, i) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.fillStyle = color;
-        if (png) {
-          ctx.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillRect(0, 0, width, height);
-          ctx.fillStyle = '#fff';
-          ctx.font = `700 ${Math.min(width, height) / 3}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(i + 1), width / 2, height / 2);
-        }
-        return canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9).split(',')[1]!;
-      }),
-    specs,
-  );
-  return encoded.map((base64, i) => {
-    const type = specs[i]!.png ? 'png' : 'jpeg';
-    return {
-      name: `photo-${i + 1}.${type === 'png' ? 'png' : 'jpg'}`,
-      mimeType: `image/${type}`,
-      buffer: Buffer.from(base64, 'base64'),
-    };
-  });
+  // The number drawn on a JPEG is its place in the list, so the place is part of what the picture is.
+  const wanted = specs.map((spec, i) => ({ ...spec, number: i + 1 }));
+  const key = ({ width, height, color, png, number }: (typeof wanted)[number]) =>
+    png ? `png ${width}x${height} ${color}` : `jpeg ${width}x${height} ${color} ${number}`;
+  const missing = wanted.filter((photo) => !drawn.has(key(photo)));
+  if (missing.length) {
+    const encoded = await page.evaluate(
+      (photos) =>
+        photos.map(({ width, height, color, png, number }) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d')!;
+          ctx.fillStyle = color;
+          if (png) {
+            ctx.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = '#fff';
+            ctx.font = `700 ${Math.min(width, height) / 3}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(number), width / 2, height / 2);
+          }
+          return canvas.toDataURL(png ? 'image/png' : 'image/jpeg', 0.9).split(',')[1]!;
+        }),
+      missing,
+    );
+    encoded.forEach((base64, i) => drawn.set(key(missing[i]!), Buffer.from(base64, 'base64')));
+  }
+  return wanted.map((photo) => ({
+    name: `photo-${photo.number}.${photo.png ? 'png' : 'jpg'}`,
+    mimeType: `image/${photo.png ? 'png' : 'jpeg'}`,
+    buffer: drawn.get(key(photo))!,
+  }));
 }
 
 /** `count` files made from the drawings above, named `photo-1.jpg` upwards. */
-export async function makeMany(page: Page, count: number) {
-  const base = await makePhotos(page);
+export async function makeMany(page: Page, count: number, specs: readonly PhotoSpec[] = SMALL) {
+  const base = await makePhotos(page, specs);
   return Array.from({ length: count }, (_, i) => ({ ...base[i % base.length]!, name: `photo-${i + 1}.jpg` }));
 }
 

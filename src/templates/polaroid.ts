@@ -15,7 +15,7 @@ const frames = (n: number) => pacedFrames(n, 10);
 /** The newest card at `frame`, and how many frames ago it dropped. */
 function topAt(frame: number, scene: Scene) {
   const n = scene.photos.length;
-  const drops = layout(distribute(frames(n) - INTRO - OUTRO, new Array<number>(n).fill(1), 1), INTRO);
+  const drops = layout(distribute(frames(n) - INTRO - OUTRO, Array.from({ length: n }, () => 1), 1), INTRO);
   const drop = drops.findLast((segment) => frame >= segment.start);
   return drop ? { index: drop.index, age: frame - drop.start, length: drop.end - drop.start } : null;
 }

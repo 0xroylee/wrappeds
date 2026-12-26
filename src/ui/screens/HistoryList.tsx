@@ -15,6 +15,7 @@ function Cover({ photo }: { photo: Blob }) {
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [photo]);
+  // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
   return <img src={url} alt="" className="h-15.5 w-9.5 shrink-0 rounded bg-ink/10 object-cover shadow-[0_2px_5px_rgb(0_0_0/0.25)]" />;
 }
 

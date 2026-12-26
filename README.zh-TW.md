@@ -108,8 +108,9 @@ Next.js 16（靜態輸出）、React 19、Tailwind CSS 4、Bun。模板畫在 ca
 bun install
 bun run dev                              # 本機開發
 bunx playwright install chromium webkit  # 跑測試前裝一次
-bun run verify                           # 型別檢查、建置、端對端測試
+bun run verify                           # lint、型別檢查、建置、端對端測試
 ```
 
+- 分支、測試與 CI：[AGENTS.md](AGENTS.md)。
 - 部署方式：[docs/deploy.md](docs/deploy.md)。
 - 字型：網頁字型只收網站會用到的字。改了 `src/i18n/` 的文字後，把 `scripts/subset-fonts.ts` 裡列的原始字型下載到一個資料夾，再執行 `bun run fonts <資料夾>`（這一步需要 Node 22.18 以上）。少了字，測試會失敗。

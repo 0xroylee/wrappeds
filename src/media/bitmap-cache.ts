@@ -75,10 +75,10 @@ export class BitmapCache implements AssetProvider {
 
   /** Closes the bitmaps of every other photo. */
   retain(ids: ReadonlySet<PhotoId>) {
-    for (const key of [...this.entries.keys()]) if (!ids.has(key.slice(key.indexOf(':') + 1))) this.drop(key);
+    for (const key of this.entries.keys()) if (!ids.has(key.slice(key.indexOf(':') + 1))) this.drop(key);
   }
 
   clear() {
-    for (const key of [...this.entries.keys()]) this.drop(key);
+    for (const key of this.entries.keys()) this.drop(key);
   }
 }

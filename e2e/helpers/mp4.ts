@@ -1,4 +1,4 @@
-import { chromium, type Page } from '@playwright/test';
+import { type Browser, type Page, test as base } from '@playwright/test';
 import { BufferSource, Input, MP4 } from 'mediabunny';
 
 /** Reads the container in Node. No decoding, so no WebCodecs is needed. */
@@ -64,6 +64,33 @@ export async function sampleFrames(page: Page, videoUrl: string, timestamps: num
     },
     { moduleUrl, videoUrl, timestamps, boxes },
   );
+}
+
+/** The frames numbered in `keep`, as 180x320 PNGs. Only what each of them needs is decoded. */
+export async function framePictures(page: Page, videoUrl: string, keep: readonly number[]) {
+  const moduleUrl = await serveMediabunny(page);
+  const pictures = await page.evaluate(
+    async ({ moduleUrl, videoUrl, keep }) => {
+      const mb: typeof import('mediabunny') = await import(moduleUrl);
+      const blob = await (await fetch(videoUrl)).blob();
+      const input = new mb.Input({ source: new mb.BlobSource(blob), formats: [mb.MP4] });
+      const sink = new mb.CanvasSink((await input.getPrimaryVideoTrack())!);
+      const picture = document.createElement('canvas');
+      picture.width = 180;
+      picture.height = 320;
+      const ctx = picture.getContext('2d', { willReadFrequently: true })!;
+      const pictures: Record<number, string> = {};
+      for (const frame of keep) {
+        // The middle of the frame, at 30 frames a second.
+        const { canvas } = (await sink.getCanvas((frame + 0.5) / 30))!;
+        ctx.drawImage(canvas, 0, 0, 180, 320);
+        pictures[frame] = picture.toDataURL('image/png').split(',')[1]!;
+      }
+      return pictures;
+    },
+    { moduleUrl, videoUrl, keep },
+  );
+  return Object.fromEntries(Object.entries(pictures).map(([frame, base64]) => [frame, Buffer.from(base64, 'base64')]));
 }
 
 /**
@@ -136,24 +163,38 @@ export async function scanVideo(
   };
 }
 
+/** `player` is a Chromium, started at most once in a worker: the running one in the Chromium project. */
+export const test = base.extend<object, { player: Browser }>({
+  player: [
+    async ({ browser, playwright }, use) => {
+      if (browser.browserType().name() === 'chromium') return use(browser);
+      const own = await playwright.chromium.launch();
+      await use(own);
+      await own.close();
+    },
+    { scope: 'worker' },
+  ],
+});
+
 /**
  * Samples a file the way a player that obeys the container's colour description shows it.
  * Chromium does; WebKit's decoder ignores that box, so it cannot tell a wrong label from a right one.
  */
 export async function sampleInChromium(
+  player: Browser,
   baseURL: string,
   bytes: Buffer,
   timestamps: number[],
   boxes: Record<string, Box>,
 ) {
-  const browser = await chromium.launch();
+  const context = await player.newContext({ baseURL });
   try {
-    const page = await browser.newPage({ baseURL });
+    const page = await context.newPage();
     await page.route('**/__test/video.mp4', (route) => route.fulfill({ body: bytes, contentType: 'video/mp4' }));
     await page.goto('/');
     return await sampleFrames(page, '/__test/video.mp4', timestamps, boxes);
   } finally {
-    await browser.close();
+    await context.close();
   }
 }
 
