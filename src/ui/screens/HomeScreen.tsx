@@ -11,6 +11,18 @@ import { templateName } from '../template-names';
 import StoryViewer from './StoryViewer';
 import TemplatePreview from './TemplatePreview';
 
+/**
+ * The row shows that it scrolls by a card cut off at its right edge. The widest card the height allows can end the
+ * row on a card's edge, so the cards get narrower until the next one shows about a third.
+ */
+function cardWidth(avail: number, max: number, gap: number) {
+  const fit = avail / (max + gap);
+  const whole = Math.floor(fit);
+  const part = fit - whole;
+  if (part >= 0.2 && part <= 0.8) return max;
+  return avail / ((part < 0.2 ? whole : whole + 1) + 0.35) - gap;
+}
+
 function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
   const options = [
     { id: 'zh-Hant', href: '/', label: '繁' },
@@ -50,6 +62,34 @@ export default function HomeScreen({
   const [inView, setInView] = useState<ReadonlySet<number>>(() => new Set());
   const [reduced, setReduced] = useState(true);
   const [story, setStory] = useState<{ start: number; origin: string } | null>(null);
+
+  useLayoutEffect(() => {
+    const list = row.current!;
+    const firstCard = list.firstElementChild;
+    const desktop = matchMedia('(min-width: 1024px)');
+
+    const sizeCards = () => {
+      if (desktop.matches || !firstCard) {
+        list.style.removeProperty('--kit-card-w');
+        return;
+      }
+
+      const max = Number.parseFloat(getComputedStyle(firstCard).maxWidth);
+      const style = getComputedStyle(list);
+      const gap = Number.parseFloat(style.columnGap);
+      const avail = list.clientWidth - Number.parseFloat(style.paddingLeft);
+      if (![max, gap, avail].every((value) => Number.isFinite(value) && value > 0)) {
+        list.style.removeProperty('--kit-card-w');
+        return;
+      }
+
+      list.style.setProperty('--kit-card-w', `${cardWidth(avail, max, gap)}px`);
+    };
+
+    sizeCards();
+    window.addEventListener('resize', sizeCards);
+    return () => window.removeEventListener('resize', sizeCards);
+  }, []);
 
   useEffect(() => {
     const list = row.current!;

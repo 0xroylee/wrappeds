@@ -350,7 +350,10 @@ textarea:focus-visible {
   max-width: calc(var(--kit-cards) * 216px + var(--kit-gaps) + 80px);
 }
 .kit-card {
-  width: calc(var(--kit-card-h) * 9 / 16);
+  /* The widest a card may be is what the screen's height leaves. HomeScreen narrows the cards when the row would
+     otherwise end on a card's edge. */
+  max-width: calc(var(--kit-card-h) * 9 / 16);
+  width: var(--kit-card-w, calc(var(--kit-card-h) * 9 / 16));
   aspect-ratio: 9 / 16;
 }
 
@@ -416,6 +419,7 @@ textarea:focus-visible {
 }
 @media (min-width: 1024px) {
   .kit-card {
+    max-width: none;
     width: min((100% - var(--kit-gaps)) / var(--kit-cards), 216px);
   }
   .kit-story-stage {

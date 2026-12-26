@@ -208,3 +208,23 @@ test.describe('inside Threads', () => {
     }
   });
 });
+
+test('the row of templates always ends on a cut-off card', async ({ page }) => {
+  for (const [width, height] of [[360, 568], [375, 553], [390, 600], [412, 600], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+
+    await expect(async () => {
+      const cutOff = await page.getByTestId('template-card').evaluateAll((cards) => {
+        const edge = document.documentElement.clientWidth;
+        return cards.map((card) => card.getBoundingClientRect())
+          .filter(({ left, right }) => left < edge && right > edge)
+          .map(({ left, right }) => ({ showing: edge - left, past: right - edge }));
+      });
+      const viewport = `${width}×${height}`;
+      expect(cutOff, viewport).toHaveLength(1);
+      expect(cutOff[0]!.showing, viewport).toBeGreaterThanOrEqual(40);
+      expect(cutOff[0]!.past, viewport).toBeGreaterThanOrEqual(30);
+    }).toPass();
+  }
+});
