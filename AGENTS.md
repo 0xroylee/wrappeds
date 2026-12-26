@@ -55,7 +55,8 @@ For a case in between: keep a test if it proves something a person does or gets 
 that works). Delete it if it proves how the code does it.
 
 A fault a browser cannot be asked for is put into the browser's own API with `page.addInitScript`, and the test then
-asserts what the person sees.
+asserts what the person sees. A long wait the app makes on purpose, such as for a stalled encoder, may be shortened
+the same way. Do not use `page.clock`: the export needs its own timers.
 
 ## Where tests go
 

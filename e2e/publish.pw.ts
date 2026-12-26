@@ -74,6 +74,17 @@ async function injectFaults(page: Page, faults: Faults) {
   }, faults);
 }
 
+/**
+ * The app's waits for a stalled encoder, 15 and 30 seconds (`STALL_MS` in `src/media/exporter.ts`), cut to a tenth
+ * for a test that sits through them. Only timers of exactly those lengths change, so the export's own still run.
+ */
+const shortenStallWaits = (page: Page) =>
+  page.addInitScript(() => {
+    const later = window.setTimeout;
+    window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      later(handler, ms === 15_000 || ms === 30_000 ? ms / 10 : ms, ...rest)) as typeof setTimeout;
+  });
+
 /** How many encoders a stall was put into: proof that the fault happened. */
 const stalls = (page: Page) =>
   page.evaluate(() => (window as unknown as { __fired: { stalled: number } }).__fired.stalled);
@@ -313,6 +324,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
 });
 
 test('retries a stalled encoder once with a fresh one', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 1 });
   await openEditor(page);
   await make(page).click();
@@ -322,6 +334,7 @@ test('retries a stalled encoder once with a fresh one', async ({ page }) => {
 });
 
 test('says it tried again when the encoder stalls twice', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   const sent = watchCounts(page);
   await openEditor(page);
@@ -335,9 +348,9 @@ test('says it tried again when the file is never finished, keeps the photos, and
   page,
   browserName,
 }) => {
-  // Encoders stall on WebKit, and this one takes two waits of 30 seconds.
+  // Encoders stall on WebKit.
   test.skip(browserName !== 'webkit', 'one engine is enough');
-  test.setTimeout(3 * 60_000);
+  await shortenStallWaits(page);
   await injectFaults(page, { hangFlush: 2 });
   const sent = watchCounts(page);
   await openEditor(page);
@@ -357,6 +370,7 @@ test('says it tried again when the file is never finished, keeps the photos, and
 });
 
 test('asks to stay on the page when the stall follows a switch away', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   await openEditor(page);
   await make(page).click();
