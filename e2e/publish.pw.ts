@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page, test, type TestInfo } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { libraryChunk } from './helpers/library';
-import { probeMp4, sampleInChromium, scanVideo } from './helpers/mp4';
+import { framePictures, probeMp4, sampleInChromium, test } from './helpers/mp4';
 import { openSavedAs } from './helpers/stored';
 
 /** Making the video, getting it out of the browser, and the videos made before. */
@@ -11,7 +12,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {
@@ -130,7 +133,6 @@ const subtitleField = (page: Page) => page.getByRole('textbox', { name: '副標'
 /** The answer to the question a delete asks. */
 const answer = (page: Page, choice: '取消' | '刪除') =>
   page.getByRole('alertdialog').getByRole('button', { name: choice }).click();
-const artifact = (testInfo: TestInfo, name: string) => `artifacts/history/${testInfo.project.name}-${name}.png`;
 
 /** Every count the page sends from here on, as the parsed body. */
 function watchCounts(page: Page) {
@@ -145,7 +147,7 @@ const COUNT = { v: 1, res: 720, tpl: 'nest', n: 6, loc: 'zh-Hant' };
 
 async function openEditor(page: Page) {
   await page.goto('/');
-  await pickPhotos(page, await makePhotos(page));
+  await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
 
@@ -450,21 +452,21 @@ async function pickGreyFirst(page: Page) {
 }
 
 /** Downloads the video: labelled limited range, and a player that obeys the label shows the grey as it is. */
-async function expectRightColours(page: Page, baseURL: string) {
+async function expectRightColours(page: Page, player: Browser, baseURL: string) {
   const downloading = page.waitForEvent('download');
   await downloadLink(page).click();
   const file = test.info().outputPath('video.mp4');
   await (await downloading).saveAs(file);
   const bytes = await readFile(file);
   expect((await probeMp4(bytes)).fullRange).toBe(false);
-  const [first] = await sampleInChromium(baseURL, bytes, [0.1], { stage: { x: 20, y: 1238, width: 240, height: 28 } });
+  const [first] = await sampleInChromium(player, baseURL, bytes, [0.1], { stage: { x: 20, y: 1238, width: 240, height: 28 } });
   for (const value of first!.stage!.rgb) expect(Math.abs(value - 17)).toBeLessThanOrEqual(6);
 }
 
 /** Ends a fault that a test put into the page. */
 const mend = (page: Page) => page.evaluate(() => void Object.assign(window, { __mended: true }));
 
-test('has the right colours when the check failed as the page loaded', async ({ page, baseURL }) => {
+test('has the right colours when the check failed as the page loaded', async ({ page, baseURL, player }) => {
   await page.addInitScript(() => {
     // The app decodes video for the check alone.
     const { decode } = VideoDecoder.prototype;
@@ -480,10 +482,10 @@ test('has the right colours when the check failed as the page loaded', async ({ 
   await mend(page);
   await pickGreyFirst(page);
   await makeVideo(page);
-  await expectRightColours(page, baseURL!);
+  await expectRightColours(page, player, baseURL!);
 });
 
-test('has the right colours from an encoder that labels its video BT.601 full range', async ({ page, baseURL }) => {
+test('has the right colours from an encoder that labels its video BT.601 full range', async ({ page, baseURL, player }) => {
   await page.addInitScript(() => {
     const Native = window.VideoEncoder;
     window.VideoEncoder = class extends Native {
@@ -504,12 +506,13 @@ test('has the right colours from an encoder that labels its video BT.601 full ra
   await page.goto('/');
   await pickGreyFirst(page);
   await makeVideo(page);
-  await expectRightColours(page, baseURL!);
+  await expectRightColours(page, player, baseURL!);
 });
 
 test('cancels at once while the colour check hangs, and the next video has the right colours', async ({
   page,
   baseURL,
+  player,
 }) => {
   await page.addInitScript(() => {
     const stalled = new WeakSet<VideoEncoder>();
@@ -539,29 +542,32 @@ test('cancels at once while the colour check hangs, and the next video has the r
 
   await mend(page);
   await makeVideo(page);
-  await expectRightColours(page, baseURL!);
+  await expectRightColours(page, player, baseURL!);
 });
 
 // Getting it out of the browser.
 
-/** `navigator.share` replaced by a stub that records what it was given. */
-async function stubShare(page: Page, result: 'ok' | 'AbortError' | 'NotAllowedError' | 'no canShare') {
-  await page.addInitScript((result) => {
+type ShareAnswer = 'ok' | 'AbortError' | 'NotAllowedError';
+
+/**
+ * `navigator.share` replaced by a stub that records what it was given, and answers as `__answer` says at the time of
+ * the tap. A video is then made.
+ */
+async function stubShare(page: Page, canShare: boolean) {
+  await page.addInitScript((canShare) => {
     const shares: { name: string; type: string; size: number; tapped: boolean }[] = [];
-    Object.assign(window, { __shares: shares });
-    Object.defineProperty(navigator, 'canShare', {
-      configurable: true,
-      value: result === 'no canShare' ? undefined : () => true,
-    });
+    Object.assign(window, { __shares: shares, __answer: 'ok' });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: canShare ? () => true : undefined });
     Object.defineProperty(navigator, 'share', {
       configurable: true,
       value: async ({ files }: { files: File[] }) => {
         const { name, type, size } = files[0]!;
         shares.push({ name, type, size, tapped: navigator.userActivation?.isActive ?? true });
-        if (result !== 'ok') throw new DOMException('stub', result);
+        const answer = (window as unknown as { __answer: string }).__answer;
+        if (answer !== 'ok') throw new DOMException('stub', answer);
       },
     });
-  }, result);
+  }, canShare);
   await openEditor(page);
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
@@ -569,37 +575,45 @@ async function stubShare(page: Page, result: 'ok' | 'AbortError' | 'NotAllowedEr
 
 const shares = (page: Page) =>
   page.evaluate(() => (window as unknown as { __shares: { size: number }[] }).__shares);
+const answerShare = (page: Page, answer: ShareAnswer) =>
+  page.evaluate((answer) => void Object.assign(window, { __answer: answer }), answer);
 
-test('shares the MP4 straight from the tap', async ({ page }) => {
-  await stubShare(page, 'ok');
+// The three answers of the share sheet, tapped one after another on the same video.
+test('shares the MP4 straight from the tap, and says what became of it', async ({ page }) => {
+  await stubShare(page, true);
+  await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
   expect(await shares(page)).toEqual([]);
-  await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
-  await save(page).click();
-  await expect(page.getByText('已分享')).toBeVisible();
-  const [shared, ...rest] = await shares(page);
-  expect(rest).toEqual([]);
-  expect(shared).toMatchObject({ name: 'wrappeds-2026.mp4', type: 'video/mp4', tapped: true });
-  expect(shared!.size).toBeGreaterThan(10_000);
-});
 
-test('stays quiet when the share sheet is closed', async ({ page }) => {
-  await stubShare(page, 'AbortError');
-  await save(page).click();
-  await expect.poll(async () => (await shares(page)).length).toBe(1);
-  await expect(page.getByRole('status').filter({ hasText: /分享/ })).toHaveCount(0);
-  await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
-  await expect(save(page)).toBeEnabled();
-});
+  await test.step('stays quiet when the share sheet is closed', async () => {
+    await answerShare(page, 'AbortError');
+    await save(page).click();
+    await expect.poll(async () => (await shares(page)).length).toBe(1);
+    await expect(page.getByRole('status').filter({ hasText: /分享/ })).toHaveCount(0);
+    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
+    await expect(save(page)).toBeEnabled();
+  });
 
-test('points to the download when sharing is not allowed', async ({ page }) => {
-  await stubShare(page, 'NotAllowedError');
-  await save(page).click();
-  await expect(page.getByText('分享沒有成功')).toBeVisible();
-  await expect(downloadLink(page)).toHaveAttribute('data-primary', 'true');
+  await test.step('says it was shared', async () => {
+    await answerShare(page, 'ok');
+    await save(page).click();
+    await expect(page.getByText('已分享')).toBeVisible();
+    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
+    const [, shared, ...rest] = await shares(page);
+    expect(rest).toEqual([]);
+    expect(shared).toMatchObject({ name: 'wrappeds-2026.mp4', type: 'video/mp4', tapped: true });
+    expect(shared!.size).toBeGreaterThan(10_000);
+  });
+
+  await test.step('points to the download when sharing is not allowed', async () => {
+    await answerShare(page, 'NotAllowedError');
+    await save(page).click();
+    await expect(page.getByText('分享沒有成功')).toBeVisible();
+    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'true');
+  });
 });
 
 test('offers only the download without canShare', async ({ page }) => {
-  await stubShare(page, 'no canShare');
+  await stubShare(page, false);
   await expect(save(page)).toHaveCount(0);
   // And no word about the share sheet's «儲存影片».
   await expect(page.getByTestId('save-hint')).toHaveCount(0);
@@ -636,7 +650,6 @@ test.describe('on an iPhone', () => {
       for (const part of [button, line, page.getByRole('link'), page.getByText(tip)]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
-      await page.screenshot({ path: `artifacts/done/${test.info().project.name}${path === '/' ? '' : '-cn'}.png` });
     });
   }
 });
@@ -740,7 +753,6 @@ test.describe('the done screen inside Threads, with no share sheet', () => {
     await expect(page.getByRole('button', { name: '儲存到相簿' })).toHaveCount(0);
     // On screen without scrolling.
     await expect(page.getByRole('link', { name: '下載影片檔' })).toBeInViewport({ ratio: 1 });
-    await page.screenshot({ path: `artifacts/env/${test.info().project.name}-done-threads.png` });
   });
 });
 
@@ -785,7 +797,7 @@ test.describe('plain Safari', () => {
     // Nothing is offered before there is a video.
     await expect(banner(page)).toHaveCount(0);
     await expect(sheet(page)).toHaveCount(0);
-    await pickPhotos(page, await makePhotos(page));
+    await pickPhotos(page, await makePhotos(page, SMALL));
     await page.getByRole('button', { name: '製作影片' }).click();
     await expect(page.getByRole('link', { name: '下載影片檔' })).toBeVisible({ timeout: 90_000 });
     // Nothing about other apps here.
@@ -889,7 +901,6 @@ test.describe('inside an app that cannot make videos', () => {
     await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
     await expect(banner(page).getByRole('link', { name: '用瀏覽器開啟' })).toBeVisible();
     await expect(banner(page).getByRole('button', { name: '繼續在這裡做' })).toHaveCount(0);
-    await page.screenshot({ path: `artifacts/env/${test.info().project.name}-load-failed-line.png` });
   });
 });
 
@@ -938,7 +949,7 @@ for (const [home, words] of [
 
     offline = false;
     await page.getByRole('button', { name: words.reload }).click();
-    await pickPhotos(page, await makePhotos(page), words.pick);
+    await pickPhotos(page, await makePhotos(page, SMALL), words.pick);
     await page.getByRole('button', { name: words.make }).click();
     await expect(page.getByRole('link', { name: words.download })).toBeVisible({ timeout: 90_000 });
     expect(requests).toBeGreaterThan(lost);
@@ -955,8 +966,7 @@ test.describe('history', () => {
 
   /** Two frames of the finished video on screen, to tell whether another is the same video. */
   const pictures = async (page: Page) =>
-    (await scanVideo(page, (await downloadLink(page).getAttribute('href'))!, { colours: [], keep: [40, 200], still: 1 }))
-      .pictures;
+    framePictures(page, (await downloadLink(page).getAttribute('href'))!, [40, 200]);
 
   /** The share of pixels in which two pictures of one size differ. */
   const differing = (page: Page, a: Buffer, b: Buffer) =>
@@ -986,7 +996,7 @@ test.describe('history', () => {
 
   test('lists a video after a reload, reopens it as it was, and re-exports into the same record', async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.goto('/');
     await expect(make(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '我做過的影片' })).toHaveCount(0);
@@ -1013,8 +1023,8 @@ test.describe('history', () => {
     await expect(rows(page)).toContainText(/\d{1,2}\/\d{1,2} · 6 張 · 畫中畫/);
     await expect(page.getByText('最多保留 10 支')).toBeVisible();
     await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
-    // The list takes the place of the introduction.
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeHidden();
+    // The templates stay above the list.
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
     // The cover is the first photo of the video, which is now the second one picked.
     const corner = await rows(page)
       .locator('img')
@@ -1024,14 +1034,13 @@ test.describe('history', () => {
         canvas.width = canvas.height = 1;
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(image, 2, 2, 1, 1, 0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
       });
     const second = [1, 3, 5].map((i) => parseInt(PHOTOS[1]!.color.slice(i, i + 2), 16));
     corner.forEach((value, i) => expect(Math.abs(value - second[i]!)).toBeLessThan(12));
-    await page.screenshot({ path: artifact(testInfo, 'list') });
 
     await openRow(page);
-    await expect(page.getByRole('button', { name: '畫中畫' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '畫中畫', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await openPhotos(page);
     expect(await tiles(page)).toEqual(made);
     await closePhotos(page);
@@ -1150,8 +1159,8 @@ test.describe('history', () => {
     await page.getByRole('button', { name: '刪除「第二支」' }).click();
     await answer(page, '刪除');
     await expect(rows(page)).toHaveCount(0);
-    // With nothing left, the introduction is back.
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
+    // The templates stay on the page when the list is empty.
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
     await page.reload();
     await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
     await expect(rows(page)).toHaveCount(0);
@@ -1228,7 +1237,6 @@ test.describe('history', () => {
     await pickSix(page);
     await makeVideo(page);
     await expect(warning).toContainText('影片已做好，紀錄已滿');
-    await page.screenshot({ path: artifact(testInfo, 'full') });
     // The video itself is whole.
     const downloading = page.waitForEvent('download');
     await downloadLink(page).click();
@@ -1300,7 +1308,7 @@ test.describe('history', () => {
     await expect(page.getByText('6 張照片')).toBeVisible();
   });
 
-  test('says when history cannot be opened, and still makes the video', async ({ page }, testInfo) => {
+  test('says when history cannot be opened, and still makes the video', async ({ page }) => {
     await page.addInitScript(() => {
       IDBFactory.prototype.open = () => {
         throw new DOMException('injected', 'SecurityError');
@@ -1308,8 +1316,7 @@ test.describe('history', () => {
     });
     await page.goto('/');
     await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
-    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
-    await page.screenshot({ path: artifact(testInfo, 'unavailable') });
+    await expect(page.getByTestId('template-card')).toHaveCount(7);
 
     await pickSix(page);
     await makeVideo(page);

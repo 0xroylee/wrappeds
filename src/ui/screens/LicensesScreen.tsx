@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRAND, SOURCE_URL } from '../../config/brand';
+import { SAMPLE_LICENCE, SAMPLES } from '../../config/samples';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
 
 // Read while the static page is built, so the notices are the ones that ship with the installed versions.
@@ -77,6 +78,16 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
           <a className="break-all underline hover:decoration-2" href={MEDIABUNNY_SOURCE}>
             {MEDIABUNNY_SOURCE}
           </a>
+        </section>
+
+        <section className={section}>
+          <h2 className={heading}>Unsplash</h2>
+          <p><a className="underline hover:decoration-2" href={SAMPLE_LICENCE}>Unsplash License</a></p>
+          <ul className="pt-2 text-sm">
+            {SAMPLES.map(({ id, author, source }) => (
+              <li key={id} className="pt-1 break-words">{author}: <a className="underline hover:decoration-2" href={source}>{source}</a></li>
+            ))}
+          </ul>
         </section>
 
         <section className={section}>

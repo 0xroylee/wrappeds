@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { dictionaries } from '../src/i18n';
+import { cutShort } from './fixtures/errors';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { probeMp4, sampleFrames } from './helpers/mp4';
 
@@ -13,7 +14,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
   // On an iPhone this sheet would cover the home page after the first video.
   await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
 });
@@ -41,7 +44,7 @@ test('/en and /en/licenses are English as served, before any script runs', async
   await page.goto('/en');
   await expect(page.getByRole('navigation', { name: 'Language' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn your 2026 into a short video');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText('7 templates');
+  await expect(page.getByTestId('template-card').first()).toContainText('Nest');
   await expect(page.getByRole('link', { name: 'Licenses & privacy' })).toHaveAttribute('href', '/en/licenses');
 });
 
@@ -163,7 +166,7 @@ test('makes a video in English, counts it as English, and history keeps it', asy
     if (new URL(request.url()).pathname === '/api/count') sent.push(JSON.parse(request.postData() ?? 'null'));
   });
   await page.goto('/en');
-  await pickPhotos(page, await makePhotos(page), 'Choose photos');
+  await pickPhotos(page, await makePhotos(page, SMALL), 'Choose photos');
   await expect(page.getByTestId('duration')).toHaveText(/^About \d+s · 720p$/);
   const answered = page.waitForResponse('**/api/count');
   await make(page).click();

@@ -47,6 +47,7 @@ export default function RootDocument({ locale, children }: { locale: Locale; chi
   preload(HEADING_FONT[locale], { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang={locale}>
+      {/* oxlint-disable-next-line nextjs/no-head-element -- App Router root layout, where next/head does not work */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: gtmSnippet() }} />
       </head>

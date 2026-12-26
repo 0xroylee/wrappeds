@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { hold, installHolds } from './helpers/hold';
 
@@ -8,7 +9,9 @@ let pageErrors: Error[];
 
 test.beforeEach(async ({ page }) => {
   pageErrors = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 });
 
 test.afterEach(() => {
@@ -35,7 +38,7 @@ const undo = (page: Page) => bar(page).getByRole('button', { name: '復原' });
 
 async function openEditor(page: Page) {
   await page.goto('/');
-  await pickPhotos(page, await makePhotos(page));
+  await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
 
@@ -44,13 +47,15 @@ async function leave(page: Page) {
   await page.getByRole('alertdialog').getByRole('button', { name: '回首頁' }).click();
 }
 
-test('a template card opens the picker and the editor starts with that template', async ({ page }) => {
+test('a template card opens its story and the editor starts with that template', async ({ page }) => {
   await page.goto('/');
   const photos = await makePhotos(page, SMALL);
   const cards = page.getByTestId('template-card');
   await expect(cards).toContainText(NAMES.map(() => /0:\d\d/));
 
   for (const name of NAMES) {
+    await cards.getByRole('button', { name: new RegExp(`^${name} 0:`) }).click();
+    await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
     await pickPhotos(page, photos, `用${name}模板選照片`);
     await expect(chosen(page)).toHaveText(new RegExp(`${name}$`));
     await leave(page);
@@ -65,6 +70,8 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await page.goto('/');
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
+  await page.getByTestId('template-card').getByRole('button', { name: /^雙月格 0:/ }).click();
+  await expect(page.getByRole('dialog', { name: '雙月格', exact: true })).toBeVisible();
   await pickPhotos(page, photos, '用雙月格模板選照片');
   await expect(page.getByTestId('prepare-count')).toHaveText('3 / 6');
   await page.getByRole('button', { name: '取消' }).click();
@@ -79,10 +86,55 @@ test('shows only the seven offered templates on the home cards and in the editor
   await expect(cards).toHaveCount(NAMES.length);
   await expect(cards).toContainText(NAMES);
   await expect(cards.first()).toContainText(/0:\d\d/);
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });
   await openEditor(page);
   await expect(page.getByRole('group', { name: '模板' }).getByRole('button')).toHaveText(NAMES.map((n) => new RegExp(`${n}$`)));
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
+});
+
+test('a story turns to the next template on a tap and on a swipe, and closes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('template-card').first().getByRole('button').click();
+  const stage = page.getByTestId('story-stage');
+  const dialog = (name: string) => page.getByRole('dialog', { name, exact: true });
+  await expect(dialog(NAMES[0]!)).toBeVisible();
+
+  const { width, height } = (await stage.boundingBox())!;
+  await stage.click({ position: { x: width * 0.75, y: height * 0.5 } });
+  await expect(dialog(NAMES[1]!)).toBeVisible();
+
+  const box = (await stage.boundingBox())!;
+  const y = box.y + box.height * 0.5;
+  await page.mouse.move(box.x + box.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.4, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(dialog(NAMES[2]!)).toBeVisible();
+
+  await stage.click({ position: { x: width * 0.1, y: height * 0.5 } });
+  await expect(dialog(NAMES[1]!)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
+});
+
+test('a card shows its template drawn from the sample photos', async ({ page }) => {
+  await page.goto('/');
+  const canvas = page.getByTestId('template-card').first().locator('canvas');
+  await expect(canvas).toHaveAttribute('data-template', 'nest');
+});
+
+test.describe('with motion enabled', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('the cards in view play by themselves', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.getByTestId('template-card');
+    for (const card of [cards.first(), cards.nth(1)]) {
+      const canvas = card.locator('canvas[data-frame]');
+      const readFrame = async () => Number(await canvas.getAttribute('data-frame'));
+      const firstFrame = await readFrame();
+      await expect.poll(readFrame).not.toBe(firstFrame);
+    }
+  });
 });
 
 test('changes the duration label with the template', async ({ page }) => {
@@ -99,7 +151,9 @@ test('changes the duration label with the template', async ({ page }) => {
 
 test('draws the last template picked after rapid switches', async ({ page }) => {
   const consoleErrors: string[] = [];
-  page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !cutShort(message.text())) consoleErrors.push(message.text());
+  });
   await openEditor(page);
   await page.getByRole('button', { name: '暫停' }).click();
   const seek = async () => {
@@ -156,7 +210,6 @@ test('keeps title and subtitle to one clean line within the limits', async ({ pa
   await subtitle.fill('字'.repeat(30));
   await expect(subtitle).toHaveValue('字'.repeat(24));
   await subtitle.fill('  從   1 月到 12 月  ');
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-title.png` });
   await page.getByRole('button', { name: '完成' }).click();
 
   await page.getByRole('button', { name: '標題' }).click();
@@ -187,7 +240,6 @@ test('reorders by dragging', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await expect(page.getByTestId('lifted')).toBeVisible();
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-dragging.png` });
   await page.mouse.up();
   await expect.poll(() => names(page)).toEqual([2, 3, 1, 4, 5, 6].map(n));
 });
@@ -252,7 +304,6 @@ test('plays the preview, pauses, and seeks with the scrubber', async ({ page }) 
   await scrubber.fill('150');
   await expect(canvas(page)).toHaveAttribute('data-frame', '150');
   expect(await pixels(page)).not.toBe(held);
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-scrubbed.png` });
 
   await page.getByRole('button', { name: '播放' }).click();
   await expect.poll(() => drawnFrame(page)).not.toBe(150);

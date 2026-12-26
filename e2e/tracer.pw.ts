@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS } from './fixtures/photos';
-import { probeMp4, sampleFrames, sampleInChromium } from './helpers/mp4';
+import { probeMp4, sampleFrames, sampleInChromium, test } from './helpers/mp4';
 
 // Picture in picture, which a new video starts with, sits on the 10 second floor with 6 photos.
 const DURATION_SEC = 10;
@@ -9,9 +10,11 @@ const FRAMES = 300;
 /** The first photo, which opens and closes the video, is a neutral dark grey: the plainest sign of a wrong range. */
 const FIXTURES = [{ ...PHOTOS[0]!, color: '#111111' }, ...PHOTOS.slice(1)];
 
-test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page, baseURL }, testInfo) => {
+test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page, baseURL, player }, testInfo) => {
   const pageErrors: Error[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles(await makePhotos(page, FIXTURES));
@@ -50,7 +53,7 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
     expect(frame.opposite!.stddev).toBeLessThan(4);
   }
   // The first photo is #111. Read as full-range, limited data shows it near 31.
-  const [asPlayed] = await sampleInChromium(baseURL!, bytes, [0.1], {
+  const [asPlayed] = await sampleInChromium(player, baseURL!, bytes, [0.1], {
     stage: { x: 20, y: 1238, width: 240, height: 28 },
   });
   console.log(`${testInfo.project.name} grey here ${samples[0]!.opposite!.rgb}, in chromium ${asPlayed!.stage!.rgb}`);

@@ -66,6 +66,7 @@ export default function EditorScreen({
       <div aria-hidden="true" className="dusk-box absolute inset-0" />
       <div aria-hidden="true" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 opacity-30">
         {photos.slice(0, 4).map((photo) => (
+          // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
           <img key={photo.id} src={photo.thumb} alt="" className="size-full min-h-0 object-cover" />
         ))}
       </div>
@@ -124,6 +125,7 @@ export default function EditorScreen({
       <button type="button" onClick={onOpenPhotos} className="flex h-12 items-center gap-2.5 rounded-xl text-left hover:bg-cream/10">
         <span aria-hidden="true" className="relative h-10.5 w-10">
           {photos.slice(0, 2).map((photo, i) => (
+            // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
             <img
               key={photo.id}
               src={photo.thumb}

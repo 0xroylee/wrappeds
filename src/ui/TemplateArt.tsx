@@ -35,6 +35,7 @@ export default function TemplateArt({
 }) {
   return (
     <span className="art">
+      {/* oxlint-disable-next-line nextjs/no-img-element -- static export: there is no image optimiser to serve next/image */}
       <img
         src={`/art/tpl-${kind}.webp`}
         alt=""

@@ -50,9 +50,10 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
   const icon = `${tile} bg-cream/12`;
   // UNVERIFIED: where Safari puts Share, and its menu wording, differ between iOS versions.
   const steps = [
-    [t.homeSheetStepShare, <span className={icon}><Icon name="share" /></span>],
-    [t.homeSheetStepAdd, <span className={icon}><Icon name="plus" /></span>],
-    [t.homeSheetStepOpen, <img src="/icons/icon-192.png" alt={BRAND} className={tile} />],
+    [t.homeSheetStepShare, <span key="share" className={icon}><Icon name="share" /></span>],
+    [t.homeSheetStepAdd, <span key="add" className={icon}><Icon name="plus" /></span>],
+    // oxlint-disable-next-line nextjs/no-img-element -- static export: there is no image optimiser to serve next/image
+    [t.homeSheetStepOpen, <img key="open" src="/icons/icon-192.png" alt={BRAND} className={tile} />],
   ] as const;
 
   return (

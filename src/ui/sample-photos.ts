@@ -1,0 +1,34 @@
+import { SAMPLES } from '../config/samples';
+import { type Locale, videoStrings } from '../i18n';
+import type { Scene, Template, TemplateId } from '../templates/contract';
+
+let loading: Promise<Map<string, Blob>> | undefined;
+
+export function loadSamples(): Promise<Map<string, Blob>> {
+  loading ??= Promise.all(SAMPLES.map(async ({ id, file }) => {
+    const response = await fetch(`/samples/${file}`);
+    if (!response.ok) throw new Error(`Could not load sample ${file}`);
+    return [id, await response.blob()] as const;
+  })).then((entries) => new Map(entries)).catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
+  return loading;
+}
+
+export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
+  return {
+    templateId,
+    ...videoStrings(locale),
+    photos: SAMPLES.map(({ id, width, height }) => ({ id, aspect: width / height, caption: '', cutout: false })),
+    seed: 2026,
+  };
+}
+
+const shares: Partial<Record<TemplateId, number>> = {
+  nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3, portal: 0.3,
+};
+
+export function posterFrame(tpl: Template): number {
+  return Math.floor(tpl.frames(SAMPLES.length) * (shares[tpl.id] ?? 0.5));
+}

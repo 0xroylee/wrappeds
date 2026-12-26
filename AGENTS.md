@@ -8,16 +8,37 @@ Wrappeds (https://wrappeds.com) turns 6 to 30 photos from a phone into a short 9
 browser. It is a static Next.js site with a small Cloudflare Worker that counts exports, and photos never leave the
 phone.
 
+## Branches and releases
+
+- `develop` is the next release and the default branch. Work branches start from it and their pull requests go
+  into it.
+- `main` is what runs on https://wrappeds.com. A release is a pull request from `develop` into `main`.
+
+## CI and deploys
+
+GitHub Actions runs `.github/workflows/verify.yml` on every pull request and push to `develop` or `main`, and by
+hand from the Actions tab:
+
+- on Linux: lint, type check and build;
+- on macOS, one job for Chromium (Apple silicon) and one for WebKit (Intel, where it draws like the reference
+  pictures): the end-to-end suite against that build.
+
+A push that passes is deployed by the same run. `develop` goes to the preview Worker and `main` goes to
+wrappeds.com. Nobody deploys production by hand, except to roll back. A failed end-to-end job keeps its report
+and test results for 7 days. See [docs/deploy.md](docs/deploy.md).
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `bun install` | Installs the packages. The first time, also `bunx playwright install chromium webkit`. |
 | `bun run dev` | The development server. |
+| `bun run lint` | Lints with oxlint (`.oxlintrc.json`). Errors fail it, warnings do not. |
 | `bun run typecheck` | Type checks the site, the tests and the Worker. |
 | `bun run build` | Builds the site into `out/`. |
 | `bun run e2e` | The test suite. It tests what is in `out/`, so build first. |
-| `bun run verify` | `typecheck`, `build` and `e2e`, in that order. |
+| `bun run verify` | `lint`, `typecheck`, `build` and `e2e`, in that order. |
+| `bun run cf:dry` | A dry run of the preview and the production deploy, of what is in `out/`. Nothing is uploaded. |
 | `bun run guide` | Takes screen pictures into `artifacts/screens/`, and with `UPDATE_SCREENS=1` replaces those of `docs/iphone-test/`. Not a test. |
 | `bun run fonts` | Remakes the web font subsets, after the words of a language change. |
 
@@ -63,8 +84,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 | File in `e2e/` | What it covers |
 | --- | --- |
 | `tracer.pw.ts` | The shortest whole run: 6 photos to an MP4, with the right colours. |
-| `pick.pw.ts` | Choosing photos: order, limits, bad and transparent files, preparing and cancel, a video of 30 photos, the home page steps inside Threads. |
-| `edit.pw.ts` | Editing: templates, title, reorder, delete and undo, preview, leaving. |
+| `pick.pw.ts` | Choosing photos: order, limits, bad and transparent files, preparing and cancel, a video of 30 photos, the home page inside Threads. |
+| `edit.pw.ts` | Editing: templates, title, reorder, delete and undo, preview, leaving, and the home page's template stories. |
 | `publish.pw.ts` | Making and cancelling the video, the colours of the file, saving and sharing it, in-app browsers, unsupported browsers, history. |
 | `effects.pw.ts` | Each offered template, checked from the exported file, and that typed words and a deleted photo reach it. |
 | `pages.pw.ts` | Pages in Traditional and Simplified Chinese, manifests, 404, licences, font subsets. |
@@ -78,6 +99,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 - `E2E_PORT` sets the port (4317 without it), so two checkouts can each have a server.
 - Never run two full suites at the same time: the WebKit exports time out. Look first with
   `pgrep -fl "bin/playwright test"`.
+- With `CI` set, `test.only` fails the run, no reference picture is written, a failure leaves a trace and a
+  screenshot, and an assertion waits up to 15 seconds instead of 5.
 - While working, run one file: `bunx playwright test e2e/edit.pw.ts`.
 - Before merging, run the whole suite: `bun run verify`.
 
@@ -86,6 +109,7 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 The photos are drawn in the page by `e2e/fixtures/photos.ts`, so no photo is committed: flat colours with a big number.
 `makePhotos` takes a list of sizes and colours (`png: true` gives a transparent picture with a disc), `makeMany` gives
 any count, and `EIGHT` is eight photos of eight colours. `pickPhotos` chooses them through the button, as a person does.
+Use `SMALL`, the same pictures at a quarter of the size, unless the size of a photo matters to the test.
 
 To add a case: put it in the file for its flow, pick the photos with these helpers, act through what is on screen, and
 assert what the person gets.
