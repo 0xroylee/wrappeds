@@ -16,7 +16,7 @@ function Cover({ photo }: { photo: Blob }) {
     return () => URL.revokeObjectURL(next);
   }, [photo]);
   // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
-  return <img src={url} alt="" className="h-15.5 w-9.5 shrink-0 rounded bg-ink/10 object-cover shadow-[0_2px_5px_rgb(0_0_0/0.25)]" />;
+  return <img src={url} alt="" className="h-15.5 w-9.5 shrink-0 rounded bg-kit-surface-2 object-cover" />;
 }
 
 /** The videos made in this browser, newest first. Shown after the page has loaded, never prerendered. */
@@ -58,10 +58,10 @@ export default function HistoryList({
   return (
     <section aria-labelledby="history-heading" className="mt-6 tall:mt-5.5">
       <div className="flex items-baseline justify-between px-5">
-        <h2 id="history-heading" className="font-hand text-lg">
+        <h2 id="history-heading" className="font-sans text-base leading-5 font-semibold">
           {t.historyHeading}
         </h2>
-        <span className="text-[13px] text-cream/90 tabular-nums">{fill(t.historyCap, HISTORY_CAP)}</span>
+        <span className="text-[13px] text-kit-text-2 tabular-nums">{fill(t.historyCap, HISTORY_CAP)}</span>
       </div>
       <ul ref={rows} className="mt-2.5 flex flex-col gap-2.5 px-5">
         {projects.map((project) => {
@@ -72,18 +72,18 @@ export default function HistoryList({
               key={project.id}
               data-testid="history-row"
               data-project-id={project.id}
-              className="flex items-center rounded-[14px] bg-cream pr-1 text-ink shadow-[0_8px_20px_rgb(8_10_30/0.3)]"
+              className="flex items-center rounded-xl bg-kit-surface pr-1 text-kit-text"
             >
               <button
                 type="button"
                 onClick={() => onOpen(project.id)}
-                className="flex h-20 min-w-0 flex-1 items-center gap-3.25 rounded-[14px] pl-3 text-left hover:bg-ink/6"
+                className="flex h-20 min-w-0 flex-1 items-center gap-3.25 rounded-xl pl-3 text-left hover:bg-kit-line"
               >
                 <Cover photo={project.cover} />
                 <span className="min-w-0">
                   {/* Typed by the user, so in the system face: the hand face holds only the site's own words. */}
                   <span className="block truncate text-[17px] leading-6 font-medium">{title}</span>
-                  <span className="block pt-0.5 text-[13px] leading-4.5 text-ink-2 tabular-nums">
+                  <span className="block pt-0.5 text-[13px] leading-4.5 text-kit-text-2 tabular-nums">
                     {date.getMonth() + 1}/{date.getDate()} · {fill(t.photosCount, project.photos.length)} ·{' '}
                     {templateName(t, project.templateId)}
                   </span>
@@ -93,7 +93,7 @@ export default function HistoryList({
                 type="button"
                 aria-label={t.historyDelete.replace('{title}', () => title)}
                 onClick={(event) => setDoomed({ id: project.id, trigger: event.currentTarget })}
-                className="grid size-11 shrink-0 place-items-center rounded-full text-ink-2 hover:bg-ink/8"
+                className="grid size-11 shrink-0 place-items-center rounded-full text-kit-text-2 hover:bg-kit-line"
               >
                 <Icon name="bin" className="size-5" />
               </button>
@@ -101,7 +101,7 @@ export default function HistoryList({
           );
         })}
       </ul>
-      <div className="mt-3 flex gap-1.75 px-5 text-[13px] leading-4.5">
+      <div className="mt-3 flex gap-1.75 px-5 text-[13px] leading-4.5 text-kit-text-2">
         <Icon name="info" className="mt-0.5 size-3.75" />
         <p>
           {t.historyLimits}

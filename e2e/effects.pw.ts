@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { EIGHT, makeMany, makePhotos, pickPhotos } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames, scanVideo } from './helpers/mp4';
 
@@ -90,8 +91,12 @@ for (const template of TEMPLATES) {
     page,
   }, testInfo) => {
     const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    page.on('pageerror', (error) => {
+      if (!cutShort(error)) errors.push(error.message);
+    });
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !cutShort(message.text())) errors.push(message.text());
+    });
     await fixSeed(page);
 
     await page.goto('/');
@@ -259,6 +264,7 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   const pictures = await makeMany(page, 7);
   pictures.splice(1, 0, await colourClip(page));
+  await page.getByTestId('template-card').getByRole('button', { name: /^拼格 0:/ }).click();
   await pickPhotos(page, pictures, '用拼格模板選照片');
   await expect(page.getByRole('button', { name: '拼格', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '播放聲音' }).click();

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
+import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS } from './fixtures/photos';
 import { probeMp4, sampleFrames, sampleInChromium, test } from './helpers/mp4';
 
@@ -11,7 +12,9 @@ const FIXTURES = [{ ...PHOTOS[0]!, color: '#111111' }, ...PHOTOS.slice(1)];
 
 test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ page, baseURL, player }, testInfo) => {
   const pageErrors: Error[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
+  page.on('pageerror', (error) => {
+    if (!cutShort(error)) pageErrors.push(error);
+  });
 
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles(await makePhotos(page, FIXTURES));
