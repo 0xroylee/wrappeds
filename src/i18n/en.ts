@@ -14,8 +14,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   headlineRest: 'into a short video',
   free: 'Free',
   noSignup: 'No sign-up',
-  // Short: a longer line reaches the moon on a narrow phone.
-  noUpload: 'No photo upload',
+  noUpload: 'Photos stay on your phone',
   // After the number of templates.
   templatesUnit: 'templates',
   swipeMore: 'Swipe to see more',
@@ -72,7 +71,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   dragStart: 'Picked up photo {n}',
   dragOver: 'Moved to position {n}',
   dragEnd: 'Put down at position {n}',
-  dragCancel: 'Move cancelled',
+  dragCancel: 'Move canceled',
 
   titleTool: 'Title',
   titleHeading: 'Title and subtitle',
@@ -127,7 +126,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   videoSubtitle: 'My year',
   outro: `Thank you, ${YEAR}`,
 
-  // In-app browser notice, Home Screen sheet, 404, licences.
+  // In-app browser notice, Home Screen sheet, 404, licenses.
   appWechat: 'WeChat',
   appXiaohongshu: 'Xiaohongshu',
   inAppTitle: 'You opened this page inside {app}',
@@ -150,7 +149,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   privacyBody: 'Your photos never leave your device. We use Google Analytics to understand how the site is visited (it uses cookies), and we count the videos that are exported successfully.',
   mediabunnySource: 'This site uses Mediabunny to write the video file. You can get its source code here:',
 
-  // The site's own source code, on the home page and the licences page.
+  // The site's own source code, on the home page and the licenses page.
   sourceLink: 'Source code',
   sourcePublic: 'The code of this site is on GitHub:',
   sourceTermsBefore: 'You can use, change and share it for free for noncommercial purposes under the ',
@@ -167,7 +166,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   historyUnavailable: 'This browser can’t save history. You can still make videos.',
   historyOpenFailed: 'This video couldn’t be opened.',
   historyDeleteFailed: 'It couldn’t be deleted, so it is still here. Please try again.',
-  historyNotSavedFull: 'Your video is ready, but history is full, so it wasn’t saved there.',
+  historyNotSavedFull: 'Your video is ready, but this browser has no room left, so it wasn’t saved to history.',
   historyNotSaved: 'Your video is ready, but it couldn’t be saved to history this time.',
 
   // Dusk style.
