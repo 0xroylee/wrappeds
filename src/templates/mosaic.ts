@@ -102,13 +102,15 @@ export const mosaic: Template = {
   durationFor: () => TOTAL / FPS,
   assetsAt: (frame, scene) => layersAt(frame, scene).map(({ photo, sample }) => ({ id: photo.id, tier: 'L', sample })),
   draw(ctx, frame, scene, assets) {
+    const { option = 0, amount = 2 } = scene.adjustment ?? {};
     for (const [layer, { photo, mask }] of layersAt(frame, scene).entries()) {
       ctx.save();
       if (layer) {
         ctx.beginPath();
         for (const index of mask) {
           const { x, y } = cells[index]!;
-          ctx.rect(x, y, width / COLS, height / ROWS);
+          ctx.rect(option === 1 ? width - x - width / COLS : x,
+            option === 2 ? height - y - height / ROWS : y, width / COLS, height / ROWS);
         }
         ctx.clip();
       }
@@ -117,7 +119,8 @@ export const mosaic: Template = {
     }
     const opacity = ease.smooth(frame / 14) * ease.smooth((TOTAL - 1 - frame) / 17);
     ctx.strokeStyle = `rgba(0,0,0,${0.61 * opacity})`;
-    ctx.lineWidth = 2.6;
+    if (amount === 0) return;
+    ctx.lineWidth = amount * 1.3;
     ctx.beginPath();
     for (let i = 1; i < COLS; i++) {
       ctx.moveTo(width * i / COLS, 0);

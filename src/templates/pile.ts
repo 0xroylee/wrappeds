@@ -184,11 +184,21 @@ export const pile: Template = {
       ctx.translate((STAGE.width * (1 - zoom)) / 2, (STAGE.height * (1 - zoom)) / 2);
       ctx.scale(zoom, zoom);
     }
-    for (const { id, x, y, width, height, landedAt } of pageAt(frame, scene)) {
+    const { option = 0, amount = 100 } = scene.adjustment ?? {};
+    const tilt = [0, 0.15, 0.32][option]!;
+    for (const [i, { id, x, y, width, height, landedAt }] of pageAt(frame, scene).entries()) {
       const scale = landedAt === undefined ? 1 : 0.96 + 0.04 * ease.outCubic((frame - landedAt) / 3);
-      const left = x + (width * (1 - scale)) / 2;
-      const top = y + (height * (1 - scale)) / 2;
-      ctx.drawImage(assets(id, 'S'), left, top, width * scale, height * scale);
+      const size = scale * (amount / 100);
+      const left = x + (width * (1 - size)) / 2;
+      const top = y + (height * (1 - size)) / 2;
+      if (tilt) {
+        ctx.save();
+        ctx.translate(x + width / 2, y + height / 2);
+        ctx.rotate(tilt * Math.sin(scene.seed + i * 7));
+        ctx.translate(-x - width / 2, -y - height / 2);
+      }
+      ctx.drawImage(assets(id, 'S'), left, top, width * size, height * size);
+      if (tilt) ctx.restore();
     }
     ctx.restore();
   },

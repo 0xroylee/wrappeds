@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { unbroken } from './unbroken';
+import css from './screens/editor.module.css';
 
 /** One choice in an alert. */
-export const ALERT_ROW = 'focus-inset h-12 border-t border-ink/15 text-[15px] hover:bg-ink/6';
+export const ALERT_ROW = 'focus-inset h-12 border-t border-kit-line text-sm leading-[18px] active:bg-kit-line';
 
 /**
  * A control to send the focus to when the one that had it is gone: the first of `names` that is on the page, marked
@@ -12,7 +13,7 @@ export const returnTarget = (...names: string[]) =>
   names.map((name) => document.querySelector<HTMLElement>(`[data-return="${name}"]`)).find(Boolean);
 
 /**
- * The cream alert over a dimmed page. A modal `<dialog>`, so the keyboard stays inside it, Escape cancels and the
+ * The alert over a dimmed page. A modal `<dialog>`, so the keyboard stays inside it, Escape cancels and the
  * page behind takes no tap. The focus starts on the question, so no choice looks already taken after a tap, and
  * Enter cannot throw anything away; Tab goes to the first button, so put the harmless choice first.
  * Open for as long as it is mounted.
@@ -57,15 +58,15 @@ export default function AlertDialog({
       aria-describedby={detail ? `${id}-body` : undefined}
       // Escape closes a dialog without a click.
       onClose={onCancel}
-      className="alert m-auto w-[calc(100%-5.5rem)] max-w-75 flex-col overflow-hidden rounded-[14px] bg-cream text-center text-ink shadow-2xl backdrop:bg-black/55 open:flex"
+      className={css.alert}
     >
       {/* Chinese may break between any two characters. Here it breaks only where the words pause. */}
-      <div ref={question} tabIndex={-1} className="quiet-focus px-5 pt-6 pb-5 break-keep wrap-anywhere">
-        <h2 id={`${id}-title`} className="font-hand text-xl font-medium text-balance">
+      <div ref={question} tabIndex={-1} className="quiet-focus px-6 pt-6 pb-5 break-keep wrap-anywhere">
+        <h2 id={`${id}-title`} className="text-lg leading-[22px] font-semibold text-balance">
           {heading}
         </h2>
         {detail && (
-          <p id={`${id}-body`} className="mt-2 text-sm leading-normal text-pretty text-ink-2">
+          <p id={`${id}-body`} className="mt-1.5 text-sm leading-[18px] text-pretty text-kit-text-2">
             {unbroken(detail)}
           </p>
         )}

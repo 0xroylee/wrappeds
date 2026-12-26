@@ -1,40 +1,66 @@
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { MIN_PHOTOS } from '../../core/timeline';
 import type { Dictionary } from '../../i18n';
-import type { TemplateId } from '../../templates/contract';
+import { representativeFrame } from '../../templates/adjustments';
+import { type Scene, STAGE, type TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { Art } from '../Dusk';
-import TemplateArt from '../TemplateArt';
+import type { Photo } from '../editor-state';
 import { templateName } from '../template-names';
+import css from './editor.module.css';
 
-export default function TemplatePicker({
-  t,
-  selected,
-  disabled,
-  onSelect,
-}: {
-  t: Dictionary;
-  selected: TemplateId;
-  disabled: boolean;
-  onSelect: (id: TemplateId) => void;
+// One still per template. Only the small local thumbnails needed for the
+// chosen frames are decoded. Discard their references after painting.
+export default function TemplatePicker({ t, scene, photos, disabled, onSelect }: {
+  t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const selected = scene.templateId;
+  useEffect(() => {
+    const button = row.current?.querySelector('[aria-pressed=true]');
+    button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selected]);
+
+  // Changing only the selected template doesn't change any of the seven stills.
+  const latestScene = useEffectEvent(() => scene);
+  useEffect(() => {
+    const stillScene = latestScene();
+    let cancelled = false;
+    const targets = row.current!.querySelectorAll('canvas');
+    const images = new Map<string, HTMLImageElement>();
+    async function paint() {
+      await document.fonts.load('400 120px Anton');
+      for (const [i, tpl] of offered.entries()) {
+        if (cancelled) return;
+        const canvas = targets[i]!;
+        const ctx = canvas.getContext('2d')!;
+        const f = representativeFrame(tpl.id);
+        if (photos.length < MIN_PHOTOS) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          continue;
+        }
+        for (const { id } of tpl.assetsAt(f, stillScene)) {
+          if (images.has(id)) continue;
+          const img = new Image();
+          img.src = photos.find(p => p.id === id)!.thumb;
+          await img.decode();
+          if (cancelled) return;
+          images.set(id, img);
+        }
+        ctx.save();
+        ctx.scale(canvas.width / STAGE.width, canvas.height / STAGE.height);
+        tpl.draw(ctx, f, stillScene, id => images.get(id)!);
+        ctx.restore();
+      }
+    }
+    void paint().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
+    return () => { cancelled = true; };
+  }, [photos, scene.title, scene.subtitle]);
   return (
-    <div role="group" aria-label={t.templatePicker} className="flex shrink-0 justify-center gap-0.5 pb-1 max-[390px]:-mx-2 disabled:opacity-40">
+    <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
       {offered.map(({ id }) => (
-        <button
-          key={id}
-          type="button"
-          disabled={disabled}
-          aria-pressed={id === selected}
-          onClick={() => onSelect(id)}
-          // The amber dot under the chosen name hangs below the button, so the row keeps its height.
-          className="group relative flex min-w-0 max-w-17.5 flex-1 flex-col items-center gap-1 font-hand text-[clamp(11px,3.4vw,13.5px)] whitespace-nowrap leading-4.5 text-cream/76 after:absolute after:-bottom-1.5 after:size-1.25 after:rounded-full aria-pressed:text-cream aria-pressed:after:bg-accent enabled:hover:text-cream enabled:hover:brightness-115 disabled:opacity-40"
-        >
-          <span aria-hidden="true" className="relative grid aspect-square w-full max-w-15 place-items-center">
-            <span className="block size-[86.67%] overflow-hidden rounded-full">
-              <TemplateArt kind={id} t={t} circle />
-            </span>
-            <Art name="ring" width={68} height={68} lazy={false} className="absolute -inset-[6.67%] hidden size-[113.34%] max-w-none group-aria-pressed:block" />
-          </span>
-          <span className="[&:lang(en)]:text-[clamp(10.5px,3vw,13.5px)] [&:lang(en)]:tracking-tighter">{templateName(t, id)}</span>
+        <button key={id} type="button" disabled={disabled} aria-pressed={id === selected} onClick={() => onSelect(id)}>
+          <canvas aria-hidden="true" width={108} height={192} />
+          {templateName(t, id)}
         </button>
       ))}
     </div>

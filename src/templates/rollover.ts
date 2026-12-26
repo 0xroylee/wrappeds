@@ -45,10 +45,14 @@ export const rollover: Template = {
     const { width, height } = STAGE;
     const { photo, zoom } = photoAt(frame, scene);
     coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height, zoom);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    const { option = 0, amount = 100 } = scene.adjustment ?? {};
+    ctx.fillStyle = ['rgba(0, 0, 0, 0.28)', 'transparent', 'rgba(0, 0, 0, 0.54)'][option]!;
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#fff';
 
+    const scale = amount / 100;
+    ctx.translate(width * (1 - scale) / 2, height * (1 - scale) / 2);
+    ctx.scale(scale, scale);
     drawYear(ctx, scene, { rolled: rollProgress(frame), oldOpacity: ease.smooth((ROLLED - frame) / 6) });
   },
 };

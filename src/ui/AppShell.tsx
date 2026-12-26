@@ -9,6 +9,7 @@ import { EncoderError, exportVideo, probeExport } from '../media/exporter';
 import { blobOfTier, isVideo, ingestFiles } from '../media/photo-pipeline';
 import { reportExport } from '../platform/counter';
 import { keepScreenAwake } from '../platform/wake-lock';
+import { adjustedScene, atSpeed } from '../templates/adjustments';
 import type { TemplateId } from '../templates/contract';
 import { drawsCaption, templates } from '../templates/registry';
 import AlertDialog, { ALERT_ROW, returnTarget } from './AlertDialog';
@@ -167,9 +168,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
     // At once on cancel: a job stuck on something that never settles must not keep the screen awake.
     controller.signal.addEventListener('abort', tidy, { once: true });
     try {
-      const tpl = templates[scene.templateId];
+      const value = state.adjustments[scene.templateId];
+      const tpl = atSpeed(templates[scene.templateId], value?.speed);
       const outcome = await exportVideo({
-        scene,
+        scene: adjustedScene(scene, value),
         tpl,
         assets,
         signal: controller.signal,
@@ -287,6 +289,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
+              adjustment={state.adjustments[scene.templateId]}
+              onAdjust={(value) => dispatch({ type: 'adjusted', value })}
               covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
               percent={state.phase === 'exporting' ? state.percent : null}
               onAdd={pick}
@@ -327,7 +331,6 @@ export default function AppShell({ locale }: { locale: Locale }) {
           {state.phase === 'edit' && titleOpen && (
             <TitleMode
               t={t}
-              background={photos[0]?.thumb ?? ''}
               initialTitle={scene.title}
               initialSubtitle={scene.subtitle}
               onDone={(nextTitle, nextSubtitle) => {
@@ -366,7 +369,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               home={() => (leaving.isConnected ? leaving : returnTarget('pick'))}
               onCancel={() => setLeaving(null)}
             >
-              <div className="grid grid-cols-2 divide-x divide-ink/15">
+              <div className="grid">
                 <button type="button" onClick={() => setLeaving(null)} className={ALERT_ROW}>
                   {t.cancel}
                 </button>

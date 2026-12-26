@@ -79,7 +79,7 @@ function stickerSize(sticker: ScenePhoto, scene: Scene) {
     u < 0.5
       ? SIZE.small + (SIZE.median - SIZE.small) * 2 * u
       : SIZE.median + (SIZE.large - SIZE.median) * (2 * u - 1);
-  const edge = sticker.cutout ? 0 : SIZE.edge;
+  const edge = sticker.cutout ? 0 : [SIZE.edge, 0, 22][scene.adjustment?.option ?? 0]!;
   const long = STAGE.width * share - 2 * edge;
   const fit = sized(sticker.aspect, long, long, true);
   const narrow = Math.min(1, (STAGE.width * SIZE.widest - 2 * edge) / fit.width);
@@ -111,7 +111,8 @@ export const sticker: Template = {
 
     if (sticker) {
       const size = stickerSize(sticker, scene);
-      const scale = 0.97 + 0.03 * ease.outCubic((frame - startOf(pulse)) / 2);
+      const settle = 0.97 + 0.03 * ease.outCubic((frame - startOf(pulse)) / 2);
+      const scale = settle * ((scene.adjustment?.amount ?? 100) / 100);
       ctx.save();
       ctx.translate((width * (1 - scale)) / 2, (height * (1 - scale)) / 2);
       ctx.scale(scale, scale);

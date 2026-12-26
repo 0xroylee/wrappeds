@@ -37,11 +37,11 @@ function arrange(scene: Scene) {
     const depth = !first && i % ORIGINS.length < 6 ? 0.9 : 1;
     const x = dx * depth + (random() - 0.5) * 42;
     const y = dy * depth + (random() - 0.5) * 58;
-    const size = (first && i < 6 ? 304 : 230) + random() * 40;
+    const size = ((first && i < 6 ? 304 : 230) + random() * 40) * ((scene.adjustment?.amount ?? 100) / 100);
     const { width: w, height: h } = sized(Math.max(0.78, Math.min(1.65, photo.aspect)), size, size * 1.1, true);
     // When the trailing edge has passed either side of the stage it can be culled.
     const exitScale = Math.min((cx + 48) / Math.max(1, Math.abs(x) - w / 2), (cy + 48) / Math.max(1, Math.abs(y) - h / 2));
-    const drift = (random() - 0.5) * 102;
+    const drift = (random() - 0.5) * [102, 0, 380][scene.adjustment?.option ?? 0]!;
     return { photo, start, end, x, y, w, h, exitScale, drift };
   });
   return { hero, subject, cards: cards.reverse() };
@@ -63,7 +63,7 @@ function shadow(ctx: Ctx2D, radius: number) {
 }
 
 function picture(photo: ScenePhoto, tier: 'L' | 'S', frame: number): AssetReq {
-  const sample = photo.samples ? frame % photo.samples : undefined;
+  const sample = photo.samples ? Math.floor(frame) % photo.samples : undefined;
   return { id: photo.id, tier, sample };
 }
 
