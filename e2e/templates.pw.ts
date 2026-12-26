@@ -8,7 +8,7 @@ import { makeSaved, openSavedAs } from './helpers/stored';
 
 /** The length of each offered template with 8 photos, in frames at 30 fps. */
 const TEMPLATES = [
-  // A photo fills the frame. The first two looks are at rest with the inset at the top left, clear of both corners.
+  // A photo fills the frame. The inset can settle on either side.
   { id: 'nest', name: '畫中畫', frames: 333, plain: [0, 1], look: [40, 200, 325] },
   { id: 'pairs', name: '雙月格', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
   // Only the first small photos leave both bottom corners white for certain.
@@ -114,6 +114,83 @@ const scrub = async (page: Page, frame: number) => {
   await page.getByRole('slider', { name: '預覽進度' }).fill(String(frame));
   await expect(canvas(page)).toHaveAttribute('data-frame', String(frame));
 };
+
+test('the camera pulls back and the monthly photo moves even between cuts', async ({ page }) => {
+  await page.goto('/');
+  // With six inputs each pair has only one photo. Its changing bounds are the motion.
+  await pickPhotos(page, await makeMany(page, 6));
+  await page.getByRole('button', { name: '暫停' }).click();
+  // The final eased step can be smaller than a preview pixel.
+  for (const [name, start, end] of [['畫中畫', 8, 28], ['雙月格', 0, 24]] as const) {
+    await page.getByRole('button', { name, exact: true }).click();
+    let previous = Infinity;
+    for (let frame = start; frame <= end; frame++) {
+      await scrub(page, frame);
+      // Measure both edges. The shrinking picture can now travel in either direction.
+      const span = await canvas(page).evaluate((element: HTMLCanvasElement) => {
+        const { width, height } = element;
+        const data = element.getContext('2d')!.getImageData(0, 0, width, height).data;
+        let left = width;
+        let right = -1;
+        for (let x = 0; x < width; x++) {
+          for (let y = 0; y < height; y += 8) {
+            const i = (y * width + x) * 4;
+            if (data[i]! - data[i + 2]! > 70) {
+              left = Math.min(left, x);
+              right = x;
+              break;
+            }
+          }
+        }
+        return right - left + 1;
+      });
+      expect(span).toBeGreaterThan(0);
+      expect(span).toBeLessThan(previous);
+      previous = span;
+    }
+  }
+});
+
+test('the inset favours the quiet side of each background', async ({ page }) => {
+  await page.goto('/');
+  const files = await makeMany(page, 6);
+  // Stripes on opposite sides of two successive backgrounds. Red identifies the previous photo.
+  for (const [index, busyLeft] of [[1, true], [3, false]] as const) {
+    const png = await page.evaluate((left) => {
+      const c = document.createElement('canvas');
+      c.width = 360;
+      c.height = 640;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#777';
+      ctx.fillRect(0, 0, c.width, c.height);
+      for (let x = 0; x < 180; x += 10) {
+        ctx.fillStyle = x % 20 === 0 ? '#000' : '#fff';
+        ctx.fillRect(x + (left ? 0 : 180), 0, 10, c.height);
+      }
+      return c.toDataURL().split(',')[1]!;
+    }, busyLeft);
+    files[index] = { name: `stripes-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(png, 'base64') };
+  }
+  files[2] = { ...files[0]!, name: 'red-again.jpg' };
+  await pickPhotos(page, files);
+  await page.getByRole('button', { name: '暫停' }).click();
+  for (const [frame, right] of [[36, true], [132, false]] as const) {
+    await scrub(page, frame);
+    const centre = await canvas(page).evaluate((element: HTMLCanvasElement) => {
+      const { width, height } = element;
+      const data = element.getContext('2d')!.getImageData(0, 0, width, height).data;
+      let sum = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i]! - data[i + 2]! <= 70) continue;
+        sum += (i / 4) % width;
+        count++;
+      }
+      return sum / count / width;
+    });
+    expect(right ? centre : 1 - centre).toBeGreaterThan(0.65);
+  }
+});
 
 /** Frames of an 8-photo video at which photo 4 is on screen. */
 function frameWithFourthPhoto(id: TemplateId) {

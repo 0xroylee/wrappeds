@@ -1,7 +1,7 @@
-import { clampFrames, FPS, MIN_FRAMES } from '../core/timeline';
+import { clampFrames, ease, FPS, MIN_FRAMES } from '../core/timeline';
 import { type PhotoId, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 
-// Photos on white, uncropped and square to the page, and every change a hard cut. First a clockwise spiral
+// Photos on white, uncropped and square to the page, with hard cuts in the spiral. First a clockwise spiral
 // is built from the middle outwards and taken back in reverse; then, on the beat, large photos pile up.
 // The numbers below were measured frame by frame on the reference video.
 
@@ -42,7 +42,15 @@ const SLOWEST_BEAT = 30;
 /** The frames after the one on which the last photo lands. */
 const END_HOLD = 16;
 
+const timelines = new Map<number, ReturnType<typeof makeTimeline>>();
+
 function timeline(n: number) {
+  let result = timelines.get(n);
+  if (!result) timelines.set(n, (result = makeTimeline(n)));
+  return result;
+}
+
+function makeTimeline(n: number) {
   const spiral = Math.min(ADDS.length, n);
   const adds = ADDS.slice(0, spiral);
   const slow = Math.ceil(spiral / 2);
@@ -69,7 +77,7 @@ function timeline(n: number) {
 const frames = (n: number) => timeline(n).total;
 
 type Rect = { x: number; y: number; width: number; height: number };
-type Placed = Rect & { id: PhotoId };
+type Placed = Rect & { id: PhotoId; landedAt?: number };
 
 /** The size that keeps the photo's shape and covers this share of the stage, unless that makes a side too long. */
 function sizeFor({ aspect }: ScenePhoto, share: number) {
@@ -152,7 +160,7 @@ function pageAt(frame: number, { photos }: Scene): Placed[] {
     .map((photo, i) => {
       const [px, py] = PILE[i]!;
       const at = inside((px / 100) * STAGE.width, (py / 100) * STAGE.height, sizeFor(photo, PILE_AREA));
-      return { id: photo.id, ...at };
+      return { id: photo.id, ...at, landedAt: beats[i]! };
     });
   const top = shown[ON_TOP];
   return top ? [...shown.slice(0, ON_TOP), ...shown.slice(ON_TOP + 1), top] : shown;
@@ -167,8 +175,21 @@ export const pile: Template = {
   draw(ctx, frame, scene, assets) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, STAGE.width, STAGE.height);
-    for (const { id, x, y, width, height } of pageAt(frame, scene)) {
-      ctx.drawImage(assets(id, 'S'), x, y, width, height);
+    const { beats, total } = timeline(scene.photos.length);
+    const last = beats.at(-1)!;
+    // Start the full pile a little smaller on long holds, so the camera never crops an edge.
+    ctx.save();
+    if (total - last > FPS && frame >= beats[0]!) {
+      const zoom = 0.985 + 0.015 * ease.smooth((frame - last) / (total - 1 - last));
+      ctx.translate((STAGE.width * (1 - zoom)) / 2, (STAGE.height * (1 - zoom)) / 2);
+      ctx.scale(zoom, zoom);
     }
+    for (const { id, x, y, width, height, landedAt } of pageAt(frame, scene)) {
+      const scale = landedAt === undefined ? 1 : 0.96 + 0.04 * ease.outCubic((frame - landedAt) / 3);
+      const left = x + (width * (1 - scale)) / 2;
+      const top = y + (height * (1 - scale)) / 2;
+      ctx.drawImage(assets(id, 'S'), left, top, width * scale, height * scale);
+    }
+    ctx.restore();
   },
 };

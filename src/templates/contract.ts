@@ -19,7 +19,7 @@ export interface AssetProvider {
 }
 
 /** `cutout`: the picked file had transparent parts, as a subject lifted out of a photo has. */
-export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean };
+export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; detail?: Uint8Array };
 
 export type Scene = {
   templateId: TemplateId;

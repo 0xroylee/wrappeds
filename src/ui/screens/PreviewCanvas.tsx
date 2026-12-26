@@ -23,18 +23,24 @@ export default function PreviewCanvas({
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
   const byId = useRef(new Map<string, Photo>());
-  const [frame, setFrame] = useState(0);
+  const scrubber = useRef<HTMLInputElement>(null);
+  const segments = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(true);
   const total = tpl.frames(photos.length);
-  // How far the video is, counted in photos.
-  const played = (frame / total) * photos.length;
 
   // Effects run in this order, so the player exists before it gets its first scene.
   useEffect(() => {
+    const input = scrubber.current!;
+    const track = segments.current!;
     const created = new PreviewPlayer(
       canvas.current!,
       (id, tier) => blobOfTier(byId.current.get(id)!, tier),
-      setFrame,
+      (frame, count) => {
+        // The player owns progress. Updating the timeline needn't render the React tree.
+        input.value = String(frame);
+        input.style.setProperty('--played', `${(frame / (count - 1)) * 100}%`);
+        track.style.setProperty('--photos', String((frame / count) * byId.current.size));
+      },
     );
     player.current = created;
     return () => created.destroy();
@@ -70,12 +76,16 @@ export default function PreviewCanvas({
       />
       <div
         aria-hidden="true"
+        ref={segments}
         data-testid="segments"
         className="pointer-events-none absolute inset-x-2 top-1 flex gap-0.5 py-0.5"
       >
         {photos.map((photo, i) => (
           <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/30">
-            <i className="block h-full bg-white" style={{ width: `${Math.min(1, Math.max(0, played - i)) * 100}%` }} />
+            <i
+              className="block h-full origin-left bg-white"
+              style={{ transform: `scaleX(clamp(0, var(--photos, 0) - ${i}, 1))` }}
+            />
           </i>
         ))}
       </div>
@@ -98,13 +108,13 @@ export default function PreviewCanvas({
           aria-label={t.scrubber}
           min={0}
           max={total - 1}
-          value={Math.min(frame, total - 1)}
+          ref={scrubber}
+          defaultValue={0}
           onChange={(event) => {
             setPlaying(false);
             player.current!.seek(Number(event.target.value));
           }}
           className="scrubber h-11 min-w-0 flex-1 hover:brightness-125"
-          style={{ '--played': `${(Math.min(frame, total - 1) / (total - 1)) * 100}%` } as React.CSSProperties}
         />
       </div>
     </>

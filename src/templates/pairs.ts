@@ -1,6 +1,6 @@
-import { FPS } from '../core/timeline';
+import { ease, FPS } from '../core/timeline';
 import { type Scene, STAGE, type Template } from './contract';
-import { coverPhoto, fitText } from './shared/draw';
+import { coverPhoto, fitText, measure } from './shared/draw';
 
 // A white page with six places, one for every two months. The photos of a pair of months flash past, each
 // smaller than the one before and nearer to the pair's place, where the last one stays. The page is complete
@@ -24,27 +24,38 @@ const settledOf = (pair: number, scene: Scene) => scene.photos[pairPhotos(pair, 
 
 const placeOf = (pair: number) => ({ x: PLACE.left[pair % 2]!, y: PLACE.top[pair >> 1]! });
 
+type Flight = { pair: number; step: number; progress: number; opacity: number };
+
 /** How many places are filled on this frame, and the flash that is on its way to the next one, if one is. */
-function momentAt(frame: number) {
+function momentAt(frame: number): { settled: number; flight: Flight | null } {
   // Flashes stay 2 and 3 frames in turn.
-  let step = Math.floor((2 * frame + 1) / 5);
+  const flash = Math.floor((2 * frame + 1) / 5);
+  let first = 0;
   for (const [pair, count] of FLASHES.entries()) {
+    const step = flash - first;
     // The last flash of a pair is already in its place, and is drawn as it will be from then on.
     if (step === count - 1) return { settled: pair + 1, flight: null };
-    if (step < count) return { settled: pair, flight: { pair, step } };
-    step -= count;
+    if (step < count) {
+      const start = Math.floor(first * 2.5);
+      const end = Math.floor((first + count - 1) * 2.5);
+      const t = (frame - start) / (end - start);
+      // Cruise for 75% of the distance, then brake to zero with continuous velocity.
+      const progress = t < 0.6 ? t * 1.25 : 1 - 0.25 * ((1 - t) / 0.4) ** 2;
+      return { settled: pair, flight: { pair, step, progress, opacity: 1 - ease.smooth((t - 0.8) / 0.2) } };
+    }
+    first += count;
   }
   return { settled: 6, flight: null };
 }
 
 /** The photo of one flash and where it is drawn: straight from the middle of the page to the place. */
-function flashAt({ pair, step }: { pair: number; step: number }, scene: Scene) {
+function flashAt({ pair, step, progress }: Flight, scene: Scene) {
   const [from, to] = pairPhotos(pair, scene.photos.length);
   const last = FLASHES[pair]! - 1;
   // The pair's photos in order, over and over, counted back from the last flash so that it has the last one.
   const photo = scene.photos[to - 1 - ((last - step) % (to - from))]!;
   const place = placeOf(pair);
-  const between = (a: number, b: number) => a + ((b - a) * step) / last;
+  const between = (a: number, b: number) => a + (b - a) * progress;
   const width = between(WIDE.width, PLACE.width);
   return {
     photo,
@@ -89,7 +100,7 @@ export const pairs: Template = {
     for (let pair = 0; pair < 6; pair++) {
       const { x, y } = placeOf(pair);
       // The bottom of the ink, not the baseline, is 12 above the place: Chinese glyphs hang below it.
-      const hang = ctx.measureText(label(pair)).actualBoundingBoxDescent;
+      const hang = measure(ctx, label(pair)).actualBoundingBoxDescent;
       ctx.fillText(label(pair), x, y - 12 - hang, PLACE.width);
     }
     for (let pair = 0; pair < settled; pair++) {
@@ -101,6 +112,8 @@ export const pairs: Template = {
 
     const { photo, tier, x, y, width, height } = flashAt(flight, scene);
     coverPhoto(ctx, assets(photo.id, tier), photo, x, y, width, height);
+    ctx.save();
+    ctx.globalAlpha *= flight.opacity;
     fitText(ctx, label(flight.pair), x + width / 2, y + height * 0.515, {
       size: width * 0.077,
       weight: 300,
@@ -108,5 +121,6 @@ export const pairs: Template = {
       color: '#fff',
       maxWidth: width * 0.8,
     });
+    ctx.restore();
   },
 };

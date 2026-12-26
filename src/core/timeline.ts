@@ -54,6 +54,10 @@ export function accelerate(n: number, totalFrames: number, startBeats: number, e
 /** Easings over 0..1. Input outside that range is clamped. */
 const unit = (x: number) => Math.min(1, Math.max(0, x));
 export const ease = {
+  smooth: (x: number) => {
+    const t = unit(x);
+    return t * t * (3 - 2 * t);
+  },
   outCubic: (x: number) => 1 - (1 - unit(x)) ** 3,
   inOutCubic: (x: number) => (unit(x) < 0.5 ? 4 * unit(x) ** 3 : 1 - (-2 * unit(x) + 2) ** 3 / 2),
   /** Goes a little past 1 before it settles. */

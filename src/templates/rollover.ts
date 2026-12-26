@@ -1,6 +1,6 @@
-import { FPS } from '../core/timeline';
+import { ease, FPS } from '../core/timeline';
 import { type Ctx2D, type Scene, STAGE, type Template } from './contract';
-import { coverPhoto, displayFont } from './shared/draw';
+import { coverPhoto, displayFont, measure } from './shared/draw';
 
 // Hard cuts between still photos, a quarter of a second each, then three slower ones to end on. Over them a small
 // year stands from the first frame to the last, while its last digit rolls over to the next year.
@@ -13,6 +13,16 @@ const STARTS = [...Array.from({ length: EVEN }, (_, i) => Math.round(i * 7.5)), 
 /** The frame at which the new year is in place and the old digit is gone. */
 const ROLLED = 149;
 
+/** Ease over the first and last tenth, keeping the middle at a steady speed. */
+function rollProgress(frame: number) {
+  const t = Math.min(1, frame / ROLLED);
+  const ramp = 0.1;
+  const distance = (u: number) => (u * u) / (2 * ramp * (1 - ramp));
+  if (t < ramp) return distance(t);
+  if (t > 1 - ramp) return 1 - distance(1 - t);
+  return (t - ramp / 2) / (1 - ramp);
+}
+
 /** The last three shots are the last three photos. Before them the photos go in order and come round again. */
 function photoAt(frame: number, scene: Scene) {
   const shot = STARTS.findLastIndex((start) => start <= frame);
@@ -20,7 +30,9 @@ function photoAt(frame: number, scene: Scene) {
   let index = shot < EVEN ? shot % n : n - (STARTS.length - shot);
   // With some counts the last quarter-second shot would show the same photo as the shot after it.
   if (shot === EVEN - 1 && index === n - 3) index = n - 2;
-  return scene.photos[index]!;
+  const start = STARTS[shot]!;
+  const end = STARTS[shot + 1] ?? TOTAL;
+  return { photo: scene.photos[index]!, zoom: 1 + 0.015 * (frame - start) / (end - start - 1) };
 }
 
 /** A title that is a year splits into the digits that stay and the ones that roll, before and after. */
@@ -50,7 +62,7 @@ function ink(ctx: Ctx2D, text: string, px: number, family: string, weight = 400)
   ctx.font = `${weight} 1000px ${family}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const m = ctx.measureText(text);
+  const m = measure(ctx, text);
   const k = px / 1000;
   return {
     left: m.actualBoundingBoxLeft * k,
@@ -122,11 +134,11 @@ export const rollover: Template = {
   id: 'rollover',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
-  assetsAt: (frame, scene) => [{ id: photoAt(frame, scene).id, tier: 'L' }],
+  assetsAt: (frame, scene) => [{ id: photoAt(frame, scene).photo.id, tier: 'L' }],
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
-    const photo = photoAt(frame, scene);
-    coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height);
+    const { photo, zoom } = photoAt(frame, scene);
+    coverPhoto(ctx, assets(photo.id, 'L'), photo, 0, 0, width, height, zoom);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = '#fff';
@@ -159,11 +171,14 @@ export const rollover: Template = {
     const before = set(year.stays + year.from).digits;
     const after = set(year.stays + year.to).digits;
     ctx.font = `400 ${title.px}px ${family}`;
-    const rolled = Math.min(1, frame / ROLLED);
+    const rolled = rollProgress(frame);
     const kept = year.stays.length;
     for (const { char, x } of before.slice(0, kept)) ctx.fillText(char, left + x, baseline);
     if (rolled < 1) {
+      ctx.save();
+      ctx.globalAlpha *= ease.smooth((ROLLED - frame) / 6);
       for (const { char, x } of before.slice(kept)) ctx.fillText(char, left + x, baseline - rolled * CLIMB * digit);
+      ctx.restore();
     }
     for (const { char, x } of after.slice(kept)) ctx.fillText(char, left + x, baseline + (1 - rolled) * RISE * digit);
   },

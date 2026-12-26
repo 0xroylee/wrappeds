@@ -1,4 +1,5 @@
 import { untilAborted } from '../core/abort';
+import { DETAIL_HEIGHT, DETAIL_WIDTH, photoDetail } from '../core/photo-detail';
 import { MAX_PHOTOS } from '../core/timeline';
 import type { Tier } from '../templates/contract';
 
@@ -18,6 +19,7 @@ export type PhotoAsset = {
   height: number;
   large: Blob;
   small: Blob;
+  detail?: Uint8Array;
   /** The photo with its transparency. Absent for a photo that has none. */
   cutout?: Blob;
 };
@@ -97,6 +99,23 @@ function isCutout(source: CanvasImageSource, width: number, height: number) {
   return clear / (data.length / 4) >= CUTOUT_SHARE;
 }
 
+/** Match coverPhoto's centre crop once during import, before the small canvas is released. */
+function compositionOf(source: HTMLCanvasElement) {
+  const probe = document.createElement('canvas');
+  probe.width = DETAIL_WIDTH;
+  probe.height = DETAIL_HEIGHT;
+  try {
+    const ctx = probe.getContext('2d', { willReadFrequently: true })!;
+    const scale = Math.max(probe.width / source.width, probe.height / source.height);
+    const w = source.width * scale;
+    const h = source.height * scale;
+    ctx.drawImage(source, (probe.width - w) / 2, (probe.height - h) / 2, w, h);
+    return photoDetail(ctx.getImageData(0, 0, probe.width, probe.height).data);
+  } finally {
+    probe.width = probe.height = 0;
+  }
+}
+
 async function toAsset(file: File): Promise<PhotoAsset> {
   const full = await decode(file);
   let large: HTMLCanvasElement;
@@ -117,6 +136,7 @@ async function toAsset(file: File): Promise<PhotoAsset> {
       name: file.name,
       width: large.width,
       height: large.height,
+      detail: compositionOf(small),
       large: await encode(large, 'image/jpeg'),
       small: await encode(small, 'image/jpeg'),
       ...(clear && { cutout: await encode(clear, 'image/png') }),

@@ -24,6 +24,23 @@ export function coverPhoto(
 /** Anton for Latin letters and digits, the locale's own face for the rest. */
 export const displayFont = (scene: Scene) => `Anton, ${scene.fontStack}`;
 
+// Measurements belong to the canvas and its loaded fonts. Bound the working set while
+// scrubbing through sizes or editing text in a long-lived preview.
+const metrics = new WeakMap<Ctx2D, Map<string, TextMetrics>>();
+
+export function measure(ctx: Ctx2D, text: string) {
+  let cache = metrics.get(ctx);
+  if (!cache) metrics.set(ctx, (cache = new Map()));
+  const key = [ctx.font, ctx.textAlign, ctx.textBaseline, text].join('\0');
+  let result = cache.get(key);
+  if (!result) {
+    result = ctx.measureText(text);
+    if (cache.size >= 384) cache.clear();
+    cache.set(key, result);
+  }
+  return result;
+}
+
 type TextStyle = { size: number; family: string; color: string; maxWidth: number; weight?: number; align?: CanvasTextAlign };
 
 /** One line, centred on `y`. Text that is too wide gets smaller, not squeezed. */
@@ -31,7 +48,7 @@ export function fitText(ctx: Ctx2D, text: string, x: number, y: number, style: T
   const { size, family, color, maxWidth, weight = 400, align = 'center' } = style;
   const font = (px: number) => `${weight} ${px}px ${family}`;
   ctx.font = font(size);
-  const { width } = ctx.measureText(text);
+  const { width } = measure(ctx, text);
   if (width > maxWidth) ctx.font = font(Math.floor((size * maxWidth) / width));
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';

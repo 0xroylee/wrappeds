@@ -2,6 +2,7 @@ import { untilAborted } from '../core/abort';
 import { FPS } from '../core/timeline';
 import { BitmapCache } from '../media/bitmap-cache';
 import { type PhotoId, type Scene, STAGE, type Template, type Tier } from '../templates/contract';
+import { assetSchedule } from './asset-schedule';
 import { renderFrame } from './compositor';
 
 /**
@@ -16,6 +17,8 @@ export class PreviewPlayer {
   private cache: BitmapCache;
   private scene: Scene | null = null;
   private tpl: Template | null = null;
+  private schedule: ReturnType<typeof assetSchedule> | null = null;
+  private fontReady = false;
   private frame = 0;
   private playing = true;
   private hold: Hold = 'none';
@@ -30,19 +33,20 @@ export class PreviewPlayer {
   constructor(
     private canvas: HTMLCanvasElement,
     blobOf: (id: PhotoId, tier: Tier) => Blob,
-    private onFrame: (frame: number) => void,
+    private onFrame: (frame: number, total: number) => void,
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
     this.cache = new BitmapCache(blobOf);
   }
 
   private get total() {
-    return this.scene && this.tpl ? this.tpl.frames(this.scene.photos.length) : 1;
+    return this.schedule?.total ?? 1;
   }
 
   setScene(scene: Scene, tpl: Template) {
     this.scene = scene;
     this.tpl = tpl;
+    this.schedule = assetSchedule(tpl, scene, true);
     this.drop();
     this.cache.retain(new Set(scene.photos.map((photo) => photo.id)));
     this.moveTo(this.frame % this.total);
@@ -66,6 +70,7 @@ export class PreviewPlayer {
   }
 
   seek(frame: number) {
+    this.drop();
     this.moveTo(Math.min(this.total - 1, Math.max(0, frame)));
     this.run();
   }
@@ -84,7 +89,7 @@ export class PreviewPlayer {
 
   private moveTo(frame: number) {
     this.frame = frame;
-    this.onFrame(frame);
+    this.onFrame(frame, this.total);
     void this.draw();
   }
 
@@ -94,9 +99,17 @@ export class PreviewPlayer {
     if (!this.playing || this.hold !== 'none' || !this.scene) return;
     const from = this.frame;
     let startedAt: number | null = null;
+    let previous: number | null = null;
+    let refresh = 1000 / 60;
     const tick = (now: number) => {
       startedAt ??= now;
-      const next = (from + Math.floor(((now - startedAt) * FPS) / 1000)) % this.total;
+      // Sample at the centre of this display interval. Timestamp rounding at a frame
+      // boundary would otherwise alternate one and three refreshes on a 60 Hz display.
+      const interval = now - (previous ?? now);
+      previous = now;
+      if (interval > 0 && interval <= 1000 / FPS + 1) refresh += (interval - refresh) * 0.25;
+      const elapsed = now - startedAt + refresh / 2;
+      const next = (from + Math.floor((elapsed * FPS) / 1000)) % this.total;
       if (next !== this.frame) this.moveTo(next);
       this.raf = requestAnimationFrame(tick);
     };
@@ -112,13 +125,16 @@ export class PreviewPlayer {
     this.busy = true;
     do {
       this.again = false;
-      const { scene, tpl, frame, generation } = this;
-      if (!scene || !tpl || this.hold === 'frozen' || scene.photos.length === 0) break;
+      const { scene, tpl, schedule, frame, generation } = this;
+      if (!scene || !tpl || !schedule || this.hold === 'frozen' || scene.photos.length === 0) break;
       const pending = (this.pending = new AbortController());
       try {
         // Text measured before its font arrives would differ from the export.
-        await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
-        const assets = await this.cache.ensure(tpl.assetsAt(frame, scene), pending.signal);
+        if (!this.fontReady) {
+          await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
+          this.fontReady = true;
+        }
+        const assets = await this.cache.ensure(schedule.at(frame), pending.signal);
         if (generation !== this.generation) {
           this.again = true;
           continue;
@@ -126,7 +142,7 @@ export class PreviewPlayer {
         renderFrame(this.ctx, frame, scene, tpl, assets, this.canvas.width / STAGE.width);
         this.canvas.dataset.frame = String(frame);
         this.canvas.dataset.template = tpl.id;
-        this.cache.prefetch(tpl.assetsAt((frame + FPS / 2) % this.total, scene));
+        this.cache.prefetch(schedule.upcoming(frame));
       } catch (error) {
         // Dropped on purpose: go round again with what is current.
         if (pending.signal.aborted) this.again = true;

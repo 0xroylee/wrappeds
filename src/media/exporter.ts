@@ -1,6 +1,7 @@
 import { untilAborted } from '../core/abort';
 import { EXPORT_SIZE } from '../core/export-size';
 import { FPS } from '../core/timeline';
+import { assetSchedule } from '../render/asset-schedule';
 import { renderFrame } from '../render/compositor';
 import { type AssetProvider, type Scene, STAGE, type Template } from '../templates/contract';
 import { detectFullRange, labelColorRange } from './color-range';
@@ -100,16 +101,17 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress }: ExportRequ
   canvas.height = EXPORT_SIZE.height;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   const scale = EXPORT_SIZE.width / STAGE.width;
-  const total = tpl.frames(scene.photos.length);
+  const schedule = assetSchedule(tpl, scene, false);
+  const { total } = schedule;
 
   const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange));
   try {
     const encoder = await encoderCall('setup', opening, signal);
     for (let frame = 0; frame < total; frame++) {
       signal.throwIfAborted();
-      const lookup = await assets.ensure(tpl.assetsAt(frame, scene), signal);
+      const lookup = await assets.ensure(schedule.at(frame), signal);
       renderFrame(ctx, frame, scene, tpl, lookup, scale);
-      assets.prefetch?.(tpl.assetsAt(frame + FPS / 2, scene));
+      assets.prefetch?.(schedule.upcoming(frame));
       await encoderCall('frame', encoder.add(frame / FPS, 1 / FPS), signal);
       onProgress?.(frame + 1, total);
     }

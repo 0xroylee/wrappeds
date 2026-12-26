@@ -1,4 +1,5 @@
 import { type Ctx2D, STAGE } from '../templates/contract';
+import { measure } from '../templates/shared/draw';
 
 export function drawWatermark(ctx: Ctx2D, text: string): void {
   ctx.save();
@@ -10,7 +11,7 @@ export function drawWatermark(ctx: Ctx2D, text: string): void {
   ctx.textBaseline = 'alphabetic';
   const right = STAGE.width - 38;
   const baseline = STAGE.height - 32;
-  const width = ctx.measureText(text).width;
+  const width = measure(ctx, text).width;
   // A dark pill keeps the white letters readable on the light templates.
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.beginPath();

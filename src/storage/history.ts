@@ -33,7 +33,14 @@ export type ListedProject = Project & { cover: Blob };
 export type SavedProject = { project: Project; photos: (PhotoAsset & { caption: string })[] };
 
 /** Bytes, not Blobs: WebKit cannot store a Blob in a private or ephemeral session. */
-type PhotoRow = { projectId: string; photoId: string; large: ArrayBuffer; small: ArrayBuffer; cutout?: ArrayBuffer };
+type PhotoRow = {
+  projectId: string;
+  photoId: string;
+  large: ArrayBuffer;
+  small: ArrayBuffer;
+  cutout?: ArrayBuffer;
+  detail?: Uint8Array;
+};
 
 export class StorageError extends Error {
   constructor(
@@ -181,6 +188,7 @@ export function loadProject(id: string): Promise<SavedProject | null> {
           ...photo,
           large: jpeg(row.large),
           small: jpeg(row.small),
+          ...(row.detail instanceof Uint8Array && { detail: row.detail }),
           ...(row.cutout instanceof ArrayBuffer && { cutout: new Blob([row.cutout], { type: 'image/png' }) }),
         });
       }
@@ -196,9 +204,10 @@ export function loadProject(id: string): Promise<SavedProject | null> {
 export async function saveProject(project: Project, assets: readonly PhotoAsset[]): Promise<boolean> {
   // Read before the transaction opens: it would commit while waiting for these.
   const rows: PhotoRow[] = await Promise.all(
-    assets.map(async ({ id, large, small, cutout }) => ({
+    assets.map(async ({ id, large, small, cutout, detail }) => ({
       projectId: project.id,
       photoId: id,
+      detail,
       large: await large.arrayBuffer(),
       small: await small.arrayBuffer(),
       ...(cutout && { cutout: await cutout.arrayBuffer() }),

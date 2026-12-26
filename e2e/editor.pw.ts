@@ -363,6 +363,27 @@ test('plays the preview at half size, pauses, and seeks with the scrubber', asyn
   await expect.poll(() => drawnFrame(page)).not.toBe(150);
 });
 
+test('seeking back to a cached frame bypasses a stalled decode', async ({ page }) => {
+  await openEditor(page);
+  await page.getByRole('button', { name: '暫停' }).click();
+  const slider = page.getByRole('slider', { name: '預覽進度' });
+  await slider.fill('1');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '1');
+  const first = await pixels(page);
+
+  await page.evaluate(() => {
+    window.createImageBitmap = () => {
+      Object.assign(window, { stalled: true });
+      return new Promise<ImageBitmap>(() => {});
+    };
+  });
+  await slider.fill('160');
+  await page.waitForFunction(() => (window as Window & { stalled?: boolean }).stalled);
+  await slider.fill('2');
+  await expect(canvas(page)).toHaveAttribute('data-frame', '2');
+  expect(await pixels(page)).toBe(first);
+});
+
 test('freezes the preview pixels while exporting, and plays again after', async ({ page }) => {
   await openEditor(page);
   await expect.poll(() => drawnFrame(page)).toBeGreaterThan(60);

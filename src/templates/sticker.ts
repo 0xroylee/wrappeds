@@ -1,10 +1,10 @@
-import { FPS } from '../core/timeline';
+import { ease, FPS } from '../core/timeline';
 import { rng } from '../core/rng';
 import { type AssetReq, type Scene, type ScenePhoto, STAGE, type Template } from './contract';
 import { coverPhoto, fitText, sized } from './shared/draw';
 
 // A postcard: a street photo fills the screen and creeps one way, a word on each side, while one cut-out object
-// after another takes the exact middle on the beat. Nothing turns, fades or casts a shadow: every change is a cut.
+// after another takes the exact middle on the beat. Nothing turns, fades or casts a shadow: the sticker settles in place.
 // A photo with transparent parts is a sticker as it is; any other is one whole, with a thin white edge.
 // Photos that are not behind are the stickers. With too few of those left, every photo takes a turn in front too.
 const TOTAL = 300;
@@ -58,13 +58,17 @@ function cast(photos: readonly ScenePhoto[]) {
   return { grounds, stickers };
 }
 
+const casts = new WeakMap<readonly ScenePhoto[], ReturnType<typeof cast>>();
+
 /** The shot, the photo behind and the sticker at `frame`. */
 function momentAt(frame: number, scene: Scene) {
-  const { grounds, stickers } = cast(scene.photos);
+  let cached = casts.get(scene.photos);
+  if (!cached) casts.set(scene.photos, (cached = cast(scene.photos)));
+  const { grounds, stickers } = cached;
   const shot = Math.max(0, CUTS.findLastIndex((cut, i) => i < SHOTS && cut <= frame));
   let pulse = -1;
   while (pulse + 1 < PULSES && startOf(pulse + 1) <= frame) pulse++;
-  return { shot, ground: grounds[shot]!, sticker: stickers[pulse] ?? null };
+  return { shot, pulse, ground: grounds[shot]!, sticker: stickers[pulse] ?? null };
 }
 
 /** The size a sticker's picture is drawn at, inside its white edge if it has one. A photo keeps one size. */
@@ -93,7 +97,7 @@ export const sticker: Template = {
   },
   draw(ctx, frame, scene, assets) {
     const { width, height } = STAGE;
-    const { shot, ground, sticker } = momentAt(frame, scene);
+    const { shot, pulse, ground, sticker } = momentAt(frame, scene);
     ctx.fillStyle = '#efe7da';
     ctx.fillRect(0, 0, width, height);
     if (ground) {
@@ -107,6 +111,10 @@ export const sticker: Template = {
 
     if (sticker) {
       const size = stickerSize(sticker, scene);
+      const scale = 0.97 + 0.03 * ease.outCubic((frame - startOf(pulse)) / 2);
+      ctx.save();
+      ctx.translate((width * (1 - scale)) / 2, (height * (1 - scale)) / 2);
+      ctx.scale(scale, scale);
       const x = (width - size.width) / 2;
       const y = (height - size.height) / 2;
       if (size.edge) {
@@ -114,6 +122,7 @@ export const sticker: Template = {
         ctx.fillRect(x - size.edge, y - size.edge, size.width + 2 * size.edge, size.height + 2 * size.edge);
       }
       ctx.drawImage(assets(sticker.id, sticker.cutout ? 'C' : 'S'), x, y, size.width, size.height);
+      ctx.restore();
     }
 
     const words = {
