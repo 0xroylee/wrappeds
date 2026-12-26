@@ -44,6 +44,8 @@ const TEMPLATES = [
     words: { title: '我們的第一趟長途家庭旅行回憶', subtitle: '從一月走到十二月的每一天' },
   },
   { id: 'portal', name: '時光門', frames: 400, golden: [4, 100, 225, 399], plain: [4], blank: [], still: { end: 12, rest: 12 } },
+  // The last sweep completes on frame 346. Only the grid fades over the last photo.
+  { id: 'mosaic', name: '拼格', frames: 377, golden: [45, 105, 169, 277, 376], plain: [0, 376], blank: [], still: { end: 34, rest: 20 } },
 ] as const;
 
 /** The colour of each photo of `EIGHT`, as red, green and blue. */
@@ -109,7 +111,7 @@ for (const template of TEMPLATES) {
     expect([video.width, video.height]).toEqual([720, 1280]);
     expect(Math.abs(video.durationSec - frames / 30)).toBeLessThanOrEqual(0.1);
     expect(Math.abs(video.frames - frames)).toBeLessThanOrEqual(1);
-    if (id === 'portal') {
+    if (id === 'portal' || id === 'mosaic') {
       expect(await video.audio?.getCodec()).toBe('aac');
       expect(Math.abs((await video.audio!.computeDuration()) - frames / 30)).toBeLessThan(0.05);
     } else expect(video.audio).toBeNull();
@@ -220,8 +222,8 @@ test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', a
   await pickPhotos(page, files.slice(6), '加照片');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
-  expect(six).toEqual([10, 10, 10, 10, 10, 13]);
-  expect(thirty).toEqual([20, 10, 12, 10, 10, 13]);
+  expect(six).toEqual([10, 10, 10, 10, 10, 13, 13]);
+  expect(thirty).toEqual([20, 10, 12, 10, 10, 13, 13]);
 });
 
 test('portal: a short video moves in the export, loops and plays with the score', async ({ page }) => {
@@ -250,4 +252,31 @@ test('portal: a short video moves in the export, loops and plays with the score'
     const [, green, blue] = sample.centre!.rgb;
     expect(i === 1 ? green! - blue! : blue! - green!).toBeGreaterThan(90);
   }
+});
+
+test('mosaic: a clip in the second slot moves inside the tiles and the first photo returns', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  const pictures = await makeMany(page, 7);
+  pictures.splice(1, 0, await colourClip(page));
+  await pickPhotos(page, pictures, '用拼格模板選照片');
+  await expect(page.getByRole('button', { name: '拼格', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '播放聲音' }).click();
+  const listen = () => expect.poll(() => page.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0.1);
+  await listen();
+  await choose(page, '時光門');
+  await listen();
+  await choose(page, '拼格');
+  await listen();
+  const link = await make(page);
+  const shots = await sampleFrames(page, (await link.getAttribute('href'))!, [0, 32, 59, 375].map(f => (f + 0.5) / 30), {
+    centre: { x: 350, y: 630, width: 20, height: 20 },
+    corner: { x: 20, y: 20, width: 20, height: 20 },
+  });
+  for (const i of [0, 3]) {
+    const [red, green, blue] = shots[i]!.corner!.rgb;
+    expect(red! - Math.max(green!, blue!)).toBeGreaterThan(90);
+  }
+  expect(shots[1]!.centre!.rgb[2]).toBeGreaterThan(220);
+  expect(shots[2]!.centre!.rgb[1]).toBeGreaterThan(220);
 });

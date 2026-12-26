@@ -43,7 +43,7 @@ const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, 
 
 /** The row the cards and their heading share: wider than the column on a tablet, its own place on the wide page. */
 const CARD_ROW =
-  'tablet:w-[min(100vw,calc(var(--card)*6+100px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*6+100px)]';
+  'tablet:w-[min(100vw,calc(var(--card)*7+112px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*7+120px)]';
 
 /**
  * Whether the page's content reaches under the sticky pick button: the marker at the content's end is then below the
@@ -193,7 +193,7 @@ export default function HomeScreen({
         hidden={!!history}
         className={`focus-inset mt-1 -mb-1 flex shrink-0 gap-3 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none] desk:justify-between desk:gap-5 desk:overflow-visible desk:px-0 ${CARD_ROW}`}
       >
-        {offered.map(({ id, durationFor }, i) => (
+        {offered.map(({ id, durationFor, soundtrack }, i) => (
           <li key={id} data-testid="template-card" className="template-card shrink-0">
             {/* Opens the picker, and the editor then starts with this template. */}
             <button
@@ -210,9 +210,9 @@ export default function HomeScreen({
                   <span aria-hidden="true" className="block size-full rounded-[5px]">
                     <TemplateArt kind={id} t={t} lazy={i > 2} />
                   </span>
-                  {id === 'portal' && (
-                    <span className="absolute inset-x-0 bottom-0 rounded-b-[5px] bg-black/70 py-1 text-center text-[11px] font-medium text-white">
-                      {t.portalMedia}
+                  {soundtrack && (
+                    <span className="absolute inset-x-0 bottom-0 rounded-b-[5px] bg-black/70 py-1 text-center text-[11px] font-medium text-white tablet:max-[710px]:text-[10px] tablet:max-[710px]:tracking-tight">
+                      {t.photoAndVideo}
                     </span>
                   )}
                   <Art name="corners" width={128} height={180} lazy={false} className="corners" />

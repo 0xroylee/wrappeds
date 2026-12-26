@@ -13,6 +13,7 @@ const CIRCLE: Record<TemplateId, { at: string; top: number }> = {
   pairs: { at: '50%', top: 30 },
   pile: { at: '50%', top: 30 },
   rollover: { at: '50%', top: 30 },
+  mosaic: { at: '50%', top: 30 },
   portal: { at: '50%', top: 30 },
   sticker: { at: '50%', top: 30 },
 };

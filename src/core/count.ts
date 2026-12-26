@@ -2,7 +2,7 @@ import type { EXPORT_SIZE } from './export-size';
 
 /** What one successful export reports, shared by the page and the Worker. No DOM types: the Worker reads this. */
 export const COUNT_PATH = '/api/count';
-export const TEMPLATE_IDS = ['flash', 'polaroid', 'film', 'grid', 'months', 'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal'] as const;
+export const TEMPLATE_IDS = ['flash', 'polaroid', 'film', 'grid', 'months', 'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal', 'mosaic'] as const;
 export const LOCALES = ['zh-Hant', 'zh-Hans', 'en'] as const;
 
 export type CountPayload = {

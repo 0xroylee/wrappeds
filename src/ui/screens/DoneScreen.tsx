@@ -160,7 +160,7 @@ export default function DoneScreen({
             </p>
             <p className="flex items-center gap-1.75 px-5 pt-4 text-[13.5px] leading-4.5 text-cream/90">
               <Icon name="music" className="size-4" />
-              {soundtrack ? t.portalMusic : t.musicTip}
+              {soundtrack ? t.musicIncluded : t.musicTip}
             </p>
           </section>
         </div>

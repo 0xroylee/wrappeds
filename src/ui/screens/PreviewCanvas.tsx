@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
 import { FPS } from '../../core/timeline';
-import { portalMusic } from '../../media/soundtrack';
+import { soundtrackFile } from '../../media/soundtrack';
 import { blobOfTier } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
@@ -27,7 +27,8 @@ export default function PreviewCanvas({
   const byId = useRef(new Map<string, Photo>());
   const music = useRef<HTMLAudioElement>(null);
   const [audible, setAudible] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [loadedTrack, setLoadedTrack] = useState<Template['soundtrack']>();
+  const ready = !!tpl.soundtrack && loadedTrack === tpl.soundtrack;
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(true);
@@ -63,19 +64,19 @@ export default function PreviewCanvas({
 
   useEffect(() => {
     const audio = music.current;
-    if (!audio) return;
+    if (!audio || !tpl.soundtrack) return;
     let disposed = false;
-    void portalMusic().then(({ url }) => {
+    void soundtrackFile(tpl.soundtrack).then(({ url }) => {
       if (disposed) return;
       audio.src = url;
-      setReady(true);
-    }).catch(() => { if (!disposed) setReady(false); });
+      setLoadedTrack(tpl.soundtrack);
+    }).catch(() => { if (!disposed) setLoadedTrack(undefined); });
     return () => {
       disposed = true;
-      setReady(false);
+      setLoadedTrack(undefined);
       audio.pause();
     };
-  }, [tpl.id]);
+  }, [tpl.soundtrack]);
 
   useEffect(() => {
     const audio = music.current;
@@ -83,14 +84,14 @@ export default function PreviewCanvas({
       setAudible(false);
       return;
     }
-    if (audible && playing && hold === 'none') {
+    if (ready && audible && playing && hold === 'none') {
       audio.currentTime = Number(scrubber.current!.value) / FPS;
       void audio.play().catch((error: Error) => {
         if (error.name !== 'AbortError') setAudible(false);
       });
     }
     return () => audio.pause();
-  }, [audible, playing, hold, tpl.id]);
+  }, [ready, audible, playing, hold, tpl.id]);
 
   return (
     <>
@@ -156,9 +157,9 @@ export default function PreviewCanvas({
           }}
           className="scrubber h-11 min-w-0 flex-1 hover:brightness-125"
         />
-        {tpl.id === 'portal' && (
+        {tpl.soundtrack && (
           <>
-            <audio ref={music} preload="auto" loop />
+            <audio key={tpl.id} ref={music} preload="auto" loop />
             <button
               type="button"
               disabled={!ready}

@@ -14,7 +14,7 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
 1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. The buttons 繁 / 简 / EN at the top change the language.
 
-2. **Pick a template.** Tap one of the template pictures (swipe to see all six), or tap **Choose photos** to start with the first one. You can change the template later.
+2. **Pick a template.** Tap one of the template pictures (swipe to see all seven), or tap **Choose photos** to start with the first one. You can change the template later.
 
    <img src="docs/readme/en-home.webp" width="260" alt="The home page with the templates and the Choose photos button">
 
@@ -26,7 +26,7 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
    - Tap **Aa** to change the title and the line under it.
    - Tap **+** to add more photos.
 
-   <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and the six templates"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
+   <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and the seven templates"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
 
 5. **Tap Make video.** Keep the screen on and stay on the page until it finishes.
 
@@ -36,9 +36,9 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
    <img src="docs/readme/en-done.webp" width="260" alt="The finished video with the save buttons">
 
-## The six templates
+## The seven templates
 
-<img src="docs/readme/en-templates.webp" width="720" alt="One frame of each template: Nest, Pairs, Pile, New Year, Stickers and Portal">
+<img src="docs/readme/en-templates.webp" width="720" alt="One frame of each template: Nest, Pairs, Pile, New Year, Stickers, Portal and Mosaic">
 
 From left to right:
 
@@ -48,6 +48,7 @@ From left to right:
 - **New Year.** Full-screen photos change quickly. Shows your title and subtitle. When the title is a year, such as 2026, it rolls over to the next year. Any other title stays still. 10 seconds.
 - **Stickers.** Photos pop up one after another in the middle of another photo. Your title and subtitle sit at the two sides. A photo with a transparent background is used as a cut-out sticker. 10 seconds.
 - **Portal.** The camera moves through floating photos and videos as the year rolls over. The first opaque item fills the background. A transparent photo can become the foreground. 13.33 seconds.
+- **Mosaic.** A grid of 35 tiles reveals each photo or clip in waves and spirals, then returns to the first. Try eight items for the original timing. 12.57 seconds.
 
 ## Saving and sharing
 
@@ -62,9 +63,9 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 - Best: before you start, tap ⋯ at the top right and choose to open the page in your browser. Or tap **Copy link** and paste it into Safari or Chrome. In LINE there is also an **Open in browser** button.
 - A video you already made does not move to the other browser. You need to choose your photos again there.
 
-**Clips.** Picking a video opens Portal automatically. Put your main clip first when choosing files to use up to 13.33 seconds. Other clips use up to 5.33 seconds each. Short clips loop. Use MP4 with H.264 for best compatibility. Other templates use the opening frame as a still.
+**Clips.** Pick the Mosaic card to play clips inside the tiles. If you start with **Choose photos** and include a video, Portal opens automatically. In Portal, put your main clip first when choosing files to use up to 13.33 seconds. Other clips use up to 5.33 seconds each. Short clips loop. Use MP4 with H.264 for best compatibility. Other templates use the opening frame as a still.
 
-**Music.** Portal includes an original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clip audio is discarded. Other templates export without sound.
+**Music.** Portal and Mosaic each include their own original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clip audio is discarded. Other templates export without sound.
 
 ## Your photos
 
@@ -79,7 +80,7 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 
 **Do I need an account?** No.
 
-**Does it use AI?** The browser renders all photos and clips locally without AI. The Portal music was made with OpenAI Sound and is included as a fixed recording.
+**Does it use AI?** The browser renders all photos and clips locally without AI. The scores for Portal and Mosaic were made with OpenAI Sound and are included as fixed recordings.
 
 **Which phones and browsers work?**
 

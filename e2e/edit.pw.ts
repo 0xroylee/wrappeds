@@ -16,7 +16,7 @@ test.afterEach(() => {
 });
 
 /** The templates a person can pick. A new video starts with the first. */
-const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門'];
+const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -73,7 +73,7 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await expect(chosen(page)).toHaveText(/畫中畫$/);
 });
 
-test('shows only the six offered templates on the home cards and in the editor', async ({ page }) => {
+test('shows only the seven offered templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/');
   const cards = page.getByTestId('template-card');
   await expect(cards).toHaveCount(NAMES.length);

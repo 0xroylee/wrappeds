@@ -1014,7 +1014,7 @@ test.describe('history', () => {
     await expect(page.getByText('最多保留 10 支')).toBeVisible();
     await expect(page.getByText(/紀錄只存在這台裝置的這個瀏覽器.*7 天.*加到主畫面/)).toBeVisible();
     // The list takes the place of the introduction.
-    await expect(page.getByRole('heading', { name: '6 種模板' })).toBeHidden();
+    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeHidden();
     // The cover is the first photo of the video, which is now the second one picked.
     const corner = await rows(page)
       .locator('img')
@@ -1151,7 +1151,7 @@ test.describe('history', () => {
     await answer(page, '刪除');
     await expect(rows(page)).toHaveCount(0);
     // With nothing left, the introduction is back.
-    await expect(page.getByRole('heading', { name: '6 種模板' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
     await expect(rows(page)).toHaveCount(0);
@@ -1308,7 +1308,7 @@ test.describe('history', () => {
     });
     await page.goto('/');
     await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
-    await expect(page.getByRole('heading', { name: '6 種模板' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '7 種模板' })).toBeVisible();
     await page.screenshot({ path: artifact(testInfo, 'unavailable') });
 
     await pickSix(page);
