@@ -99,8 +99,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 - `E2E_PORT` sets the port (4317 without it), so two checkouts can each have a server.
 - Never run two full suites at the same time: the WebKit exports time out. Look first with
   `pgrep -fl "bin/playwright test"`.
-- With `CI` set, `test.only` fails the run, no reference picture is written, and a failure leaves a trace and a
-  screenshot.
+- With `CI` set, `test.only` fails the run, no reference picture is written, a failure leaves a trace and a
+  screenshot, and an assertion waits up to 15 seconds instead of 5.
 - While working, run one file: `bunx playwright test e2e/edit.pw.ts`.
 - Before merging, run the whole suite: `bun run verify`.
 

@@ -11,6 +11,9 @@ export default defineConfig({
   timeout: 120_000,
   workers: 1,
   forbidOnly: ci,
+  // The hosted Intel Mac that runs WebKit takes several times longer to prepare photos than a developer's Mac. A
+  // wait written into a test keeps its own length.
+  expect: { timeout: ci ? 15_000 : 5_000 },
   // In CI a missing reference picture fails the test, and none is written.
   updateSnapshots: ci ? 'none' : 'missing',
   reporter: ci ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]] : 'list',
