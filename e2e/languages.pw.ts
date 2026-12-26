@@ -163,7 +163,7 @@ test('makes a video in English, counts it as English, and history keeps it', asy
     if (new URL(request.url()).pathname === '/api/count') sent.push(JSON.parse(request.postData() ?? 'null'));
   });
   await page.goto('/en');
-  await pickPhotos(page, await makePhotos(page), 'Choose photos');
+  await pickPhotos(page, await makePhotos(page, SMALL), 'Choose photos');
   await expect(page.getByTestId('duration')).toHaveText(/^About \d+s · 720p$/);
   const answered = page.waitForResponse('**/api/count');
   await make(page).click();

@@ -35,7 +35,7 @@ const undo = (page: Page) => bar(page).getByRole('button', { name: '復原' });
 
 async function openEditor(page: Page) {
   await page.goto('/');
-  await pickPhotos(page, await makePhotos(page));
+  await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
 
@@ -79,10 +79,8 @@ test('shows only the six offered templates on the home cards and in the editor',
   await expect(cards).toHaveCount(NAMES.length);
   await expect(cards).toContainText(NAMES);
   await expect(cards.first()).toContainText(/0:\d\d/);
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });
   await openEditor(page);
   await expect(page.getByRole('group', { name: '模板' }).getByRole('button')).toHaveText(NAMES.map((n) => new RegExp(`${n}$`)));
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-editor.png` });
 });
 
 test('changes the duration label with the template', async ({ page }) => {
@@ -156,7 +154,6 @@ test('keeps title and subtitle to one clean line within the limits', async ({ pa
   await subtitle.fill('字'.repeat(30));
   await expect(subtitle).toHaveValue('字'.repeat(24));
   await subtitle.fill('  從   1 月到 12 月  ');
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-title.png` });
   await page.getByRole('button', { name: '完成' }).click();
 
   await page.getByRole('button', { name: '標題' }).click();
@@ -187,7 +184,6 @@ test('reorders by dragging', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
   await expect(page.getByTestId('lifted')).toBeVisible();
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-dragging.png` });
   await page.mouse.up();
   await expect.poll(() => names(page)).toEqual([2, 3, 1, 4, 5, 6].map(n));
 });
@@ -252,7 +248,6 @@ test('plays the preview, pauses, and seeks with the scrubber', async ({ page }) 
   await scrubber.fill('150');
   await expect(canvas(page)).toHaveAttribute('data-frame', '150');
   expect(await pixels(page)).not.toBe(held);
-  await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-scrubbed.png` });
 
   await page.getByRole('button', { name: '播放' }).click();
   await expect.poll(() => drawnFrame(page)).not.toBe(150);
