@@ -107,8 +107,9 @@ Next.js 16 (static export), React 19, Tailwind CSS 4 and Bun. Templates draw on 
 bun install
 bun run dev                              # local development
 bunx playwright install chromium webkit  # once, before the tests
-bun run verify                           # typecheck, build and end-to-end tests
+bun run verify                           # lint, typecheck, build and end-to-end tests
 ```
 
+- Branches, tests and CI: [AGENTS.md](AGENTS.md).
 - Deploying: [docs/deploy.md](docs/deploy.md).
 - Fonts: the web fonts hold only the characters the site prints. After you change a text in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>` (this step needs Node 22.18 or later). A test fails if a character is missing.

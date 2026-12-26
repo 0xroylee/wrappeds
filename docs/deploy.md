@@ -1,48 +1,65 @@
 # Deploying Wrappeds
 
 The site is a static export in `out/`, plus one small Cloudflare Worker (`worker/`) that serves `/api/count`.
-The Worker is named `wrappeds`. Its settings are in `wrangler.jsonc` and the response headers are in
-`public/_headers`. There are no secrets.
+Its settings are in `wrangler.jsonc` and the response headers are in `public/_headers`.
 
-## Check before you deploy
+| | Preview | Production |
+|---|---|---|
+| Branch | `develop` | `main` |
+| Worker | `wrappeds-preview` | `wrappeds` |
+| Address | `https://wrappeds-preview.<your-subdomain>.workers.dev` | `wrappeds.com`, `www.wrappeds.com` |
+| Count dataset | `wrappeds_exports_preview` | `wrappeds_exports` |
+| Command | `bunx wrangler deploy` | `bunx wrangler deploy --env production` |
+
+The top level of `wrangler.jsonc` is the preview, so a deploy that names no environment cannot reach production.
+The production domains are in the file, under `env.production`. For your own copy, put your own domains there.
+
+## How a deploy happens
+
+A push to `develop` or `main` runs `.github/workflows/verify.yml`. When the build and both end-to-end jobs pass,
+the run deploys the very files that were tested, with the short commit SHA as the deploy message. A run whose
+commit is no longer the head of its branch does not deploy. After a production deploy the run checks that `/`,
+`/zh-cn` and `/en` answer 200, `/nope` answers 404 and HSTS is set.
+
+Do not deploy production by hand, except to roll back.
+
+## GitHub setup
+
+Two environments, `preview` and `production`, each with these secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+Without a token the deploy job prints a notice and succeeds without deploying. Limit the `preview` environment to
+the `develop` branch and `production` to `main`.
+
+Give the token no more than this:
+
+- **Account > Workers Scripts > Edit**, for the account;
+- **Zone > Workers Routes > Edit**, for the `wrappeds.com` zone only, which the production domains need;
+- **Zone > Zone > Read** for that zone, only if Wrangler says it needs it.
+
+## Check without deploying
 
 ```sh
 bun install
 bunx playwright install chromium webkit   # once
-bun run verify                            # typecheck, build and end-to-end tests
-bun run cf:dry                            # builds, then a dry run of a preview deploy
+bun run verify                            # lint, type check, build and end-to-end tests
+bun run cf:dry                            # a dry run of both deploys, of the build in out/
 ```
 
 After you change `wrangler.jsonc`, run `bunx wrangler types worker/worker-configuration.d.ts` and commit the
 result.
 
-## Sign in
+## Deploy a preview by hand
 
 ```sh
 bunx wrangler login
 bunx wrangler whoami    # check that this is the account you mean to deploy to
+bun run build && bunx wrangler deploy
 ```
 
-## Preview
-
-```sh
-bun run build && bunx wrangler deploy --name wrappeds-preview
-```
-
-The address is `https://wrappeds-preview.<your-subdomain>.workers.dev`. Wrangler prints it. A preview writes
-to the same dataset as production, so videos made there are counted too.
-
-To remove it: `bunx wrangler delete --name wrappeds-preview`.
-
-## Production
-
-```sh
-bun run build && bunx wrangler deploy --domain wrappeds.com --domain www.wrappeds.com
-```
-
-These two flags attach the custom domains. The domains are not in `wrangler.jsonc`, so a preview deploy never
-takes them. Use both flags on every production deploy. For your own copy, put your own domains there or leave
-the flags out.
+The next push to `develop` replaces it. To remove the preview: `bunx wrangler delete`.
 
 ## Smoke check
 
@@ -62,11 +79,11 @@ Then make a video on a phone and save it.
 ## Roll back
 
 ```sh
-bunx wrangler deployments list --name wrappeds
-bunx wrangler rollback <version-id> --name wrappeds
+bunx wrangler deployments list --env production
+bunx wrangler rollback <version-id> --env production
 ```
 
-Then run the smoke check again.
+Then run the smoke check again, and revert the change in Git, or the next push to `main` deploys it again.
 
 ## Google Tag Manager
 
@@ -75,7 +92,8 @@ The container ID is in `src/config/analytics.ts`. The tag loads only on `wrapped
 
 ## Export counts
 
-`/api/count` writes one data point for each video made to the Analytics Engine dataset `wrappeds_exports`.
+`/api/count` writes one data point for each video made to an Analytics Engine dataset: `wrappeds_exports` for
+production. Videos made on a preview go to `wrappeds_exports_preview`.
 To read the counts, create a Cloudflare API token with **Account > Account Analytics > Read**. Keep it in your
 shell, never in the repo.
 
