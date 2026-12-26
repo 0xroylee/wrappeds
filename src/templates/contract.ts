@@ -1,3 +1,4 @@
+import type { Adjustment } from './adjustments';
 import type { TEMPLATE_IDS } from '../core/count';
 
 /** Logical drawing space. Templates draw in these units; the compositor scales to the output size. */
@@ -22,6 +23,7 @@ export interface AssetProvider {
 export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout: boolean; samples?: number; detail?: Uint8Array };
 
 export type Scene = {
+  adjustment?: Adjustment;
   templateId: TemplateId;
   title: string;
   subtitle: string;

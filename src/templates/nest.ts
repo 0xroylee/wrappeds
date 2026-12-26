@@ -39,7 +39,9 @@ function compose(scene: Scene) {
     const k = i + 1;
     const { detail } = scene.photos[k % scene.photos.length]!;
     const random = rng(scene.seed + k * 6151);
-    const scale = 0.15 + random() * 0.15;
+    const base = 0.15 + random() * 0.15;
+    const { amount = 25, option = 0 } = scene.adjustment ?? {};
+    const scale = amount === 25 ? base : Math.max(0.11, Math.min(0.45, base + (amount - 25) / 100));
     const candidates = CENTRES.map(([cx, cy], index) => {
       const x = cx + (random() - 0.5) * 0.06;
       const y = cy + (random() - 0.5) * 0.06;
@@ -51,10 +53,13 @@ function compose(scene: Scene) {
     const best = available.reduce((a, b) => (a.score <= b.score ? a : b));
     recent.unshift(best.index);
     recent.length = Math.min(4, recent.length);
+    const corner = [0, 2, 9, 7][(scene.seed + i) % 4]!;
+    const [cx, cy] = option === 1 ? [0.5, 0.5] : option === 2 ? CENTRES[corner]! : [best.x, best.y];
+    const start = (centre: number) => Math.max(0, Math.min(1 - scale, centre - scale / 2));
     return {
       scale,
-      x: (best.x - scale / 2) * STAGE.width,
-      y: (best.y - scale / 2) * STAGE.height,
+      x: start(cx) * STAGE.width,
+      y: start(cy) * STAGE.height,
       pace: (random() - 0.5) * 0.55,
       bend: (random() - 0.5) * 0.36,
     };

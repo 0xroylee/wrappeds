@@ -17,10 +17,10 @@ export default defineConfig({
   // In CI a missing reference picture fails the test, and none is written.
   updateSnapshots: ci ? 'none' : 'missing',
   reporter: ci ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]] : 'list',
-  // Entrances are off, so that a test never catches a screen half way in.
+  // Preview playback is a core journey. Reduced motion is exercised separately in adjustments.pw.ts.
   use: {
     baseURL: url,
-    contextOptions: { reducedMotion: 'reduce' },
+    contextOptions: { reducedMotion: 'no-preference' },
     ...(ci && { trace: 'retain-on-failure', screenshot: 'only-on-failure' }),
   },
   projects: [

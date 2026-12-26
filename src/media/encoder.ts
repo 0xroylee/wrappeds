@@ -9,6 +9,7 @@ export async function openEncoder(
   canvas: HTMLCanvasElement,
   onPacket: (packet: import('mediabunny').EncodedPacket, meta: EncodedVideoChunkMetadata | undefined) => void,
   music?: Template['soundtrack'],
+  speed = 100,
 ) {
   const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality } = await import('mediabunny');
   const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
@@ -16,7 +17,7 @@ export async function openEncoder(
   // `onPacket` runs before the muxer reads `meta`.
   const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
   output.addVideoTrack(source, { frameRate: FPS });
-  const audio = music ? await score(music) : null;
+  const audio = music ? await score(music, speed) : null;
   if (audio) output.addAudioTrack(audio.source);
   await output.start();
   if (audio) await audio.write();

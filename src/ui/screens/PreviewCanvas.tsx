@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
 import { FPS } from '../../core/timeline';
 import { soundtrackFile } from '../../media/soundtrack';
 import { blobOfTier } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
+import { representativeFrame } from '../../templates/adjustments';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
+import css from './editor.module.css';
+
+const clock = (n: number) => '0:' + String(n).padStart(2, '0');
 
 /** The video as it will be, with one progress segment per photo, play/pause and a scrubber. */
 export default function PreviewCanvas({
@@ -15,12 +19,16 @@ export default function PreviewCanvas({
   tpl,
   photos,
   hold,
+  onCompare,
+  onSwipe,
 }: {
   t: Dictionary;
   scene: Scene;
   tpl: Template;
   photos: readonly Photo[];
   hold: Hold;
+  onCompare: (original: boolean) => void;
+  onSwipe: (step: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
@@ -31,7 +39,26 @@ export default function PreviewCanvas({
   const ready = !!tpl.soundtrack && loadedTrack === tpl.soundtrack;
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(true);
+  const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'));
+  const [playing, setPlaying] = useState(() => !reduced.matches);
+  const previousId = useRef<Template['id'] | undefined>(undefined);
+  useEffect(() => {
+    const changed = () => { if (reduced.matches) setPlaying(false); };
+    reduced.addEventListener('change', changed);
+    return () => reduced.removeEventListener('change', changed);
+  }, [reduced]);
+  const paused = useEffectEvent(() => !playing);
+  const time = useRef<HTMLTimeElement>(null);
+  const speed = (scene.adjustment?.speed ?? 100) / 100;
+  const playback = useRef({ speed, frame: 0, total: 0 });
+  const gesture = useRef<{ x: number; y: number; start: number; timer: number; comparing: boolean } | null>(null);
+  useEffect(() => () => window.clearTimeout(gesture.current?.timer), []);
+  const cancel = () => {
+    const touch = gesture.current;
+    gesture.current = null;
+    window.clearTimeout(touch?.timer);
+    if (touch?.comparing) onCompare(false);
+  };
   const total = tpl.frames(photos.length);
 
   // Effects run in this order, so the player exists before it gets its first scene.
@@ -43,9 +70,15 @@ export default function PreviewCanvas({
       (id, tier, sample) => blobOfTier(byId.current.get(id)!, tier, sample),
       (frame, count) => {
         // The player owns progress. Updating the timeline needn't render the React tree.
+        const current = playback.current;
+        current.frame = frame;
+        current.total = count;
+        const elapsed = clock(Math.floor(frame / FPS)) + ' / ' + clock(Math.round(count / FPS));
+        if (time.current && time.current.textContent !== elapsed) time.current.textContent = elapsed;
+        const sourceTime = frame * current.speed / FPS;
         const audio = music.current;
-        if (audio && !audio.paused && !audio.seeking && Math.abs(audio.currentTime - frame / FPS) > 0.12) {
-          audio.currentTime = frame / FPS;
+        if (audio && !audio.paused && !audio.seeking && Math.abs(audio.currentTime - sourceTime) > 0.12) {
+          audio.currentTime = sourceTime;
         }
         input.value = String(frame);
         input.style.setProperty('--played', `${(frame / (count - 1)) * 100}%`);
@@ -58,8 +91,18 @@ export default function PreviewCanvas({
   useEffect(() => player.current!.setHold(hold), [hold]);
   useEffect(() => {
     byId.current = new Map(photos.map((photo) => [photo.id, photo]));
+    const previous = playback.current;
+    const changed = previousId.current !== tpl.id;
+    previousId.current = tpl.id;
+    // On a speed change keep the same shot, including during press-to-compare.
+    let target: number | undefined;
+    if (changed && reduced.matches && paused()) target = representativeFrame(tpl.id, scene.adjustment?.speed);
+    else if (previous.speed !== speed && previous.total > 1)
+      target = Math.round(previous.frame * (total - 1) / (previous.total - 1));
+    previous.speed = speed;
     player.current!.setScene(scene, tpl);
-  }, [scene, tpl, photos]);
+    if (target !== undefined) player.current!.seek(target);
+  }, [scene, tpl, photos, speed, total, reduced]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
 
   useEffect(() => {
@@ -85,13 +128,15 @@ export default function PreviewCanvas({
       return;
     }
     if (ready && audible && playing && hold === 'none') {
-      audio.currentTime = Number(scrubber.current!.value) / FPS;
+      audio.preservesPitch = true;
+      audio.playbackRate = speed;
+      audio.currentTime = Number(scrubber.current!.value) * speed / FPS;
       void audio.play().catch((error: Error) => {
         if (error.name !== 'AbortError') setAudible(false);
       });
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id]);
+  }, [ready, audible, playing, hold, tpl.id, speed]);
 
   return (
     <>
@@ -100,29 +145,46 @@ export default function PreviewCanvas({
         data-testid="preview-canvas"
         width={STAGE.width / 2}
         height={STAGE.height / 2}
-        onClick={() => setPlaying(!playing)}
+        onContextMenu={e => e.preventDefault()}
+        onPointerDown={e => {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const timer = window.setTimeout(() => {
+            if (!gesture.current) return;
+            gesture.current.comparing = true;
+            onCompare(true);
+          }, 220);
+          gesture.current = { x: e.clientX, y: e.clientY, start: e.timeStamp, timer, comparing: false };
+        }}
+        onPointerMove={e => {
+          const touch = gesture.current;
+          if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 8) window.clearTimeout(touch.timer);
+        }}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
+        onPointerUp={e => {
+          const touch = gesture.current;
+          cancel();
+          if (!touch || touch.comparing) return;
+          const dx = Math.abs(e.clientX - touch.x);
+          const dy = Math.abs(e.clientY - touch.y);
+          const elapsed = e.timeStamp - touch.start;
+          if (Math.hypot(dx, dy) < 8 && elapsed < 220) setPlaying(p => !p);
+          else if (dx > dy && dx > 8 && (dx > e.currentTarget.clientWidth * 0.2 || dx > elapsed * 0.4))
+            onSwipe(e.clientX < touch.x ? 1 : -1);
+        }}
         aria-label={t.preview}
         role="img"
-        className="size-full cursor-pointer"
-      />
-      {/* The controls are white and some templates are light, so the top and the bottom are shaded. Softly: the
-          picture, and the heading in it, stays visible. The shade is part of the page only: the video has none. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-black/65 via-black/50 to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-black/65 via-black/50 to-transparent"
+        className="size-full cursor-pointer touch-pan-y select-none"
       />
       <div
         aria-hidden="true"
         ref={segments}
         data-testid="segments"
-        className="pointer-events-none absolute inset-x-2 top-1 flex gap-0.5 py-0.5"
+        className={css.segments}
       >
         {photos.map((photo, i) => (
-          <i key={photo.id} className="h-[2.5px] flex-1 overflow-hidden rounded-sm bg-white/30">
+          <i key={photo.id} className="h-0.5 flex-1 overflow-hidden rounded-[1px] bg-white/35">
             <i
               className="block h-full origin-left bg-white"
               style={{ transform: `scaleX(clamp(0, var(--photos, 0) - ${i}, 1))` }}
@@ -131,12 +193,12 @@ export default function PreviewCanvas({
         ))}
       </div>
       {/* Above the watermark, which stays readable. */}
-      <div className="absolute inset-x-2 bottom-6 flex items-center gap-1 pr-3">
+      <div className={css.transport}>
         <button
           type="button"
           aria-label={playing ? t.pause : t.play}
           onClick={() => setPlaying(!playing)}
-          className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-black/40"
+          className="grid size-11 shrink-0 place-items-center rounded-full"
         >
           {playing ? (
             <span aria-hidden="true" className="h-3.5 w-3 border-x-4 border-white" />
@@ -155,8 +217,9 @@ export default function PreviewCanvas({
             setPlaying(false);
             player.current!.seek(Number(event.target.value));
           }}
-          className="scrubber h-11 min-w-0 flex-1 hover:brightness-125"
+          className={css.seek}
         />
+        <time ref={time} />
         {tpl.soundtrack && (
           <>
             <audio key={tpl.id} ref={music} preload="auto" loop />
@@ -164,7 +227,7 @@ export default function PreviewCanvas({
               type="button"
               disabled={!ready}
               aria-label={audible ? t.mute : t.listen}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-black/35 hover:bg-black/55"
+              className="grid size-11 shrink-0 place-items-center rounded-full"
               onClick={() => {
                 if (!audible) setPlaying(true);
                 setAudible(!audible);

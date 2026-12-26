@@ -11,8 +11,8 @@ function Pill({ t, toast, onExpire }: { t: Dictionary; toast: Toast; onExpire: (
     return () => clearTimeout(timer);
   }, [toast.id, onExpire]);
   return (
-    <p className="flex items-center gap-1.5 rounded-full bg-neutral-800/95 px-3.5 py-2 text-[13px] font-semibold text-white shadow-lg">
-      <Icon name="info" className="size-4 text-accent" />
+    <p className="flex items-center gap-1.5 rounded-lg bg-kit-surface px-4 py-3 font-sans text-sm leading-[18px] text-kit-text">
+      <Icon name="info" className="size-4 text-kit-blue" />
       {toast.kind === 'unreadable' ? fill(t.unreadable, toast.count) : t.truncated}
     </p>
   );
