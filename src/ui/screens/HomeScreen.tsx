@@ -47,9 +47,7 @@ export default function HomeScreen({
   const row = useRef<HTMLUListElement>(null);
   const restore = useRef<number>(null);
   const [near, setNear] = useState<ReadonlySet<number>>(() => new Set());
-  const [nearest, setNearest] = useState(0);
-  const [hovered, setHovered] = useState(0);
-  const [fine, setFine] = useState(false);
+  const [inView, setInView] = useState<ReadonlySet<number>>(() => new Set());
   const [reduced, setReduced] = useState(true);
   const [story, setStory] = useState<{ start: number; origin: string } | null>(null);
 
@@ -65,43 +63,30 @@ export default function HomeScreen({
     }, { root: list, rootMargin: '0px 200px' });
     cards.forEach((card) => observer.observe(card));
 
-    const pointer = matchMedia('(hover: hover) and (pointer: fine)');
+    const viewObserver = new IntersectionObserver((entries) => {
+      setInView((visible) => {
+        const next = new Set(visible);
+        for (const entry of entries) {
+          const index = cards.indexOf(entry.target);
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.3) next.add(index);
+          else next.delete(index);
+        }
+        return next.size === visible.size && [...visible].every((index) => next.has(index)) ? visible : next;
+      });
+    }, { root: null, threshold: 0.3 });
+    cards.forEach((card) => viewObserver.observe(card));
+
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const updateMedia = () => {
-      setFine(pointer.matches);
       setReduced(motion.matches);
     };
     updateMedia();
-    pointer.addEventListener('change', updateMedia);
     motion.addEventListener('change', updateMedia);
 
-    let timer: ReturnType<typeof setTimeout>;
-    const updateNearest = () => {
-      const left = list.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(list).paddingLeft);
-      let best = Infinity;
-      let index = 0;
-      cards.forEach((card, i) => {
-        const distance = Math.abs(card.getBoundingClientRect().left - left);
-        if (distance >= best) return;
-        best = distance;
-        index = i;
-      });
-      setNearest(index);
-    };
-    const onScroll = () => {
-      clearTimeout(timer);
-      timer = setTimeout(updateNearest, 120);
-    };
-    updateNearest();
-    list.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
     return () => {
       observer.disconnect();
-      pointer.removeEventListener('change', updateMedia);
+      viewObserver.disconnect();
       motion.removeEventListener('change', updateMedia);
-      clearTimeout(timer);
-      list.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
     };
   }, []);
 
@@ -113,7 +98,6 @@ export default function HomeScreen({
     card?.focus({ preventScroll: true });
   }, [story]);
 
-  const playing = fine ? hovered : nearest;
   const footerLink = 'focus-inset rounded px-1 py-1 hover:text-kit-text';
 
   return (
@@ -151,13 +135,12 @@ export default function HomeScreen({
             const name = templateName(t, id);
             const length = `0:${String(Math.round(tpl.durationFor(SAMPLES.length))).padStart(2, '0')}`;
             const mode = !near.has(index) ? 'off'
-              : !reduced && !story && index === playing ? 'play' : 'still';
+              : !reduced && !story && inView.has(index) ? 'play' : 'still';
             return (
               <li key={id} data-testid="template-card" className="kit-card shrink-0 snap-start">
                 <button
                   type="button"
                   aria-label={`${name} ${length}`}
-                  onPointerEnter={() => { if (fine) setHovered(index); }}
                   onClick={(event) => {
                     const box = event.currentTarget.getBoundingClientRect();
                     setStory({ start: index, origin: `${box.left + box.width / 2}px ${box.top + box.height / 2}px` });

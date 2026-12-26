@@ -122,6 +122,21 @@ test('a card shows its template drawn from the sample photos', async ({ page }) 
   await expect(canvas).toHaveAttribute('data-template', 'nest');
 });
 
+test.describe('with motion enabled', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+
+  test('the cards in view play by themselves', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.getByTestId('template-card');
+    for (const card of [cards.first(), cards.nth(1)]) {
+      const canvas = card.locator('canvas[data-frame]');
+      const readFrame = async () => Number(await canvas.getAttribute('data-frame'));
+      const firstFrame = await readFrame();
+      await expect.poll(readFrame).not.toBe(firstFrame);
+    }
+  });
+});
+
 test('changes the duration label with the template', async ({ page }) => {
   await page.goto('/');
   // Picture in picture grows with the photos from the eighth on; Pairs stays at 10 seconds.
