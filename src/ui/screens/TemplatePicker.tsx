@@ -17,7 +17,7 @@ export default function TemplatePicker({
   onSelect: (id: TemplateId) => void;
 }) {
   return (
-    <div role="group" aria-label={t.templatePicker} className="flex shrink-0 justify-center gap-1 pb-1 disabled:opacity-40">
+    <div role="group" aria-label={t.templatePicker} className="flex shrink-0 justify-center gap-0.5 pb-1 max-[390px]:-mx-2 disabled:opacity-40">
       {offered.map(({ id }) => (
         <button
           key={id}
@@ -34,7 +34,7 @@ export default function TemplatePicker({
             </span>
             <Art name="ring" width={68} height={68} lazy={false} className="absolute -inset-[6.67%] hidden size-[113.34%] max-w-none group-aria-pressed:block" />
           </span>
-          {templateName(t, id)}
+          <span className="[&:lang(en)]:text-[clamp(10.5px,3vw,13.5px)] [&:lang(en)]:tracking-tighter">{templateName(t, id)}</span>
         </button>
       ))}
     </div>

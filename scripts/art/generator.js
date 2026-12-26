@@ -235,6 +235,14 @@ function mini(kind){
     s+=scene(6,22,62,46,'sea')+scene(58,14,56,42,'bloom')+scene(-4,60,54,72,'park')+scene(40,52,60,46,'sunset')+scene(72,84,52,70,'night')+scene(24,104,58,44,'cake')+scene(-6,138,60,44,'bloom')+scene(48,142,64,40,'sea');
   } else if (kind==='rollover'){
     s+=scene(0,0,W,H,'night')+`<rect width="${W}" height="${H}" fill="#17141f" opacity=".34"/>`;
+  } else if (kind==='mosaic'){
+    // Two landscapes meet along a stepped diagonal.
+    const mask=uid('sweep');
+    s+=scene(0,0,W,H,'night');
+    s+='<clipPath id="'+mask+'"><path d="M0 0H120V48H96V72H72V96H48V120H24V144H0Z"/></clipPath>';
+    s+='<g clip-path="url(#'+mask+')">'+scene(0,0,W,H,'sunset')+'</g>';
+    for(let i=1;i<5;i++) s+='<path d="M'+i*24+' 0v180" stroke="#18132d" opacity=".65"/>';
+    for(let i=1;i<8;i++) s+='<path d="M0 '+i*24+'h120" stroke="#18132d" opacity=".65"/>';
   } else if (kind==='portal'){
     s+=scene(0,0,W,H,'sea')+'<rect width="120" height="180" fill="#17141f" opacity=".43"/>';
     s+=tile(-7,12,52,42,0,'sunset')+tile(75,18,33,48,0,'park')+tile(39,52,24,19,0,'bloom');
@@ -449,6 +457,7 @@ const PIECES = {
   'tpl-pairs': tpl('pairs'),
   'tpl-pile': tpl('pile'),
   'tpl-rollover': tpl('rollover'),
+  'tpl-mosaic': tpl('mosaic'),
   'tpl-portal': tpl('portal'),
   'tpl-sticker': tpl('sticker'),
   'desk-moon': { view: [1167,101,190,190], size: [190,190], draw: () => { seed(23); return moon(1262,196,36); } },

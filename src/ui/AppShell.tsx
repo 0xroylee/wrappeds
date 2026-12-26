@@ -112,7 +112,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
     const total = Math.min(files.length, MAX_PHOTOS - existingCount);
     const hasClips = files.slice(0, total).some(isVideo);
-    const templateId = hasClips ? 'portal' : wanted.current;
+    const selected = wanted.current ?? state.templateId;
+    const templateId = hasClips && !templates[selected].soundtrack ? 'portal' : wanted.current;
     dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
     try {
       const { failed, truncated } = await ingestFiles(files, {
@@ -342,7 +343,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
-              soundtrack={scene.templateId === 'portal'}
+              soundtrack={!!templates[scene.templateId].soundtrack}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }

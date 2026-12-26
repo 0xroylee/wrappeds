@@ -41,7 +41,7 @@ test('/en and /en/licenses are English as served, before any script runs', async
   await page.goto('/en');
   await expect(page.getByRole('navigation', { name: 'Language' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn your 2026 into a short video');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText('6 templates');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('7 templates');
   await expect(page.getByRole('link', { name: 'Licenses & privacy' })).toHaveAttribute('href', '/en/licenses');
 });
 

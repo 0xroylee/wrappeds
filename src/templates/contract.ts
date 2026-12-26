@@ -39,6 +39,7 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
  */
 export interface Template {
   id: TemplateId;
+  soundtrack?: 'portal' | 'mosaic';
   frames(n: number): number;
   durationFor(n: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];

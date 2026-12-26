@@ -69,6 +69,7 @@ function picture(photo: ScenePhoto, tier: 'L' | 'S', frame: number): AssetReq {
 
 export const portal: Template = {
   id: 'portal',
+  soundtrack: 'portal',
   frames: () => TOTAL,
   durationFor: () => TOTAL / FPS,
   assetsAt(frame, scene) {
