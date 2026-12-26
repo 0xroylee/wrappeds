@@ -105,8 +105,8 @@ test('every control from the home page to the editor answers a mouse', async ({ 
   await page.goto('/');
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeEnabled();
   expect(await page.evaluate(() => matchMedia('(hover: hover)').matches)).toBe(true);
-  // Two languages, five cards, the pick button and the licences.
-  await expectPointer(page, 'home', 9);
+  // Two languages, six cards, the pick button and the licences.
+  await expectPointer(page, 'home', 10);
 
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
@@ -123,7 +123,7 @@ test('every control from the home page to the editor answers a mouse', async ({ 
   await pickPhotos(page, photos.slice(3), '再選照片');
   await expect(make(page)).toBeEnabled();
   await page.getByRole('button', { name: '暫停' }).click();
-  await expectPointer(page, 'editor', 14);
+  await expectPointer(page, 'editor', 15);
 
   await page.getByRole('button', { name: /張照片/ }).click();
   await page.getByRole('button', { name: '刪除第 6 張' }).click();

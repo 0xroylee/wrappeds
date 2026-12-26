@@ -11,6 +11,7 @@ const KEYS = {
   pairs: 'templatePairs',
   pile: 'templatePile',
   rollover: 'templateRollover',
+  portal: 'templatePortal',
   sticker: 'templateSticker',
 } as const satisfies Record<TemplateId, keyof Dictionary>;
 

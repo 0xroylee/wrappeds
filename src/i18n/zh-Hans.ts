@@ -26,6 +26,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   templatePairs: '双月格',
   templatePile: '照片堆',
   templateRollover: '跨年',
+  templatePortal: '时光门',
   templateSticker: '贴纸',
   stepPick: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张`,
   stepPreview: '马上看到成品',

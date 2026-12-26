@@ -39,7 +39,7 @@ const clock = (seconds: number) => `0:${String(Math.round(seconds)).padStart(2, 
 
 /** The row the cards and their heading share: wider than the column on a tablet, its own place on the wide page. */
 const CARD_ROW =
-  'tablet:w-[min(100vw,calc(var(--card)*5+88px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*5+80px)]';
+  'tablet:w-[min(100vw,calc(var(--card)*6+100px))] tablet:self-center desk:order-3 desk:mx-auto desk:w-[calc(var(--card)*6+100px)]';
 
 /**
  * Whether the page's content reaches under the sticky pick button: the marker at the content's end is then below the

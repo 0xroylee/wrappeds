@@ -132,7 +132,7 @@ for (const [width, height] of [
     await page.waitForLoadState('networkidle');
 
     const names = [...loaded.keys()].sort();
-    expect(names).toEqual(expect.arrayContaining(['/art/grass.webp', '/art/meadow-left.webp', '/art/tpl-sticker.webp', '/art/grain.webp']));
+    expect(names).toEqual(expect.arrayContaining(['/art/grass.webp', '/art/meadow-left.webp', '/art/tpl-sticker.webp', '/art/tpl-portal.webp', '/art/grain.webp']));
     expect(names.filter((name) => name.includes('desk'))).toEqual([]);
     const bytes = (await Promise.all(loaded.values())).reduce((sum, size) => sum + size, 0);
     testInfo.annotations.push({ type: 'art', description: `${(bytes / 1024).toFixed(1)} KB in ${names.length} files` });
@@ -168,7 +168,7 @@ async function atEverySize(page: Page, check: (width: number, height: number, wh
 
 const templateNames = (locale: Locale) => {
   const t = dictionaries[locale];
-  return [t.templateNest, t.templatePairs, t.templatePile, t.templateRollover, t.templateSticker];
+  return [t.templateNest, t.templatePairs, t.templatePile, t.templateRollover, t.templateSticker, t.templatePortal];
 };
 
 /** An alert's question and what follows from it, each on a line of its own. */
@@ -232,7 +232,7 @@ for (const locale of LOCALES) {
     await page.goto(LOCALE_PATH[locale]);
     await expect(page.getByRole('button', { name: t.pickFromAlbum })).toBeEnabled();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${t.headlineBefore}${YEAR}${t.headlineAfter}${t.headlineRest}`);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(`5 ${t.templatesUnit}`);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(`${templateNames(locale).length} ${t.templatesUnit}`);
     await expectIcons(page);
 
     await atEverySize(page, async (width, _height, where) => {
@@ -258,8 +258,8 @@ for (const locale of LOCALES) {
       expect.soft(layout.scrollsSideways, `${where}: the page scrolls sideways`).toBe(false);
       // On the wide page the flowers stand beside the card row, with room between them.
       if (width >= 1024) await expectFlowerGap(page, where);
-      // Above a phone's width all five fit: none is cut by the edge of the column.
-      if (width > 640) expect.soft(layout.cardsOnScreen, `${where}: template cards wholly on screen`).toBe(5);
+      // Above a phone's width all cards fit: none is cut by the edge of the column.
+      if (width > 640) expect.soft(layout.cardsOnScreen, `${where}: template cards wholly on screen`).toBe(templateNames(locale).length);
       expect.soft(layout.grassWidth, `${where}: the grass spans the page`).toBeGreaterThanOrEqual(width);
       // The large grass comes with the wide layout, not before.
       expect.soft(layout.grass, `${where}: the grass drawing`).toBe(width >= 1024 ? '/art/desk-grass.webp' : '/art/grass.webp');

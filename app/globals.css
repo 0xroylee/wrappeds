@@ -214,7 +214,7 @@ textarea:focus-visible {
   /* 24px short of the margin beside the card row, which keeps 16px clear of the cards' paper corners, nor so tall on
      a low window that they reach the stars. `%` is of the meadow, which a scrollbar narrows as it does the row. */
   .meadow .left,
-  .meadow .right { width: min(50% - var(--card) * 2.5 - 64px, max(96px, 37vh), 340px); }
+  .meadow .right { width: min(50% - var(--card) * 3 - 74px, max(96px, 37vh), 340px); }
 }
 
 /* The sheet over the finished video, the Home Screen dialog. */
@@ -320,16 +320,19 @@ textarea:focus-visible {
 @media (min-height: 701px) {
   :root { --card: 118px; }
 }
-/* A tall tablet: as large as five in a row allow. */
+/* Six cards, five gaps and the two page margins. */
+@media (min-width: 641px) and (max-width: 1023px) {
+  :root { --card: min(96px, (100vw - 100px) / 6); }
+}
 @media (min-width: 641px) and (max-width: 1023px) and (min-height: 701px) {
-  :root { --card: min(150px, (100vw - 88px) / 5); }
+  :root { --card: min(150px, (100vw - 100px) / 6); }
 }
 @media (min-width: 1024px) {
-  :root { --card: 140px; }
+  :root { --card: 113px; }
 }
 /* A low desktop window: smaller cards, so that the row stays on the first screen. */
 @media (min-width: 1024px) and (max-height: 899px) {
-  :root { --card: clamp(104px, 22vh - 40px, 140px); }
+  :root { --card: clamp(104px, 22vh - 40px, 113px); }
 }
 .template-card { width: var(--card); }
 .template-thumb {

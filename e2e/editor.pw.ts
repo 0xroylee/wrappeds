@@ -412,13 +412,13 @@ test('asks before going home from the editor', async ({ page }) => {
 });
 
 /** The templates a person can pick. A new video starts with the first. */
-const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
+const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門'];
 const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const duration = (page: Page) => page.getByTestId('duration');
 
 test('changes the duration label with the template', async ({ page }) => {
   await page.goto('/');
-  // Picture in picture grows with the photos from the eighth on; the others stay at 10 seconds.
+  // Picture in picture grows with the photos from the eighth on; the monthly grid stays at 10 seconds.
   await pickPhotos(page, await makeMany(page, 8));
   await expect(duration(page)).toHaveText('約 11 秒 · 720p');
   await choose(page, '雙月格');
@@ -489,18 +489,18 @@ test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', a
   await pickPhotos(page, files.slice(6), '加照片');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
-  expect(six).toEqual([10, 10, 10, 10, 10]);
-  expect(thirty).toEqual([20, 10, 12, 10, 10]);
+  expect(six).toEqual([10, 10, 10, 10, 10, 13]);
+  expect(thirty).toEqual([20, 10, 12, 10, 10, 13]);
   for (const value of [...six, ...thirty]) {
     expect(value).toBeGreaterThanOrEqual(10);
     expect(value).toBeLessThanOrEqual(20);
   }
 });
 
-test('shows only the five offered templates on the home cards and in the editor', async ({ page }) => {
+test('shows only the six offered templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/');
   const cards = page.getByTestId('template-card');
-  await expect(cards).toHaveCount(5);
+  await expect(cards).toHaveCount(NAMES.length);
   await expect(cards).toContainText(NAMES);
   await expect(cards.first()).toContainText(/0:\d\d/);
   await page.screenshot({ path: `artifacts/editor/${test.info().project.name}-home.png` });

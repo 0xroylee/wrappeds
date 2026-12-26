@@ -13,6 +13,7 @@ const CIRCLE: Record<TemplateId, { at: string; top: number }> = {
   pairs: { at: '50%', top: 30 },
   pile: { at: '50%', top: 30 },
   rollover: { at: '50%', top: 30 },
+  portal: { at: '50%', top: 30 },
   sticker: { at: '50%', top: 30 },
 };
 
@@ -69,6 +70,11 @@ export default function TemplateArt({
               {String(YEAR + 1).slice(-1)}
             </text>
           </>
+        )}
+        {kind === 'portal' && (
+          <text x="60" y="99" textAnchor="middle" fontSize="23" className="fill-cream font-sans font-black">
+            {YEAR}
+          </text>
         )}
         {kind === 'months' && (
           <>

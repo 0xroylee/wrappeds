@@ -295,7 +295,7 @@ test('the wide page has a button in its own place and no backdrop', async ({ pag
   }
 });
 
-const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙'];
+const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門'];
 const card = (page: Page, name: string) => page.getByRole('button', { name: `用${name}模板選照片` });
 const chosen = (page: Page) => page.getByRole('group', { name: '模板' }).locator('[aria-pressed="true"]');
 

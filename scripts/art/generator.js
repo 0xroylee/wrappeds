@@ -240,6 +240,11 @@ function mini(kind){
     s+=scene(6,22,62,46,'sea')+scene(58,14,56,42,'bloom')+scene(-4,60,54,72,'park')+scene(40,52,60,46,'sunset')+scene(72,84,52,70,'night')+scene(24,104,58,44,'cake')+scene(-6,138,60,44,'bloom')+scene(48,142,64,40,'sea');
   } else if (kind==='rollover'){
     s+=scene(0,0,W,H,'night')+`<rect width="${W}" height="${H}" fill="#17141f" opacity=".34"/>`;
+  } else if (kind==='portal'){
+    s+=scene(0,0,W,H,'sea')+'<rect width="120" height="180" fill="#17141f" opacity=".43"/>';
+    s+=tile(-7,12,52,42,0,'sunset')+tile(75,18,33,48,0,'park')+tile(39,52,24,19,0,'bloom');
+    s+=tile(-11,70,28,37,0,'night')+tile(104,82,35,26,0,'cake')+tile(17,113,28,38,0,'park');
+    s+=tile(70,120,53,42,0,'sunset')+tile(38,154,29,32,0,'bloom');
   } else if (kind==='sticker'){
     s+=scene(0,0,W,H,'park')+`<rect width="${W}" height="${H}" fill="#17141f" opacity=".14"/>`;
     s+=`<g transform="translate(60 92) rotate(-9)"><rect x="-27" y="-25" width="60" height="60" rx="3" fill="rgba(0,0,0,.3)"/><rect x="-30" y="-30" width="60" height="60" rx="3" fill="#fffdf8"/>${scene(-25,-25,50,50,'cake')}</g>`;
@@ -449,6 +454,7 @@ const PIECES = {
   'tpl-pairs': tpl('pairs'),
   'tpl-pile': tpl('pile'),
   'tpl-rollover': tpl('rollover'),
+  'tpl-portal': tpl('portal'),
   'tpl-sticker': tpl('sticker'),
   'desk-moon': { view: [1167,101,190,190], size: [190,190], draw: () => { seed(23); return moon(1262,196,36); } },
   'desk-stars': { view: [0,40,1440,360], size: [1440,360], draw: starsDesk },

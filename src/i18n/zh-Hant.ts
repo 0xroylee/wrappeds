@@ -25,6 +25,7 @@ export const zhHant = {
   templatePairs: '雙月格',
   templatePile: '照片堆',
   templateRollover: '跨年',
+  templatePortal: '時光門',
   templateSticker: '貼紙',
   stepPick: `選 ${MIN_PHOTOS}–${MAX_PHOTOS} 張`,
   stepPreview: '馬上看到成品',

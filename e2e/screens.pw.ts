@@ -78,6 +78,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
     ['照片堆', 'pile', 250],
     ['跨年', 'rollover', 100],
     ['貼紙', 'sticker', 100],
+    ['時光門', 'portal', 125],
   ] as const) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(canvas).toHaveAttribute('data-template', id);

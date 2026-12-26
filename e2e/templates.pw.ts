@@ -16,6 +16,7 @@ const TEMPLATES = [
   // A photo fills the frame all the way through; the fixtures are flat at the corners.
   { id: 'rollover', name: '跨年', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
   { id: 'sticker', name: '貼紙', frames: 300, plain: [0, 1, 2], look: [10, 150, 290] },
+  { id: 'portal', name: '時光門', frames: 400, plain: [0], look: [4, 150, 399] },
 ] as const;
 
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -80,6 +81,27 @@ for (const { id, name, frames, plain, look } of TEMPLATES) {
     }
   });
 }
+
+test('portal: cards use the whole album without showing two copies of a photo together', () => {
+  const tpl = templates.portal;
+  for (const n of [6, 12, 24, 30]) {
+    for (const cutout of [false, true]) {
+      const photos = Array.from({ length: n }, (_, i) => ({
+        id: String(i), aspect: i % 2 ? 1.5 : 0.75, caption: '', cutout: cutout && i === 0,
+      }));
+      const scene: Scene = {
+        templateId: 'portal', photos, seed: 21, title: '2026', subtitle: '', fontStack: 'sans-serif',
+        strings: { outro: '', months: [] },
+      };
+      const frames = Array.from({ length: tpl.frames(n) }, (_, f) => tpl.assetsAt(f, scene));
+      const backdrop: AssetReq[] = cutout ? [{ id: '1', tier: 'L' }, { id: '0', tier: 'C' }] : [{ id: '0', tier: 'L' }];
+      expect(frames[0]).toEqual(backdrop);
+      expect(new Set(frames.flat().map(({ id }) => id)).size).toBe(n);
+      expect(frames.findIndex((reqs) => new Set(reqs.map(({ id }) => id)).size !== reqs.length)).toBe(-1);
+      expect(frames.at(-1)!.some(({ tier }) => tier === 'S')).toBe(true);
+    }
+  }
+});
 
 test('sticker: a photo with transparent parts is a sticker as it is, in the video too', async ({ page }) => {
   await page.goto('/');
