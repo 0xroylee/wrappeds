@@ -4,7 +4,7 @@
  *
  *   bun run fonts <folder> [<folder>...]
  *
- * Run it again after changing a dictionary; `e2e/style.pw.ts` fails until the new characters are in.
+ * Run it again after changing a dictionary; `e2e/pages.pw.ts` fails until the new characters are in.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

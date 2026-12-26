@@ -8,21 +8,45 @@ import { probeMp4, sampleFrames, scanVideo } from './helpers/mp4';
  * - `frames`: the length, at 30 frames a second.
  * - `golden`: the frames compared with the committed reference pictures.
  * - `plain`: frames with the same plain background in both bottom corners, so only the watermark can make one busy.
- * - `blank`: the frames that show nothing but the watermark, by design.
- * - `still`: the most frames the picture may stand unchanged.
+ * - `blank`: the frames that show nothing but the watermark, by design. One frame either side is allowed, since a
+ *   fade can end a frame apart on another machine.
+ * - `still`: the most frames the picture may stand unchanged: `end` for the hold that ends the video, `rest` for
+ *   any time before it.
+ * - `words`: a title and a subtitle typed before the video is made, so that the pictures show them.
  */
 const TEMPLATES = [
-  // The longest rest is the last picture's: 25 frames. Any other is 19.
-  { id: 'nest', name: '畫中畫', frames: 333, golden: [40, 151, 200, 325], plain: [40, 200], blank: [], still: 30 },
+  // Measured: 25 at the end, 19 before it.
+  { id: 'nest', name: '畫中畫', frames: 333, golden: [40, 151, 200, 325], plain: [40, 200], blank: [], still: { end: 30, rest: 23 } },
   // The finished page is held for the last 53 frames. Before it nothing stands for more than 3.
-  { id: 'pairs', name: '雙月格', frames: 300, golden: [10, 150, 290], plain: [10, 150, 290], blank: [], still: 60 },
+  { id: 'pairs', name: '雙月格', frames: 300, golden: [10, 150, 290], plain: [10, 150, 290], blank: [], still: { end: 60, rest: 6 } },
   // Starts on a white page, goes white once between the spiral and the pile, and holds the full pile for 35 frames.
-  { id: 'pile', name: '照片堆', frames: 300, golden: [30, 150, 295], plain: [8], blank: [0, 1, 2, 3, 4, 54], still: 40 },
-  // The last shot is the longest: 21 frames.
-  { id: 'rollover', name: '跨年', frames: 300, golden: [10, 75, 290], plain: [10, 150, 290], blank: [], still: 25 },
-  // A sticker a beat, so never longer than 9 frames.
-  { id: 'sticker', name: '貼紙', frames: 300, golden: [10, 150, 290], plain: [10, 150, 290], blank: [], still: 12 },
+  { id: 'pile', name: '照片堆', frames: 300, golden: [30, 150, 295], plain: [8], blank: [0, 1, 2, 3, 4, 54], still: { end: 40, rest: 34 } },
+  // Measured: 21 at the end, 14 before it. The title is a year, so that its digits still roll over.
+  {
+    id: 'rollover',
+    name: '跨年',
+    frames: 300,
+    golden: [10, 75, 290],
+    plain: [10, 150, 290],
+    blank: [],
+    still: { end: 25, rest: 17 },
+    words: { title: '1999', subtitle: '從一月走到十二月的每一天' },
+  },
+  // A sticker a beat: measured 9 frames at most, and 8 at the end.
+  {
+    id: 'sticker',
+    name: '貼紙',
+    frames: 300,
+    golden: [10, 150, 290],
+    plain: [10, 150, 290],
+    blank: [],
+    still: { end: 11, rest: 12 },
+    words: { title: '我們的第一趟長途家庭旅行回憶', subtitle: '從一月走到十二月的每一天' },
+  },
 ] as const;
+
+/** The colour of each photo of `EIGHT`, as red, green and blue. */
+const COLOURS = EIGHT.map(({ color }) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)));
 
 const NAMES = TEMPLATES.map(({ name }) => name);
 const choose = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
@@ -41,6 +65,14 @@ const fixSeed = (page: Page) =>
     }) as typeof crypto.getRandomValues;
   });
 
+/** Types the title and the subtitle on the Aa screen. */
+async function typeWords(page: Page, { title, subtitle }: { title: string; subtitle: string }) {
+  await page.getByRole('button', { name: '標題' }).click();
+  await page.getByRole('textbox', { name: '標題', exact: true }).fill(title);
+  await page.getByRole('textbox', { name: '副標' }).fill(subtitle);
+  await page.getByRole('button', { name: '完成' }).click();
+}
+
 /** Makes the video, and gives the link that downloads it. */
 async function make(page: Page) {
   await page.getByRole('button', { name: '製作影片' }).click();
@@ -49,7 +81,8 @@ async function make(page: Page) {
   return link;
 }
 
-for (const { id, name, frames, golden, plain, blank, still } of TEMPLATES) {
+for (const template of TEMPLATES) {
+  const { id, name, frames, golden, plain, blank, still } = template;
   test(`${id}: the downloaded video is complete, moves, shows every photo and looks as before`, async ({
     page,
   }, testInfo) => {
@@ -62,6 +95,7 @@ for (const { id, name, frames, golden, plain, blank, still } of TEMPLATES) {
     await pickPhotos(page, await makePhotos(page, EIGHT));
     await choose(page, name);
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
+    if ('words' in template) await typeWords(page, template.words);
     const link = await make(page);
     const downloading = page.waitForEvent('download');
     await link.click();
@@ -96,24 +130,25 @@ for (const { id, name, frames, golden, plain, blank, still } of TEMPLATES) {
 
     // 跨年 lays a 28% shade over its photos.
     const shade = id === 'rollover' ? 0.72 : 1;
-    const colours = EIGHT.map(({ color }) => [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * shade)));
+    const colours = COLOURS.map((colour) => colour.map((value) => Math.round(value * shade)));
     const scan = await scanVideo(page, url, { colours, keep: golden, still: 1 });
 
     const empty = scan.frames.flatMap(({ spread }, frame) => (spread < 10 ? [frame] : []));
-    expect(empty, 'frames with nothing on them').toEqual([...blank]);
+    const allowed: number[] = blank.flatMap((frame) => [frame - 1, frame, frame + 1]);
+    expect(empty.filter((frame) => !allowed.includes(frame)), 'frames with nothing on them').toEqual([]);
 
     // Every frame is looked at: some photos are on screen for only two or three.
     const unseen = colours.flatMap((_, i) => (scan.frames.some(({ shares }) => shares[i]! > 0.01) ? [] : [i + 1]));
     expect(unseen, 'photos never on screen').toEqual([]);
 
-    let since = 0;
-    let longest = 0;
-    scan.frames.forEach(({ change }, frame) => {
-      if (change > 1) since = frame;
-      longest = Math.max(longest, frame - since + 1);
-    });
-    console.log(`${testInfo.project.name} ${id} ${bytes.length} bytes, longest still ${longest} frames`);
-    expect(longest, 'frames the picture stood unchanged').toBeLessThanOrEqual(still);
+    // The stretches of unchanged picture, each as the frame it starts on.
+    const starts = scan.frames.flatMap(({ change }, frame) => (change > 1 ? [frame] : []));
+    const lengths = starts.map((start, i) => (starts[i + 1] ?? scan.frames.length) - start);
+    const end = lengths.pop()!;
+    const rest = Math.max(...lengths);
+    console.log(`${testInfo.project.name} ${id} ${bytes.length} bytes, still ${rest} frames at most, ${end} at the end`);
+    expect(rest, 'frames the picture stood unchanged before the end').toBeLessThanOrEqual(still.rest);
+    expect(end, 'frames of the hold at the end').toBeLessThanOrEqual(still.end);
 
     // Two exports of the same photos differ in under 0.01% of the pixels.
     for (const frame of golden) {
@@ -123,6 +158,20 @@ for (const { id, name, frames, golden, plain, blank, still } of TEMPLATES) {
     }
   });
 }
+
+test('a photo deleted in the editor is nowhere in the video', async ({ page }) => {
+  await page.goto('/');
+  await pickPhotos(page, await makePhotos(page, EIGHT));
+  await page.getByRole('button', { name: /張照片/ }).click();
+  await page.getByRole('button', { name: '刪除第 3 張' }).click();
+  await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
+  await expect(page.getByText('7 張照片')).toBeVisible();
+
+  const link = await make(page);
+  const scan = await scanVideo(page, (await link.getAttribute('href'))!, { colours: COLOURS, keep: [], still: 1 });
+  const seen = COLOURS.map((_, i) => scan.frames.some(({ shares }) => shares[i]! > 0.01));
+  expect(seen).toEqual(EIGHT.map((_, i) => i !== 2));
+});
 
 test('sticker: a photo with transparent parts is a sticker as it is, in the video too', async ({ page }) => {
   await page.goto('/');

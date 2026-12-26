@@ -14,7 +14,8 @@ export async function openEncoder(
   const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high'), onEncodedPacket: onPacket });
   output.addVideoTrack(source, { frameRate: FPS });
   await output.start();
-  // A private field of the pinned version, read by `cancel`; `export.pw.ts` checks it.
+  // A private field of the pinned version, read by `cancel`. No test notices if it is renamed: after upgrading
+  // Mediabunny, check that it is still there.
   const internals = source as unknown as { _encoder?: { encoder?: VideoEncoder | null } };
   if (!internals._encoder && !warned) {
     warned = true;

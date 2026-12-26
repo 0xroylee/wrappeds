@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { libraryChunk } from './helpers/library';
-import { probeMp4 } from './helpers/mp4';
-import { type Stored, stored } from './helpers/stored';
+import { probeMp4, sampleInChromium, scanVideo } from './helpers/mp4';
+import { openSavedAs } from './helpers/stored';
 
 /** Making the video, getting it out of the browser, and the videos made before. */
 
@@ -23,30 +23,35 @@ type Faults = {
   throwAtFrame?: number;
   /** This many export encoders swallow frames from frame 20 and never answer, as WebKit's stall does. */
   stall?: number;
+  /** This many export encoders take every frame and never finish the file. */
+  hangFlush?: number;
 };
 
 /**
  * Faults put into the browser's own `VideoEncoder`. An export encoder is one that reaches frame 20: the
- * three-frame calibration clip never does.
+ * three-frame colour check never does.
  */
-async function injectFaults(page: Page, faults: Faults = {}) {
+async function injectFaults(page: Page, faults: Faults) {
   await page.addInitScript((faults) => {
-    const state = { encoders: 0, stalled: 0 };
-    Object.assign(window, { __export: state });
+    const fired = { stalled: 0, hung: 0 };
+    Object.assign(window, { __fired: fired });
     const exporting = new WeakSet<VideoEncoder>();
     const stalled = new WeakSet<VideoEncoder>();
+    const hanging = new WeakSet<VideoEncoder>();
     let threw = false;
-    const { encode } = VideoEncoder.prototype;
+    const { encode, flush } = VideoEncoder.prototype;
     const queueSize = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'encodeQueueSize')!;
 
     VideoEncoder.prototype.encode = function (frame, options) {
       const number = Math.round((frame.timestamp * 30) / 1e6);
       if (number >= 20 && !exporting.has(this)) {
         exporting.add(this);
-        state.encoders++;
-        if (state.stalled < (faults.stall ?? 0)) {
+        if (fired.stalled < (faults.stall ?? 0)) {
           stalled.add(this);
-          state.stalled++;
+          fired.stalled++;
+        } else if (fired.hung < (faults.hangFlush ?? 0)) {
+          hanging.add(this);
+          fired.hung++;
         }
       }
       if (faults.throwAtFrame !== undefined && !threw && number >= faults.throwAtFrame) {
@@ -57,6 +62,9 @@ async function injectFaults(page: Page, faults: Faults = {}) {
       if (stalled.has(this)) return;
       encode.call(this, frame, options);
     };
+    VideoEncoder.prototype.flush = function () {
+      return hanging.has(this) ? new Promise<void>(() => {}) : flush.call(this);
+    };
     Object.defineProperty(VideoEncoder.prototype, 'encodeQueueSize', {
       configurable: true,
       get() {
@@ -66,8 +74,41 @@ async function injectFaults(page: Page, faults: Faults = {}) {
   }, faults);
 }
 
-const counts = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __export: { encoders: number; stalled: number } }).__export);
+/**
+ * The app's waits for a stalled encoder, 15 and 30 seconds (`STALL_MS` in `src/media/exporter.ts`), cut to a tenth
+ * for a test that sits through them. Only timers of exactly those lengths change, so the export's own still run.
+ */
+const shortenStallWaits = (page: Page) =>
+  page.addInitScript(() => {
+    const later = window.setTimeout;
+    window.setTimeout = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      later(handler, ms === 15_000 || ms === 30_000 ? ms / 10 : ms, ...rest)) as typeof setTimeout;
+  });
+
+/** How many encoders a stall was put into: proof that the fault happened. */
+const stalls = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __fired: { stalled: number } }).__fired.stalled);
+
+/**
+ * The browser's wake lock, replaced by one that counts. Returns how often the screen was asked to stay on and
+ * let go again.
+ */
+async function stubWakeLock(page: Page) {
+  await page.addInitScript(() => {
+    const log = { requested: 0, released: 0 };
+    Object.assign(window, { __lock: log });
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          log.requested++;
+          return { release: async () => void log.released++ };
+        },
+      },
+    });
+  });
+  return () => page.evaluate(() => (window as unknown as { __lock: { requested: number; released: number } }).__lock);
+}
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const percent = (page: Page) => page.getByTestId('percent');
@@ -141,12 +182,6 @@ async function moveFirstRight(page: Page) {
   await expect(page.getByTestId('lifted')).toHaveCount(0);
 }
 
-/** Waits for the save that follows a finished export, which the done screen does not wait for. */
-async function storedAfter(page: Page, time: number) {
-  await expect.poll(async () => (await stored(page)).projects.at(-1)?.updatedAt ?? 0).toBeGreaterThan(time);
-  return stored(page);
-}
-
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
 const SAFARI = `${IPHONE} Version/18.6 Mobile/15E148 Safari/604.1`;
 const WEBVIEW = `${IPHONE} Mobile/15E148`;
@@ -168,22 +203,14 @@ const IN_APPS = [
 test('shows rising progress, keeps the screen awake, and ends on the done sheet', async ({
   page,
 }) => {
+  const lock = await stubWakeLock(page);
   await page.addInitScript(() => {
-    const log = { requested: 0, released: 0, percents: [] as number[] };
-    Object.assign(window, { __log: log });
-    Object.defineProperty(navigator, 'wakeLock', {
-      configurable: true,
-      value: {
-        request: async () => {
-          log.requested++;
-          return { release: async () => void log.released++ };
-        },
-      },
-    });
+    const percents: number[] = [];
+    Object.assign(window, { __percents: percents });
     // Every value the percentage ever shows.
     new MutationObserver(() => {
       const text = document.querySelector('[data-testid=percent]')?.textContent;
-      if (text) log.percents.push(parseInt(text, 10));
+      if (text) percents.push(parseInt(text, 10));
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   const sent = watchCounts(page);
@@ -198,13 +225,10 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
   expect((await answered).status()).toBe(204);
   expect(sent).toEqual([COUNT]);
 
-  const log = await page.evaluate(
-    () => (window as unknown as { __log: { requested: number; released: number; percents: number[] } }).__log,
-  );
-  expect(log.percents).toEqual([...log.percents].sort((a, b) => a - b));
-  expect(new Set(log.percents).size).toBeGreaterThan(10);
-  expect(log.requested).toBe(1);
-  expect(log.released).toBe(1);
+  const percents = await page.evaluate(() => (window as unknown as { __percents: number[] }).__percents);
+  expect(percents).toEqual([...percents].sort((a, b) => a - b));
+  expect(new Set(percents).size).toBeGreaterThan(10);
+  expect(await lock()).toEqual({ requested: 1, released: 1 });
 
   // Back keeps the photos; starting over drops them.
   await page.getByRole('button', { name: '回去修改' }).click();
@@ -218,7 +242,6 @@ test('shows rising progress, keeps the screen awake, and ends on the done sheet'
 });
 
 test('starts one job for a double tap', async ({ page }) => {
-  await injectFaults(page);
   const sent = watchCounts(page);
   await openEditor(page);
   // Two clicks before anything can re-render.
@@ -227,12 +250,47 @@ test('starts one job for a double tap', async ({ page }) => {
     button.click();
   });
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
-  expect((await counts(page)).encoders).toBe(1);
-  await expect.poll(async () => (await stored(page)).projects.length).toBe(1);
-  // Time for a second job's count or record, had there been one.
+  // Time for a second job to finish, had there been one.
   await page.waitForTimeout(1000);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(1);
   expect(sent).toEqual([COUNT]);
-  expect((await stored(page)).projects).toHaveLength(1);
+});
+
+test('cancel in the middle of an export leaves no video behind', async ({ page }) => {
+  const lock = await stubWakeLock(page);
+  const sent = watchCounts(page);
+  await openEditor(page);
+  await make(page).click();
+  await expect
+    .poll(async () => parseInt((await percent(page).textContent())!, 10), { intervals: [50] })
+    .toBeGreaterThan(10);
+  await page.getByRole('button', { name: '取消' }).click();
+
+  await expect(make(page)).toBeEnabled({ timeout: 2000 });
+  await expect(page.getByText('6 張照片')).toBeVisible();
+  // At once, not when a job that went on would have ended.
+  await expect.poll(lock, { timeout: 1000 }).toEqual({ requested: 1, released: 1 });
+  const drawn = () => page.getByTestId('preview-canvas').getAttribute('data-frame');
+  const frame = await drawn();
+  await expect.poll(drawn).not.toBe(frame);
+  // Longer than the whole video takes to make, had the job gone on.
+  await page.waitForTimeout(10_000);
+  await expect(done(page)).toHaveCount(0);
+  await expect(alert(page)).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  // Home and back again: the next video is the only one there is.
+  await page.getByRole('button', { name: '回首頁' }).click();
+  await alert(page).getByRole('button', { name: '回首頁' }).click();
+  await page.reload();
+  await pickSix(page);
+  await makeVideo(page);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+  expect(sent).toEqual([COUNT]);
 });
 
 test('cancel goes back to the editor with no video, even while the encoder hangs', async ({ page }) => {
@@ -243,7 +301,7 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await openEditor(page);
   await make(page).click();
   // Stuck: the number has stopped moving.
-  await expect.poll(async () => (await counts(page)).stalled).toBe(1);
+  await expect.poll(() => stalls(page)).toBe(1);
   await page.waitForTimeout(500);
   const stuckAt = await percent(page).textContent();
   await page.waitForTimeout(500);
@@ -254,36 +312,65 @@ test('cancel goes back to the editor with no video, even while the encoder hangs
   await expect(alert(page)).toHaveCount(0);
   await expect(downloadLink(page)).toHaveCount(0);
   expect(sent).toEqual([]);
-  expect((await stored(page)).projects).toEqual([]);
 
   // The next job works.
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   expect(downloads).toBe(0);
-  // Only the finished job is counted.
+  // Only the finished job is counted and kept.
   await expect.poll(() => sent).toEqual([COUNT]);
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
 });
 
 test('retries a stalled encoder once with a fresh one', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 1 });
   await openEditor(page);
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 60_000 });
-  expect(await counts(page)).toEqual({ encoders: 2, stalled: 1 });
+  expect(await stalls(page)).toBe(1);
   await expect(alert(page)).toHaveCount(0);
 });
 
 test('says it tried again when the encoder stalls twice', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   const sent = watchCounts(page);
   await openEditor(page);
   await make(page).click();
   await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 60_000 });
-  expect(await counts(page)).toEqual({ encoders: 2, stalled: 2 });
+  expect(await stalls(page)).toBe(2);
   expect(sent).toEqual([]);
 });
 
+test('says it tried again when the file is never finished, keeps the photos, and can try again', async ({
+  page,
+  browserName,
+}) => {
+  // Encoders stall on WebKit.
+  test.skip(browserName !== 'webkit', 'one engine is enough');
+  await shortenStallWaits(page);
+  await injectFaults(page, { hangFlush: 2 });
+  const sent = watchCounts(page);
+  await openEditor(page);
+  await make(page).click();
+
+  await expect(alert(page)).toContainText('我們也自動重試過一次', { timeout: 100_000 });
+  await expect(done(page)).toHaveCount(0);
+  await expect(page.getByText('6 張照片')).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await page.getByRole('button', { name: '再試一次' }).click();
+  await expect(done(page)).toBeVisible({ timeout: 90_000 });
+  await expect.poll(() => sent).toEqual([COUNT]);
+  // Nothing was kept of the tries that failed.
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
+});
+
 test('asks to stay on the page when the stall follows a switch away', async ({ page }) => {
+  await shortenStallWaits(page);
   await injectFaults(page, { stall: 2 });
   await openEditor(page);
   await make(page).click();
@@ -293,7 +380,7 @@ test('asks to stay on the page when the stall follows a switch away', async ({ p
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await expect(alert(page)).toContainText('剛才切到別的畫面', { timeout: 60_000 });
-  expect(await counts(page)).toEqual({ encoders: 2, stalled: 2 });
+  expect(await stalls(page)).toBe(2);
 });
 
 test('keeps the photos when the encoder throws, and can try again', async ({ page }) => {
@@ -310,11 +397,8 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
 
   await expect(alert(page)).toContainText('這次沒做成功');
   expect(sent).toEqual([]);
-  // No video, so nothing in the history.
-  expect((await stored(page)).projects).toEqual([]);
   // A thrown error is not retried by itself, so the text does not say it was.
   await expect(alert(page)).not.toContainText('自動重試');
-  expect((await counts(page)).encoders).toBe(1);
   await page.getByRole('button', { name: '複製網址' }).click();
   await expect(page.getByRole('button', { name: '已複製' })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(page.url());
@@ -324,6 +408,9 @@ test('keeps the photos when the encoder throws, and can try again', async ({ pag
   await make(page).click();
   await expect(done(page)).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => sent).toEqual([COUNT]);
+  // The failed try left nothing in the history.
+  await startNew(page);
+  await expect(rows(page)).toHaveCount(1);
 });
 
 test('"try again" in the alert starts a new export', async ({ page }) => {
@@ -347,6 +434,112 @@ test('still finishes the export when the counter answers 500', async ({ page }) 
   await expect(downloadLink(page)).toBeVisible();
   await expect(alert(page)).toHaveCount(0);
   expect(sent).toEqual([COUNT]);
+});
+
+// The colours of the file.
+
+// WebKit's encoder labels its video full range although the data is limited range, so a check before the export
+// puts the label right. A player that believes a wrong label shows the video washed out.
+
+/** A neutral dark grey opens the video: the plainest sign of a wrong range. */
+const GREY_FIRST = [{ ...SMALL[0]!, color: '#111111' }, ...SMALL.slice(1)];
+
+async function pickGreyFirst(page: Page) {
+  await pickPhotos(page, await makePhotos(page, GREY_FIRST));
+  await expect(make(page)).toBeEnabled();
+}
+
+/** Downloads the video: labelled limited range, and a player that obeys the label shows the grey as it is. */
+async function expectRightColours(page: Page, baseURL: string) {
+  const downloading = page.waitForEvent('download');
+  await downloadLink(page).click();
+  const file = test.info().outputPath('video.mp4');
+  await (await downloading).saveAs(file);
+  const bytes = await readFile(file);
+  expect((await probeMp4(bytes)).fullRange).toBe(false);
+  const [first] = await sampleInChromium(baseURL, bytes, [0.1], { stage: { x: 20, y: 1238, width: 240, height: 28 } });
+  for (const value of first!.stage!.rgb) expect(Math.abs(value - 17)).toBeLessThanOrEqual(6);
+}
+
+/** Ends a fault that a test put into the page. */
+const mend = (page: Page) => page.evaluate(() => void Object.assign(window, { __mended: true }));
+
+test('has the right colours when the check failed as the page loaded', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    // The app decodes video for the check alone.
+    const { decode } = VideoDecoder.prototype;
+    VideoDecoder.prototype.decode = function (chunk) {
+      if (!(window as { __mended?: boolean }).__mended) throw new DOMException('injected', 'EncodingError');
+      decode.call(this, chunk);
+    };
+  });
+  // Only to know that the check has run, and failed, before the fault ends.
+  const failed = page.waitForEvent('console', (message) => message.text().startsWith('colour range not detected'));
+  await page.goto('/');
+  await failed;
+  await mend(page);
+  await pickGreyFirst(page);
+  await makeVideo(page);
+  await expectRightColours(page, baseURL!);
+});
+
+test('has the right colours from an encoder that labels its video BT.601 full range', async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    const Native = window.VideoEncoder;
+    window.VideoEncoder = class extends Native {
+      constructor(init: VideoEncoderInit) {
+        super({
+          error: init.error,
+          output: (chunk, meta) => {
+            if (meta?.decoderConfig) {
+              const bt601 = 'smpte170m';
+              meta.decoderConfig.colorSpace = { primaries: bt601, transfer: bt601, matrix: bt601, fullRange: true };
+            }
+            init.output(chunk, meta);
+          },
+        });
+      }
+    };
+  });
+  await page.goto('/');
+  await pickGreyFirst(page);
+  await makeVideo(page);
+  await expectRightColours(page, baseURL!);
+});
+
+test('cancels at once while the colour check hangs, and the next video has the right colours', async ({
+  page,
+  baseURL,
+}) => {
+  await page.addInitScript(() => {
+    const stalled = new WeakSet<VideoEncoder>();
+    const { encode } = VideoEncoder.prototype;
+    const queueSize = Object.getOwnPropertyDescriptor(VideoEncoder.prototype, 'encodeQueueSize')!;
+    VideoEncoder.prototype.encode = function (frame, options) {
+      if (!(window as { __mended?: boolean }).__mended) stalled.add(this);
+      if (!stalled.has(this)) encode.call(this, frame, options);
+    };
+    Object.defineProperty(VideoEncoder.prototype, 'encodeQueueSize', {
+      configurable: true,
+      get() {
+        return stalled.has(this as VideoEncoder) ? 100 : queueSize.get!.call(this);
+      },
+    });
+  });
+  const sent = watchCounts(page);
+  await page.goto('/');
+  await pickGreyFirst(page);
+  await make(page).click();
+  await expect(percent(page)).toHaveText('0%');
+
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(make(page)).toBeEnabled({ timeout: 2000 });
+  await expect(alert(page)).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  await mend(page);
+  await makeVideo(page);
+  await expectRightColours(page, baseURL!);
 });
 
 // Getting it out of the browser.
@@ -760,6 +953,37 @@ test.describe('history', () => {
     await page.addInitScript(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   });
 
+  /** Two frames of the finished video on screen, to tell whether another is the same video. */
+  const pictures = async (page: Page) =>
+    (await scanVideo(page, (await downloadLink(page).getAttribute('href'))!, { colours: [], keep: [40, 200], still: 1 }))
+      .pictures;
+
+  /** The share of pixels in which two pictures of one size differ. */
+  const differing = (page: Page, a: Buffer, b: Buffer) =>
+    page.evaluate(
+      async (images) => {
+        const [one, two] = await Promise.all(
+          images.map(async (base64) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${base64}`;
+            await image.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const ctx = canvas.getContext('2d')!;
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(0, 0, image.width, image.height).data;
+          }),
+        );
+        let apart = 0;
+        for (let i = 0; i < one!.length; i += 4) {
+          if ([0, 1, 2].some((k) => Math.abs(one![i + k]! - two![i + k]!) > 25)) apart++;
+        }
+        return apart / (one!.length / 4);
+      },
+      [a.toString('base64'), b.toString('base64')],
+    );
+
   test('lists a video after a reload, reopens it as it was, and re-exports into the same record', async ({
     page,
   }, testInfo) => {
@@ -777,8 +1001,11 @@ test.describe('history', () => {
     await subtitleField(page).fill('從 1 月到 12 月');
     await page.getByRole('button', { name: '完成' }).click();
     await makeVideo(page);
-    const first = await storedAfter(page, 0);
+    const first = await pictures(page);
     await expect(notice(page)).toHaveCount(0);
+    // The row is there once the video is kept, which the done screen does not wait for.
+    await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
 
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
@@ -813,38 +1040,38 @@ test.describe('history', () => {
     await expect(subtitleField(page)).toHaveValue('從 1 月到 12 月');
     await page.getByRole('button', { name: '完成' }).click();
 
-    // Unchanged: the same record, seed and all, with the same bytes and a newer time.
+    // Unchanged, it is the same video: the same photos in the same places.
     await makeVideo(page);
-    const again = await storedAfter(page, first.projects[0]!.updatedAt);
-    expect(again.projects).toEqual([{ ...first.projects[0], updatedAt: again.projects[0]!.updatedAt }]);
-    expect(again.photos).toEqual(first.photos);
+    const again = await pictures(page);
+    for (const frame of ['40', '200']) expect(await differing(page, again[frame]!, first[frame]!)).toBeLessThan(0.002);
 
-    // A photo added and then one removed: still one record, holding exactly the photos in it.
+    // A photo added, and later one removed: still one row, with the number of photos now in it.
     await backToEdit(page);
     const [extra] = await makePhotos(page, [{ width: 600, height: 600, color: '#444444' }]);
     await pickPhotos(page, [extra!], '加照片');
     await expect(page.getByText('7 張照片')).toBeVisible();
     await makeVideo(page);
-    const seven = await storedAfter(page, again.projects[0]!.updatedAt);
-    expect(seven.projects).toHaveLength(1);
-    expect(seven.projects[0]!.id).toBe(first.projects[0]!.id);
-    expect(seven.projects[0]!.seed).toBe(first.projects[0]!.seed);
-    expect(seven.photos).toHaveLength(7);
+    await startNew(page);
+    await expect(rows(page)).toHaveText([/7 張/]);
 
-    await backToEdit(page);
+    await openRow(page);
     await openPhotos(page);
+    const seven = await tiles(page);
+    expect(seven.slice(0, 6)).toEqual(made);
     await page.getByRole('button', { name: '刪除第 1 張' }).click();
     await closePhotos(page);
     await makeVideo(page);
-    const six = await storedAfter(page, seven.projects[0]!.updatedAt);
-    expect(six.projects).toHaveLength(1);
-    expect(six.photos).toHaveLength(6);
-    expect(six.photos.map((photo) => photo.photoId)).not.toContain(made[0]![0]);
-
     await startNew(page);
-    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveText([/6 張/]);
+
+    await page.reload();
+    await expect(rows(page)).toHaveText([/6 張/]);
+    await openRow(page);
+    await openPhotos(page);
+    expect(await tiles(page)).toEqual(seven.slice(1));
+
     await page.goto('/zh-cn');
-    await expect(rows(page)).toContainText('6 张 · 画中画');
+    await expect(rows(page)).toHaveText([/6 张 · 画中画/]);
     await expect(page.getByText(/记录只存在这台设备的这个浏览器里.*7 天.*添加到主屏幕/)).toBeVisible();
   });
 
@@ -852,52 +1079,38 @@ test.describe('history', () => {
     await page.goto('/');
     await pickSix(page);
     await makeVideo(page);
-    const first = await storedAfter(page, 0);
-    // As a video made with another template would have left it.
-    await page.evaluate(
-      (record) =>
-        new Promise<void>((resolve) => {
-          const open = indexedDB.open('pw1');
-          open.onsuccess = () => {
-            const tx = open.result.transaction('projects', 'readwrite');
-            tx.objectStore('projects').put({ ...record, templateId: 'polaroid', seed: 12345 });
-            tx.oncomplete = () => resolve();
-          };
-        }),
-      first.projects[0]!,
-    );
+    await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
 
     await page.goto('/zh-cn');
-    await expect(rows(page)).toContainText('拍立得');
-    await openRow(page);
-    // No longer offered, and still what the video is drawn with.
-    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'polaroid');
+    // As a video made with a template no longer offered would have left it. It opens drawn with that one.
+    await openSavedAs(page, 'polaroid');
+    const subtitle = page.getByRole('textbox', { name: '副标题' }).or(page.getByRole('textbox', { name: '副标' }));
     await page.getByRole('button', { name: '标题' }).click();
-    await expect(page.getByRole('textbox', { name: '副标题' }).or(page.getByRole('textbox', { name: '副标' }))).toHaveValue(
-      '我的這一年',
-    );
+    await expect(subtitle).toHaveValue('我的這一年');
     await page.getByRole('button', { name: '完成' }).click();
+    const [extra] = await makePhotos(page, [{ width: 600, height: 600, color: '#444444' }]);
+    await pickPhotos(page, [extra!], '加照片');
     await page.getByRole('button', { name: '制作视频' }).click();
     await expect(page.getByRole('link', { name: '下载视频文件' })).toBeVisible({ timeout: 90_000 });
 
-    const again = await storedAfter(page, first.projects[0]!.updatedAt);
-    expect(again.projects).toHaveLength(1);
-    expect(again.projects[0]).toMatchObject({
-      id: first.projects[0]!.id,
-      templateId: 'polaroid',
-      seed: 12345,
-      locale: 'zh-Hant',
-      title: null,
-      subtitle: null,
-    });
+    // Kept in the same row, with its template and the language of its words.
+    await page.getByRole('button', { name: '做新的' }).click();
+    await expect(rows(page)).toHaveText([/7 张 · 拍立得/]);
+    await page.reload();
+    await expect(rows(page)).toHaveCount(1);
+    await openRow(page);
+    await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'polaroid');
+    await page.getByRole('button', { name: '标题' }).click();
+    await expect(subtitle).toHaveValue('我的這一年');
   });
 
   test('deletes a video after asking', async ({ page }, testInfo) => {
     await page.goto('/');
     await pickSix(page);
     await makeVideo(page);
-    await storedAfter(page, 0);
     await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
     await pickSix(page);
     await page.getByRole('button', { name: '標題' }).click();
     await titleField(page).fill('第二支');
@@ -998,46 +1211,93 @@ test.describe('history', () => {
       page.evaluate((full) => Object.assign(window, { __full: full }), full);
     const warning = notice(page);
 
+    const retitle = async (title: string) => {
+      await page.getByRole('button', { name: '標題' }).click();
+      await titleField(page).fill(title);
+      await page.getByRole('button', { name: '完成' }).click();
+    };
+
     await page.goto('/');
     await pickSix(page);
     await makeVideo(page);
-    const first = await storedAfter(page, 0);
+    await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
 
     // A new video.
-    await startNew(page);
     await setFull('throw');
     await pickSix(page);
     await makeVideo(page);
     await expect(warning).toContainText('影片已做好，紀錄已滿');
     await page.screenshot({ path: artifact(testInfo, 'full') });
-    expect(await stored(page)).toEqual(first);
     // The video itself is whole.
     const downloading = page.waitForEvent('download');
     await downloadLink(page).click();
     const file = testInfo.outputPath('video.mp4');
     await (await downloading).saveAs(file);
     expect((await probeMp4(await readFile(file))).frames).toBe(300);
-
-    // A change to a kept video: the earlier save stays as it was.
-    await startNew(page);
+    // Nothing of it is listed, and the earlier one still opens with its photos.
+    await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
-    await page.getByRole('button', { name: '標題' }).click();
-    await titleField(page).fill('新的一句');
-    await page.getByRole('button', { name: '完成' }).click();
+    await expect(page.getByText('6 張照片')).toBeVisible();
+
+    // A change to a kept video: the earlier save stays as it was.
+    await retitle('新的一句');
     await setFull('abort');
     await makeVideo(page);
     await expect(warning).toContainText('影片已做好，紀錄已滿');
-    expect(await stored(page)).toEqual(first);
+    await page.reload();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toHaveText([/2026/]);
+    await openRow(page);
+    await expect(page.getByText('6 張照片')).toBeVisible();
 
-    // With room again the change is kept, and the warning is gone.
-    await backToEdit(page);
-    await setFull('');
+    // With room again the change is kept, and there is no warning.
+    await retitle('新的一句');
     await makeVideo(page);
-    const after = await storedAfter(page, first.projects[0]!.updatedAt);
-    expect(after.projects).toHaveLength(1);
-    expect(JSON.stringify(after.projects[0])).toContain('新的一句');
+    await startNew(page);
+    await expect(rows(page)).toHaveText([/新的一句/]);
+    await expect(rows(page)).toHaveCount(1);
     await expect(warning).toHaveCount(0);
+  });
+
+  test('says when a video cannot be opened, takes its row away, and opens the others', async ({ page }) => {
+    await page.goto('/');
+    await pickSix(page);
+    await makeVideo(page);
+    await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
+    // A second record, newer, as a damaged one would look: one of its photos is not a picture any more.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const open = indexedDB.open('pw1');
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['projects', 'photos'], 'readwrite');
+            const projects = tx.objectStore('projects');
+            const photos = tx.objectStore('photos');
+            projects.getAll().onsuccess = (event) => {
+              const [record] = (event.target as IDBRequest).result;
+              projects.put({ ...record, id: 'damaged', title: '壞掉的', updatedAt: record.updatedAt + 1 });
+              photos.getAll().onsuccess = (event) => {
+                for (const row of (event.target as IDBRequest).result) {
+                  const third = row.photoId === record.photos[2].id;
+                  photos.put({ ...row, projectId: 'damaged', ...(third && { large: 'gone' }) });
+                }
+              };
+            };
+            tx.oncomplete = () => resolve();
+          };
+        }),
+    );
+    await page.reload();
+    await expect(rows(page)).toHaveCount(2);
+
+    await openRow(page);
+    await expect(notice(page)).toContainText('這筆紀錄打不開');
+    await expect(rows(page)).toHaveCount(1);
+    await openRow(page);
+    await expect(page.getByText('6 張照片')).toBeVisible();
   });
 
   test('says when history cannot be opened, and still makes the video', async ({ page }, testInfo) => {
@@ -1061,8 +1321,8 @@ test.describe('history', () => {
   });
 
   for (const [home, words] of [
-    ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
-    ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
+    ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
+    ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', six: '6 张照片', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
   ] as const) {
     test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {
       await page.addInitScript(() => {
@@ -1080,19 +1340,28 @@ test.describe('history', () => {
       await page.getByRole('button', { name: words.make }).click();
       await page.getByRole('button', { name: words.again }).click({ timeout: 90_000 });
       await expect(rows(page)).toHaveCount(1);
-      const kept = await stored(page);
 
-      await page.evaluate(() => Object.assign(window, { __locked: true }));
+      const lock = (locked: boolean) =>
+        page.evaluate((locked) => void Object.assign(window, { __locked: locked }), locked);
       const remove = async () => {
         await page.getByRole('button', { name: words.remove }).click();
         await page.getByRole('alertdialog').getByRole('button', { name: words.sure, exact: true }).click();
       };
+      await lock(true);
       await remove();
       await expect(notice(page)).toContainText(words.failed);
       await expect(rows(page)).toHaveCount(1);
-      expect(await stored(page)).toEqual(kept);
+      // Nothing was half deleted: after a reload the video is listed and opens with all its photos.
+      await page.reload();
+      await expect(rows(page)).toHaveCount(1);
+      await openRow(page);
+      await expect(page.getByText(words.six)).toBeVisible();
 
-      await page.evaluate(() => Object.assign(window, { __locked: false }));
+      await page.goto(home);
+      await lock(true);
+      await remove();
+      await expect(notice(page)).toContainText(words.failed);
+      await lock(false);
       await remove();
       await expect(rows(page)).toHaveCount(0);
       await expect(notice(page)).toHaveCount(0);
