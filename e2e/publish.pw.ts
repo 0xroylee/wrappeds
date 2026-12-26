@@ -1024,7 +1024,7 @@ test.describe('history', () => {
         canvas.width = canvas.height = 1;
         const ctx = canvas.getContext('2d')!;
         ctx.drawImage(image, 2, 2, 1, 1, 0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3));
       });
     const second = [1, 3, 5].map((i) => parseInt(PHOTOS[1]!.color.slice(i, i + 2), 16));
     corner.forEach((value, i) => expect(Math.abs(value - second[i]!)).toBeLessThan(12));

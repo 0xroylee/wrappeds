@@ -85,6 +85,7 @@ function Tile({
         onClick={onCaption}
         className="block size-full touch-manipulation rounded-lg select-none hover:brightness-110"
       >
+        {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
       <Badge number={number} />
@@ -258,6 +259,7 @@ export default function PhotoSheet({
           <DragOverlay>
             {held && (
               <div data-testid="lifted" className="size-full scale-108 rotate-4 rounded-lg shadow-xl">
+                {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
                 <img src={held.thumb} alt="" className={IMAGE} />
                 <Badge number={numberOf(held.id)} />
               </div>

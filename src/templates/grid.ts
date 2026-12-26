@@ -29,7 +29,7 @@ const frames = (n: number) => pacedFrames(n, 8);
 function pageAt(frame: number, scene: Scene) {
   const n = scene.photos.length;
   const pages = Math.ceil(n / 9);
-  const segments = layout(distribute(frames(n) - MOSAIC, new Array<number>(pages).fill(1), 1));
+  const segments = layout(distribute(frames(n) - MOSAIC, Array.from({ length: pages }, () => 1), 1));
   const hit = locate(segments, frame);
   if (!hit) return null;
   const { start, end } = segments[hit.index]!;

@@ -48,6 +48,7 @@ export default function PreparingScreen({
             <li key={photo?.id ?? i} className="relative aspect-square bg-cream/10">
               {photo && (
                 <>
+                  {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
                   <img src={photo.thumb} alt="" className="size-full object-cover" />
                   <span className="absolute top-1.5 right-1.5 grid size-5.5 place-items-center rounded-full bg-accent text-xs font-bold text-ink tabular-nums ring-[1.5px] ring-cream">
                     {i + 1}

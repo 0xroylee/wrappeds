@@ -113,11 +113,6 @@ function grass(x0,x1,baseY,n,hmin,hmax,cols,gap){
 }
 const GRASS_DARK=['#123634','#1a4440','#1f2d4a','#244f47','#163036','#2c5a4c'];
 const GRASS_LIGHT=['#3d6b55','#557f5e','#6f9a6b','#7c8fb8','#4f6f8f'];
-function ground(W,H,top,amp=6){
-  let d=`M0 ${f(top)}`; const n=Math.ceil(W/60);
-  for (let i=1;i<=n;i++){ const x=i*W/n; d+=`Q${f(x-W/n/2)} ${f(top+rr(-amp,amp))} ${f(x)} ${f(top+rr(-amp*.5,amp*.5))}`; }
-  return `<path d="${d}L${W} ${H+10}L0 ${H+10}Z" fill="#1b2740"/>`;
-}
 
 // ---------- photo doodles ----------
 function rrectD(x,y,w,h,j=1.2){
@@ -166,8 +161,8 @@ function polaroid(x,y,w,rot,sc,opt={}){
 function tile(x,y,w,h,rot,sc){
   return `<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})"><rect x="2" y="3" width="${f(w)}" height="${f(h)}" rx="3" fill="rgba(0,0,0,.3)"/>${scene(0,0,w,h,sc)}</g>`;
 }
-function film(x,y,w,h,rot,scs,vertical=false){
-  // horizontal strip of length w, thickness h (rotated if vertical)
+function film(x,y,w,h,rot,scs){
+  // horizontal strip of length w, thickness h
   let s=`<g transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})">`;
   s+=`<path d="${rrectD(0,0,w,h,1)}" fill="#1f1a26"/>`;
   const band=h*.2, fw=(w-h*.2)/scs.length;
@@ -468,6 +463,7 @@ const PIECES = {
 };
 
 /** The markup of one piece, on a transparent ground. */
+// oxlint-disable-next-line no-unused-vars -- scripts/render-art.ts calls it by name inside the page
 function pieceSvg(name) {
   const { view, size, stretch, draw } = PIECES[name];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="${view.join(' ')}"${stretch ? ' preserveAspectRatio="none"' : ''} style="display:block;overflow:hidden"><defs>${DEFS}</defs>${draw()}</svg>`;
