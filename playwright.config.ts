@@ -2,15 +2,24 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Set E2E_PORT to run beside another checkout; the `preview` script reads the same variable.
 const url = `http://127.0.0.1:${process.env.E2E_PORT || 4317}`;
+// Set by GitHub Actions. A run on your own machine is not changed by what depends on it.
+const ci = !!process.env.CI;
 
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.pw.ts',
   timeout: 120_000,
   workers: 1,
-  reporter: 'list',
+  forbidOnly: ci,
+  // In CI a missing reference picture fails the test, and none is written.
+  updateSnapshots: ci ? 'none' : 'missing',
+  reporter: ci ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]] : 'list',
   // Entrances are off, so that a test never catches a screen half way in.
-  use: { baseURL: url, contextOptions: { reducedMotion: 'reduce' } },
+  use: {
+    baseURL: url,
+    contextOptions: { reducedMotion: 'reduce' },
+    ...(ci && { trace: 'retain-on-failure', screenshot: 'only-on-failure' }),
+  },
   projects: [
     { name: 'chromium', use: { ...devices['Pixel 7'] } },
     { name: 'webkit', use: { ...devices['iPhone 13'] } },
