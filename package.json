@@ -8,7 +8,7 @@
     "dev": "next dev",
     "build": "next build",
     "preview": "WRANGLER_SEND_METRICS=false wrangler dev --port ${E2E_PORT:-4317} --ip 127.0.0.1",
-    "cf:dry": "bun run build && WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --name wrappeds-preview",
+    "cf:dry": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env=\"\" && WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --env production",
     "lint": "oxlint .",
     "typecheck": "next typegen && tsc --noEmit && tsc -p worker",
     "e2e": "playwright test",
