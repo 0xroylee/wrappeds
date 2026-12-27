@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
+import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
@@ -126,21 +126,22 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const existingCount = state.photos.length;
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
-    const total = Math.min(files.length, MAX_PHOTOS - existingCount);
-    const hasClips = files.slice(0, total).some(isVideo);
     const selected = wanted.current ?? state.templateId;
+    const limit = mediaLimit(selected);
+    const total = Math.min(files.length, limit - existingCount);
+    const hasClips = files.slice(0, total).some(isVideo);
     const templateId = hasClips && !templates[selected].soundtrack ? 'portal' : wanted.current;
     dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
     try {
-      const { failed, truncated } = await ingestFiles(files, {
-        existingCount,
+      const { failed, truncated, duplicates } = await ingestFiles(files, {
+        limit, existingCount, distinct: selected === 'timeline',
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           dispatch({ type: 'photoRead', done, photo });
         },
       });
-      dispatch({ type: 'ingestFinished', failed: failed.length, truncated });
+      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates });
     } catch (error) {
       if (!controller.signal.aborted) throw error;
     } finally {
@@ -327,6 +328,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
+              limit={mediaLimit(templateId)}
               t={t}
               photos={photos}
               covered={captioned >= 0}

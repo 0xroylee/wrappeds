@@ -38,17 +38,14 @@
 .frame[data-panel] .segments { display: none; }
 .dock { container-type: inline-size; padding: 12px 0 16px; }
 .rail, .tools, .bottom { display: flex; align-items: center; padding: 0 16px; gap: 8px; }
-/* Leave half a thumbnail visible until all seven fit. One inset and
+/* Leave half a thumbnail visible in the scrollable row. One inset and
    the gaps before the partial item are included in the calculation. */
 .rail { --visible: 4.5; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; }
-.rail button { display: grid; justify-items: center; flex: none; gap: 4px; width: calc((100cqw - 12px) / var(--visible) - 8px); scroll-snap-align: start;
+.rail button { position: relative; display: grid; justify-items: center; flex: none; gap: 4px; width: calc((100cqw - 12px) / var(--visible) - 8px); scroll-snap-align: start;
   font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--color-kit-text-2); }
 @container (min-width: 360px) { .rail { --visible: 5.5; } }
 @container (min-width: 416px) { .rail { --visible: 6.5; } }
-@container (min-width: 448px) {
-  .rail button { flex: 1; min-width: 0; width: auto; }
-  .rail button canvas { width: 52px; height: 52px; }
-}
+
 .rail canvas { width: 54px; height: 54px; object-fit: cover; background: var(--color-kit-surface); background-clip: content-box;
   border: 2px solid transparent; border-radius: 50%; padding: 2px; transition: transform 150ms ease-out; }
 .rail button[aria-pressed=true] { color: white; font-weight: 600; }

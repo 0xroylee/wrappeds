@@ -12,7 +12,6 @@ import {
 } from '@dnd-kit/core';
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
@@ -114,6 +113,7 @@ function Tile({
 export default function PhotoSheet({
   t,
   photos,
+  limit,
   covered,
   onAdd,
   onReorder,
@@ -126,6 +126,7 @@ export default function PhotoSheet({
 }: {
   t: Dictionary;
   photos: readonly Photo[];
+  limit: number;
   covered: boolean;
   onAdd: () => void;
   onReorder: (from: string, to: string) => void;
@@ -215,7 +216,7 @@ export default function PhotoSheet({
           ref={grid}
           className={`focus-inset grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-y-auto pt-2.5 ${offer ? 'pb-20' : 'pb-8'}`}
         >
-          {photos.length < MAX_PHOTOS && (
+          {photos.length < limit && (
             <li className="aspect-square">
               <button
                 type="button"

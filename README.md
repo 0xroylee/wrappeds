@@ -2,7 +2,7 @@
 
 [繁體中文](README.zh-TW.md)
 
-Wrappeds turns 6 to 30 photos or short clips into a short vertical video about your year. The video is made on your phone, and your photos and clips stay on your device.
+Wrappeds turns your photos and short clips into a vertical video about your year. The video is made on your phone, and your photos and clips stay on your device.
 
 **Open it: [wrappeds.com](https://wrappeds.com)** (free, no account)
 
@@ -16,16 +16,16 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
    Use the globe menu at the top right to choose [繁體中文](https://wrappeds.com/zh-tw), [简体中文](https://wrappeds.com/zh-cn), [English](https://wrappeds.com/en) or [日本語](https://wrappeds.com/ja). This browser remembers your choice until you select **Use browser language**. Opening a language link leaves that preference unchanged.
 
-2. **Pick a template.** Tap one of the template pictures (swipe to see all seven), or tap **Choose photos** to start with the first one. You can change the template later.
+2. **Pick a template.** Swipe through the eight templates and tap a card. Choose 🔥 **Timeline** before picking more than 30 items. The main **Choose photos** button starts with Nest for photos or Portal if you include a clip.
 
    <img src="docs/readme/en-home.webp" width="260" alt="The home page with the templates and the Choose photos button">
 
-3. **Choose 6 to 30 photos or clips** in your phone's photo picker. If you choose more than 30, the first 30 are kept.
+3. **Choose your photos or clips.** Timeline accepts 6 to 187 items. Other templates accept 6 to 30. You can switch templates while you have 30 items or fewer.
 
 4. **Change what you like.**
    - Tap a round picture at the bottom to try another template.
    - Tap the four squares to see your photos. Hold a photo and drag it to change the order. Tap × to remove one.
-   - Tap **Aa** to change the title and the line under it.
+   - Tap **Aa** to change the title and subtitle. In Timeline, tap **Adjust** to change the opening and closing years.
    - Tap **+** to add more photos.
 
    <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and the seven templates"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
@@ -46,7 +46,9 @@ Save the ZIP it sends you. Open **Preview my Wrapped** and choose the ZIP withou
 
 See the [project instructions](public/agent.md) for the format and limits.
 
-## The seven templates
+## The eight templates
+
+**🔥 Timeline** turns the editing tracks into a countdown and a new year. Put the opening shot first and the closing photo last. For the fastest cuts, choose one clip and 186 photos. Smaller selections hold each shot longer. Open **Adjust** to switch off the countdown or confetti along with their sound cues. The default length is 35.8 seconds.
 
 <img src="docs/readme/en-templates.webp" width="720" alt="One frame of each template: Nest, Pairs, Pile, New Year, Stickers, Portal and Mosaic">
 
@@ -75,9 +77,9 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 - Best: before you start, tap ⋯ at the top right and choose to open the page in your browser. Or tap **Copy link** and paste it into Safari or Chrome. In LINE there is also an **Open in browser** button.
 - A video you already made does not move to the other browser. You need to choose your photos again there.
 
-**Clips.** Pick the Mosaic card to play clips inside the tiles. If you start with **Choose photos** and include a video, Portal opens automatically. In Portal, put your main clip first when choosing files to use up to 13.33 seconds. Other clips use up to 5.33 seconds each. Short clips loop. Use MP4 with H.264 for best compatibility. Other templates use the opening frame as a still.
+**Clips.** In Timeline, each clip holds its last frame when it ends. Pick the Mosaic card to play clips inside the tiles. If you start with **Choose photos** and include a video, Portal opens automatically. In Portal, put your main clip first when choosing files to use up to 13.33 seconds. Other clips use up to 5.33 seconds each. Short clips loop. Use MP4 with H.264 for best compatibility. Other templates use the opening frame as a still.
 
-**Music.** Portal and Mosaic each include their own original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clip audio is discarded. Other templates export without sound.
+**Music.** Timeline, Portal and Mosaic each include their own original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clip audio is discarded. Other templates export without sound.
 
 ## Your photos
 
@@ -92,7 +94,7 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 
 **Do I need an account?** No.
 
-**Does it use AI?** The browser renders all photos and clips locally without AI. The scores for Portal and Mosaic were made with OpenAI Sound and are included as fixed recordings.
+**Does it use AI?** The browser renders all photos and clips locally without AI. The scores for Timeline, Portal and Mosaic were made with OpenAI Sound and are included as fixed recordings.
 
 **Which phones and browsers work?**
 
@@ -104,7 +106,7 @@ If your browser cannot make the video, the page says so before you choose any ph
 
 **Why 720p?** It is the one size the site makes. It asks less of a phone than 1080p does.
 
-**How many photos?** At least 6, at most 30.
+**How many photos?** Choose at least six items. Timeline accepts up to 187 and the other templates accept up to 30.
 
 ## License
 

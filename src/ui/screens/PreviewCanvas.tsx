@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
-import { FPS } from '../../core/timeline';
+import { FPS, MAX_PHOTOS } from '../../core/timeline';
 import { soundtrackFile } from '../../media/soundtrack';
 import { blobOfTier, type PhotoAsset } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
-import { representativeFrame } from '../../templates/adjustments';
+import { representativeFrame, soundtrackFor } from '../../templates/adjustments';
 import Icon from '../Icon';
 import css from './editor.module.css';
 
@@ -35,7 +35,8 @@ export default function PreviewCanvas({
   const music = useRef<HTMLAudioElement>(null);
   const [audible, setAudible] = useState(false);
   const [loadedTrack, setLoadedTrack] = useState<Template['soundtrack']>();
-  const ready = !!tpl.soundtrack && loadedTrack === tpl.soundtrack;
+  const trackName = soundtrackFor(tpl, scene.adjustment);
+  const ready = !!trackName && loadedTrack === trackName;
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
   const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'));
@@ -106,19 +107,19 @@ export default function PreviewCanvas({
 
   useEffect(() => {
     const audio = music.current;
-    if (!audio || !tpl.soundtrack) return;
+    if (!audio || !trackName) return;
     let disposed = false;
-    void soundtrackFile(tpl.soundtrack).then(({ url }) => {
+    void soundtrackFile(trackName).then(({ url }) => {
       if (disposed) return;
       audio.src = url;
-      setLoadedTrack(tpl.soundtrack);
+      setLoadedTrack(trackName);
     }).catch(() => { if (!disposed) setLoadedTrack(undefined); });
     return () => {
       disposed = true;
       setLoadedTrack(undefined);
       audio.pause();
     };
-  }, [tpl.soundtrack]);
+  }, [trackName]);
 
   useEffect(() => {
     const audio = music.current;
@@ -135,7 +136,7 @@ export default function PreviewCanvas({
       });
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, speed]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, speed]);
 
   return (
     <>
@@ -180,7 +181,7 @@ export default function PreviewCanvas({
         aria-hidden="true"
         ref={segments}
         data-testid="segments"
-        className={css.segments}
+        className={css.segments} style={photos.length > MAX_PHOTOS ? {gap: 0} : undefined}
       >
         {photos.map((photo, i) => (
           <i key={photo.id} className="h-0.5 flex-1 overflow-hidden rounded-[1px] bg-white/35">

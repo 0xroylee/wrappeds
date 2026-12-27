@@ -170,6 +170,7 @@ export default function HomeScreen({
                   <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[72px] bg-linear-to-b from-black/50 to-transparent" />
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(transparent_82%,rgb(0_0_0/0.4))] ring-1 ring-white/8 ring-inset" />
                   <span className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-[18px] font-semibold wrap-anywhere [text-shadow:0_1px_2px_#0007]">
+                    {id === 'timeline' && <span aria-hidden="true" className="text-base">🔥</span>}
                     {name}
                     {soundtrack && <small className="text-xs font-normal text-white/90">{t.photoAndVideo}</small>}
                   </span>

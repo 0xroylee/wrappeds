@@ -1,7 +1,7 @@
 import { type CountPayload, TEMPLATE_IDS } from '../src/core/count';
 import { LOCALES } from '../src/core/locales';
 import { EXPORT_SIZE } from '../src/core/export-size';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../src/core/timeline';
+import { mediaLimit, MIN_PHOTOS } from '../src/core/timeline';
 
 const MAX_BODY_BYTES = 512;
 
@@ -23,10 +23,11 @@ function parse(text: string): CountPayload | null {
     // With all five checked below, this refuses any other key.
     Object.keys(body).length === FIELDS &&
     v === 1 &&
+    typeof tpl === 'string' &&
     TEMPLATE_IDS.some((id) => id === tpl) &&
     Number.isInteger(n) &&
     (n as number) >= MIN_PHOTOS &&
-    (n as number) <= MAX_PHOTOS &&
+    (n as number) <= mediaLimit(tpl) &&
     res === EXPORT_SIZE.width &&
     LOCALES.some((locale) => locale === loc);
   return valid ? (body as CountPayload) : null;

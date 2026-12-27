@@ -346,8 +346,8 @@ export default function StoryViewer({
               <div className="kit-story-chrome absolute top-5 right-0.5 left-3 z-3 flex items-center gap-2.5 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
                 <TemplateArt index={index} avatar />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{length}</span></p>
-                  <p className="truncate text-xs">{pane.soundtrack ? t.photoAndVideo : t.stepPick}</p>
+                  <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{pane.id === 'timeline' && '🔥 '}{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{length}</span></p>
+                  <p className="truncate text-xs">{pane.id === 'timeline' ? t.timelineRange : pane.soundtrack ? t.photoAndVideo : t.stepPick}</p>
                 </div>
                 {current && (
                   <button type="button" ref={closeButton} aria-label={t.close} onClick={close} className="focus-inset -ml-2 grid size-11 shrink-0 place-items-center rounded-lg active:opacity-50">

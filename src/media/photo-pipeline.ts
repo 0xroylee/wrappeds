@@ -41,7 +41,7 @@ export class PhotoDecodeError extends Error {
 }
 
 /** The photos themselves arrive one by one through `onProgress`. */
-export type IngestResult = { failed: PhotoDecodeError[]; truncated: number };
+export type IngestResult = { failed: PhotoDecodeError[]; truncated: number; duplicates: number };
 
 type Decoded = { source: CanvasImageSource; width: number; height: number; release: () => void };
 
@@ -154,6 +154,18 @@ export async function toAsset(file: File, background: boolean, signal: AbortSign
   }
 }
 
+// Only compare files of the same size and never read a whole movie into memory.
+async function identicalFiles(a: File, b: File, signal: AbortSignal) {
+  const chunk = 1024 * 1024;
+  for (let offset = 0; offset < a.size; offset += chunk) {
+    signal.throwIfAborted();
+    const left = new Uint8Array(await a.slice(offset, offset + chunk).arrayBuffer());
+    const right = new Uint8Array(await b.slice(offset, offset + chunk).arrayBuffer());
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
+  }
+  return true;
+}
+
 /**
  * Reads photos one at a time, in the order picked. A file that cannot be read is reported and skipped.
  * Throws the signal's reason on abort.
@@ -161,23 +173,40 @@ export async function toAsset(file: File, background: boolean, signal: AbortSign
 export async function ingestFiles(
   files: readonly File[],
   {
+    limit = MAX_PHOTOS,
+    distinct = false,
     existingCount,
     signal,
     onProgress,
   }: {
+    limit?: number;
+    distinct?: boolean;
     existingCount: number;
     signal: AbortSignal;
     onProgress?: (done: number, total: number, added: PhotoAsset | null) => void;
   },
 ): Promise<IngestResult> {
-  const batch = files.slice(0, Math.max(0, MAX_PHOTOS - existingCount));
-  const result: IngestResult = { failed: [], truncated: files.length - batch.length };
-  for (const [index, file] of batch.entries()) {
+  const batch = files.slice(0, Math.max(0, limit - existingCount));
+  const seen = new Map<number, File[]>();
+  const result: IngestResult = { duplicates: 0, failed: [], truncated: files.length - batch.length };
+  filesLoop: for (const [index, file] of batch.entries()) {
     signal.throwIfAborted();
     let asset: PhotoAsset | null = null;
     try {
+      if (distinct) {
+        const matches = seen.get(file.size) ?? [];
+        for (const other of matches) {
+          if (await identicalFiles(file, other, signal)) {
+            result.duplicates++;
+            onProgress?.(index + 1, batch.length, null);
+            continue filesLoop;
+          }
+        }
+        matches.push(file);
+        seen.set(file.size, matches);
+      }
       // A decode may never settle, so cancel does not wait for it.
-      asset = await untilAborted(toAsset(file, existingCount + index === result.failed.length, signal), signal);
+      asset = await untilAborted(toAsset(file, existingCount + index === result.failed.length + result.duplicates, signal), signal);
     } catch (error) {
       result.failed.push(new PhotoDecodeError(file.name, error));
     }

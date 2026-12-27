@@ -18,5 +18,5 @@ export function renderFrame(
   tpl.draw(ctx, frame, scene, assets);
   ctx.restore();
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  drawWatermark(ctx, WATERMARK_TEXT);
+  if (tpl.brandCardAt === undefined || frame < tpl.brandCardAt) drawWatermark(ctx, WATERMARK_TEXT);
 }

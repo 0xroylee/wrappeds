@@ -10,6 +10,7 @@ import { pile } from './pile';
 import { polaroid } from './polaroid';
 import { portal } from './portal';
 import { rollover } from './rollover';
+import { timeline } from './timeline';
 import { sticker } from './sticker';
 
 /** Every template a saved video may have been made with. */
@@ -26,10 +27,11 @@ export const templates: Record<TemplateId, Template> = {
   sticker,
   portal,
   mosaic,
+  timeline,
 };
 
 /** Whether the template draws a photo's caption. Where it does not, there is nowhere to write one. */
 export const drawsCaption = (id: TemplateId) => id === 'polaroid' || id === 'months';
 
 /** The ones a person can pick, in the order they are shown. The others only play videos that were made with them. */
-export const offered: readonly Template[] = [nest, pairs, pile, rollover, sticker, portal, mosaic];
+export const offered: readonly Template[] = [timeline, nest, pairs, pile, rollover, sticker, portal, mosaic];

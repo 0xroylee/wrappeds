@@ -41,7 +41,9 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
  */
 export interface Template {
   id: TemplateId;
-  soundtrack?: 'portal' | 'mosaic';
+  soundtrack?: 'portal' | 'mosaic' | `timeline-${0 | 1}${0 | 1}`;
+  /** A full-screen brand card already shows the domain in place of the corner watermark. */
+  brandCardAt?: number;
   frames(n: number): number;
   durationFor(n: number): number;
   assetsAt(frame: number, scene: Scene): AssetReq[];

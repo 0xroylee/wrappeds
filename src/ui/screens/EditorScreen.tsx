@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
+import { MAX_PHOTOS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Hold } from '../../render/preview-player';
 import type { Scene, TemplateId } from '../../templates/contract';
@@ -99,7 +99,7 @@ export default function EditorScreen({
   }
 
   function swipe(step: number) {
-    if (panel || exporting) return;
+    if (panel || exporting || photos.length > MAX_PHOTOS) return;
     const index = offered.findIndex(item => item.id === id);
     onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
   }
@@ -130,7 +130,7 @@ export default function EditorScreen({
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
         <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
-        <p className="mt-1 text-[13px] text-white/80">{t.range}</p>
+        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : t.range}</p>
         <button
           type="button"
           onClick={onAdd}
@@ -163,9 +163,9 @@ export default function EditorScreen({
                 <strong>{templateName(t, id)}</strong>
                 <span>{count}</span>
               </button>
-              <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>
+              {id !== 'timeline' && <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>}
               <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
-              {photos.length < MAX_PHOTOS && (
+              {photos.length < mediaLimit(id) && (
                 <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
               )}
             </div>
