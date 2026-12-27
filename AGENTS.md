@@ -21,10 +21,11 @@ The [verify workflow](.github/workflows/verify.yml) starts with lint, type check
 - Pull requests into `develop` or `main` stop after these checks.
 - Pushes to `develop` deploy the successful build to the preview Worker.
 - Pushes to `main` run the full end-to-end suite and deploy that build to wrappeds.com only if both browsers pass.
-- Manual runs from the Actions tab run the full suite without deploying.
+- Manual runs from the Actions tab run the full suite without deploying, or, with `webkit_references`, only remake
+  the CI WebKit reference pictures.
 
-The suite runs on macOS, with Chromium on Apple silicon and WebKit on Intel to match the reference pictures.
-A failed browser job keeps its report and test results for 7 days. Nobody deploys production by hand, except to
+The suite runs on Apple silicon Macs, each browser split into two shards on two machines, with one test at a time on a
+machine. Every shard has to pass before a deploy. A failed shard keeps its report and test results for 7 days. Nobody deploys production by hand, except to
 roll back. See [docs/deploy.md](docs/deploy.md).
 
 ## Commands
@@ -64,6 +65,10 @@ check a result.
 - each template, read from the downloaded file;
 - the pages in each language, and the counter over real HTTP.
 
+**One language for the flows.** Making, sharing, history, editing, picking, effects, adjustments and projects are tested
+in Traditional Chinese (`/zh-tw`) only. Each other language has one quick check in `languages.pw.ts`, with no video
+export. Do not add a copy of a flow in another language.
+
 **Do not test**:
 
 - internals: how many bitmaps are open, leaked object URLs, storage keys, how damaged records are cleaned up, retry
@@ -88,8 +93,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
 | `edit.pw.ts` | Editing: templates, title, reorder, delete and undo, preview, leaving, and the home page's template stories. |
 | `publish.pw.ts` | Making and cancelling the video, the colours of the file, saving and sharing it, in-app browsers, unsupported browsers, history. |
 | `effects.pw.ts` | Each offered template, checked from the exported file, and that typed words and a deleted photo reach it. |
-| `pages.pw.ts` | Pages in Traditional and Simplified Chinese, manifests, 404, licences, font subsets. |
-| `languages.pw.ts` | The English pages, the language switch and the source link. |
+| `pages.pw.ts` | The Traditional Chinese pages, manifest, 404, licences, and the font subsets. |
+| `languages.pw.ts` | One quick check of each other language, the language switch and choice, search listings and `llms.txt`. |
 | `api.pw.ts` | The counter, as real HTTP against the Worker. |
 
 `e2e/guide/` takes pictures for people and is not part of the suite.
@@ -101,6 +106,8 @@ the same way. Do not use `page.clock`: the export needs its own timers.
   `pgrep -fl "bin/playwright test"`.
 - With `CI` set, `test.only` fails the run, no reference picture is written, a failure leaves a trace and a
   screenshot, and an assertion waits up to 15 seconds instead of 5.
+- Tests may run in any order and on different machines (`fullyParallel`, for the shards), so each one sets up all it
+  needs. `workers` stays 1: two exports at once on one machine time out.
 - While working, run one file: `bunx playwright test e2e/edit.pw.ts`.
 - Before merging, run the whole suite: `bun run verify`.
 
@@ -117,7 +124,9 @@ assert what the person gets.
 ## Effect references
 
 `e2e/effects.pw.ts` compares fixed frames of each downloaded video, scaled to 180×320, with the pictures in
-`e2e/effects.pw.ts-snapshots/`, one set for each project. The test fixes the random seed of a new video, so that the
+`e2e/effects.pw.ts-snapshots/`. There is one set for Chromium, used everywhere, and two for WebKit:
+`*-webkit-darwin.png` for a developer's Mac and `*-webkit-ci-darwin.png` for the CI Mac (chosen when `CI` is set), which
+draws edges a little differently. The test fixes the random seed of a new video, so that the
 same photos give the same picture. The references were made on macOS, and only macOS can check them.
 
 They change when a template is meant to look different, and also with the watermark, the default title and subtitle,
@@ -127,6 +136,18 @@ the year, the fonts or the fixture photos. Then:
 bun run build
 bunx playwright test e2e/effects.pw.ts --update-snapshots
 ```
+
+When an effect changes, both WebKit sets must be remade: the local one with the command above, the CI one on the CI
+machine, from the pushed branch:
+
+```sh
+gh workflow run verify.yml --ref <branch> -f webkit_references=true
+gh run download <run-id> -n webkit-ci-references -D <empty folder>
+```
+
+The job commits nothing. Accept a CI set only after comparing each picture with the local WebKit picture of the same
+frame: the number and share of pixels that differ at the test's `threshold` must be small, on edges only, with the same
+content. A picture that differs in more than 2% of its pixels, or shows something else, is a bug to look into.
 
 A person must look at every new picture before it is committed. A failing comparison after a change that was not meant
 to alter the video is a bug: do not update the references to make it pass.

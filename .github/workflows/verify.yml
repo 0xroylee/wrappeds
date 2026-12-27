@@ -8,6 +8,11 @@ on:
   push:
     branches: [develop, main]
   workflow_dispatch:
+    inputs:
+      webkit_references:
+        description: Only remake the CI WebKit reference pictures and upload them. Nothing is committed.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -58,22 +63,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # macOS, where the reference pictures of e2e/effects.pw.ts were made. Each engine has its own machine, and each
-  # machine runs one test at a time. WebKit runs on Intel: on the hosted Apple silicon machines, which are virtual,
-  # it draws the edges of pictures and text a little differently from the references.
+  # macOS, where the reference pictures of e2e/effects.pw.ts were made. Each engine runs in two shards, each on its own
+  # machine, and each machine runs one test at a time. The hosted machines draw the edges of pictures and text in WebKit
+  # a little differently from a developer's Mac, so WebKit has its own reference pictures here (playwright.config.ts).
   e2e:
     needs: build
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: ${{ matrix.os }}
+    if: (github.event_name == 'workflow_dispatch' && !inputs.webkit_references) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - project: chromium
-            os: macos-15
-          - project: webkit
-            os: macos-15-intel
+        project: [chromium, webkit]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -96,14 +98,51 @@ jobs:
         with:
           name: site-${{ github.sha }}
           path: out
-      - run: bunx playwright test --project=${{ matrix.project }}
+      - run: bunx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.project }}
+          name: e2e-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
+          retention-days: 7
+
+  # Run by hand, when an effect changes. See «Effect references» in AGENTS.md.
+  webkit-references:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.webkit_references
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --only-shell chromium webkit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-${{ github.sha }}
+          path: out
+      # Removed first, so that the artifact holds only pictures made by this run.
+      - run: rm -f e2e/effects.pw.ts-snapshots/*-webkit-ci-darwin.png
+      - run: bunx playwright test e2e/effects.pw.ts --project=webkit --update-snapshots=all
+      - if: success() || failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-ci-references
+          path: e2e/effects.pw.ts-snapshots/*-webkit-ci-darwin.png
+          if-no-files-found: error
           retention-days: 7
 
   deploy-preview:

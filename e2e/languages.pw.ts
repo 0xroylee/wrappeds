@@ -1,10 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
 import { dictionaries } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
-import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
-import { probeMp4, sampleFrames } from './helpers/mp4';
 
 let pageErrors: Error[];
 
@@ -13,59 +10,70 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (error) => {
     if (!cutShort(error)) pageErrors.push(error);
   });
-  // On an iPhone this sheet would cover the home page after the first video.
-  await page.addInitScript(() => {
-    try { localStorage.setItem('pw1.homeScreenSheetDismissed', '1'); } catch { /* Storage may be blocked. */ }
-  });
 });
 test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
-const en = dictionaries.en;
 const SOURCE = 'https://github.com/0xroylee/wrappeds';
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
-const make = (page: Page) => page.getByRole('button', { name: 'Make video' });
-const done = (page: Page) => page.getByRole('heading', { name: 'Video ready' });
+const en = dictionaries.en;
 
-test('/en and /en/licenses are English as served, before any script runs', async ({ page }) => {
-  for (const [path, words] of [
-    ['/en', [`Make your ${YEAR} recap video`, 'Choose photos']],
-    ['/en/licenses', ['Licenses and privacy', 'Google Analytics', 'cookies', 'Back to Wrappeds']],
-  ] as const) {
-    const response = await page.request.get(path);
-    expect(response.status(), path).toBe(200);
-    const html = await response.text();
-    expect(html, path).toContain('<html lang="en">');
-    for (const word of words) expect(html, path).toContain(word);
-  }
-  await page.goto('/en');
-  await expect(page.getByRole('navigation', { name: 'Language' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Make your ${YEAR} recap video`);
-  await expect(page.getByTestId('template-card').first()).toContainText('Timeline');
-  await expect(page.getByRole('link', { name: 'Licenses & privacy' })).toHaveAttribute('href', '/en/licenses');
-});
+/**
+ * The flows are tested in Traditional Chinese only. Each other language has this one check, with no video export. The
+ * words are written out here, so that a page that shows another language's words fails.
+ */
+const OTHERS = [
+  {
+    path: '/zh-cn', lang: 'zh-Hans', label: '简体中文', ogLocale: 'zh_CN', picture: '/og/zh-hans.jpg', manifest: '/zh-cn.webmanifest',
+    heading: `制作你的 ${YEAR} 年度回顾视频`, pick: '从相册选照片', licences: '授权与隐私', source: '源代码',
+  },
+  {
+    path: '/en', lang: 'en', label: 'English', ogLocale: 'en_US', picture: '/og/en.jpg', manifest: '/en.webmanifest',
+    heading: `Make your ${YEAR} recap video`, pick: 'Choose photos', licences: 'Licenses & privacy', source: 'Source code',
+  },
+  {
+    path: '/ja', lang: 'ja', label: '日本語', ogLocale: 'ja_JP', picture: '/og/ja.jpg', manifest: '/ja.webmanifest',
+    heading: `${YEAR}年の思い出をショート動画に`, pick: '写真を選ぶ', licences: 'ライセンスとプライバシー', source: 'ソースコード',
+  },
+] as const;
 
-test('switches through all four languages by touch, marking the current choice', async ({ page }) => {
-  await page.goto('/zh-tw');
-  const nav = page.getByRole('navigation');
-  for (const [label, path, lang, pick] of [
-    ['English', '/en', 'en', 'Choose photos'],
-    ['日本語', '/ja', 'ja', '写真を選ぶ'],
-    ['简体中文', '/zh-cn', 'zh-Hans', '从相册选照片'],
-    ['繁體中文', '/zh-tw', 'zh-Hant', '從相簿選照片'],
-  ] as const) {
+for (const other of OTHERS) {
+  test(`${other.path} opens in its own words, and the language switch reaches it`, async ({ page }) => {
+    // Served in its language, before any script runs.
+    for (const path of [other.path, `${other.path}/licenses`]) {
+      const response = await page.request.get(path);
+      expect(response.status(), path).toBe(200);
+      expect(await response.text(), path).toContain(`<html lang="${other.lang}">`);
+    }
+
+    await page.goto('/zh-tw');
+    const nav = page.getByRole('navigation');
     await nav.getByRole('button', { expanded: false }).tap();
-    await nav.getByRole('button', { name: label, exact: true }).tap();
-    await expect(page).toHaveURL(path);
-    await expect(page.locator('html')).toHaveAttribute('lang', lang);
-    await expect(page.getByRole('button', { name: pick })).toBeEnabled();
-    await nav.getByRole('button', { name: label, expanded: false }).tap();
-    await expect(nav.locator('[aria-current="page"]')).toHaveText(label);
+    await nav.getByRole('button', { name: other.label, exact: true }).tap();
+    await expect(page).toHaveURL(other.path);
+    await expect(page.locator('html')).toHaveAttribute('lang', other.lang);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(other.heading);
+    await expect(page.getByRole('button', { name: other.pick })).toBeEnabled();
+    await expect(page.getByRole('link', { name: other.licences })).toHaveAttribute('href', `${other.path}/licenses`);
+    await expect(page.getByRole('link', { name: other.source, exact: true })).toHaveAttribute('href', SOURCE);
+    // No string fell through: nothing undefined, and no unfilled `{n}`.
+    expect(await page.locator('body').innerText()).not.toMatch(/undefined|\[object |\{\w+\}/);
+
+    // The current choice is marked, and a tap outside closes the list.
+    await nav.getByRole('button', { name: other.label, expanded: false }).tap();
+    await expect(nav.locator('[aria-current="page"]')).toHaveText(other.label);
     await page.getByText('Wrappeds', { exact: true }).first().tap();
     await expect(nav.getByRole('button', { expanded: false })).toBeVisible();
-  }
-});
+
+    await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', other.ogLocale);
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', `https://${DOMAIN}${other.picture}`);
+    expect((await page.request.get(other.picture)).headers()['content-type']).toBe('image/jpeg');
+    await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', other.manifest);
+    const manifest = await (await page.request.get(other.manifest)).json();
+    expect(manifest).toMatchObject({ name: BRAND, lang: other.lang, start_url: other.path, display: 'standalone' });
+    for (const { src } of manifest.icons) expect((await page.request.get(src)).headers()['content-type']).toBe('image/png');
+  });
+}
 
 test('the language dropdown works with the keyboard and closes with Escape', async ({ page }) => {
   await page.goto('/en');
@@ -129,28 +137,6 @@ test('blocked storage still allows automatic and manual language selection', asy
   await expect(page.getByRole('button', { name: 'Choose photos' })).toBeEnabled();
 });
 
-test('Japanese home, privacy, sharing and installation are localized', async ({ page }) => {
-  for (const path of ['/ja', '/ja/licenses']) {
-    const response = await page.request.get(path);
-    expect(response.status()).toBe(200);
-    expect(await response.text()).toContain('<html lang="ja">');
-  }
-  await page.goto('/ja');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${YEAR}年の思い出をショート動画に`);
-  await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ja_JP');
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://wrappeds.com/og/ja.jpg');
-  expect((await page.request.get('/og/ja.jpg')).headers()['content-type']).toBe('image/jpeg');
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/ja.webmanifest');
-  expect(await (await page.request.get('/ja.webmanifest')).json()).toMatchObject({
-    lang: 'ja', start_url: '/ja', display: 'standalone',
-  });
-  await page.getByRole('link', { name: 'ライセンスとプライバシー' }).click();
-  await expect(page).toHaveURL('/ja/licenses');
-  await expect(page.getByText(/写真が端末の外に送信されることはありません/)).toBeVisible();
-  await page.getByRole('link', { name: 'Wrappedsに戻る' }).click();
-  await expect(page).toHaveURL('/ja');
-});
-
 const homes = [
   ['/ja', 'ja', `${YEAR}年の振り返り動画を写真で無料作成`],
   ['/zh-tw', 'zh-Hant', `${YEAR} 年度回顧影片製作・免費照片短片`],
@@ -178,17 +164,6 @@ test('each home page has a localized search listing, language links and a shared
       await expect(page.locator(`link[rel="alternate"][hreflang="${language}"]`)).toHaveAttribute('href', href!);
     }
   }
-});
-
-test('/en has its own shared-link picture', async ({ page }) => {
-  await page.goto('/en');
-  const content = (property: string) => page.locator(`meta[property="${property}"]`).getAttribute('content');
-  expect(await content('og:locale')).toBe('en_US');
-  expect(await content('og:url')).toBe('https://wrappeds.com/en');
-  expect(await content('og:description')).toBe(`Turn your ${YEAR} photos into a short recap video`);
-  const picture = new URL((await content('og:image'))!).pathname;
-  expect(picture).toBe('/og/en.jpg');
-  expect((await page.request.get(picture)).headers()['content-type']).toBe('image/jpeg');
 });
 
 test('the XML sitemap lists the canonical home pages', async ({ page }) => {
@@ -229,13 +204,6 @@ test('llms.txt leads agents to the project guide, schema and localized ZIP impor
   }
 });
 
-test('/en has its own manifest', async ({ page }) => {
-  await page.goto('/en');
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/en.webmanifest');
-  const manifest = await (await page.request.get('/en.webmanifest')).json();
-  expect(manifest).toMatchObject({ name: 'Wrappeds', lang: 'en', start_url: '/en', display: 'standalone' });
-});
-
 test('the 404 page links to all four languages', async ({ page }) => {
   await page.goto('/nope');
   await expect(page.getByText('Page not found')).toBeVisible();
@@ -249,191 +217,31 @@ test('the 404 page links to all four languages', async ({ page }) => {
   await expect(page).toHaveURL('/en');
 });
 
-for (const [home, link] of [
-  ['/zh-tw', '原始碼'],
-  ['/zh-cn', '源代码'],
-  ['/en', 'Source code'],
-  ['/ja', 'ソースコード'],
-] as const) {
-  test(`${home} links to the source code, in a new tab`, async ({ page }) => {
-    // The tab it opens stays off the network.
-    await page.context().route(`${SOURCE}**`, (route) => route.fulfill({ contentType: 'text/html', body: 'source' }));
-    await page.goto(home);
-    const source = page.getByRole('link', { name: link, exact: true });
-    await expect(source).toHaveAttribute('href', SOURCE);
-    await expect(source).toHaveAttribute('target', '_blank');
-    await expect(source).toHaveAttribute('rel', 'noopener');
-    const opened = page.waitForEvent('popup');
-    await source.click();
-    await expect(await opened).toHaveURL(SOURCE);
-    await expect(page).toHaveURL(home);
-  });
-}
-
-for (const [path, heading, terms] of [
-  ['/ja/licenses', 'ソースコード', /非商用目的.*PolyForm Noncommercial License 1\.0\.0.*無料で使用、変更、共有/],
-  ['/zh-tw/licenses', '原始碼', /非商業用途.*PolyForm Noncommercial License 1\.0\.0.*修改和分享/],
-  ['/zh-cn/licenses', '源代码', /非商业用途.*PolyForm Noncommercial License 1\.0\.0.*修改和分享/],
-  ['/en/licenses', 'Source code', /for free for noncommercial purposes under the PolyForm Noncommercial License 1\.0\.0/],
-] as const) {
-  test(`${path} says where the code is and how it may be used, above the other licences`, async ({ page }) => {
-    await page.goto(path);
-    const section = page.locator('section', { has: page.getByRole('heading', { name: heading, exact: true }) });
-    await expect(section.getByRole('link', { name: SOURCE })).toHaveAttribute('href', SOURCE);
-    await expect(section.getByRole('link', { name: 'PolyForm Noncommercial License 1.0.0' })).toHaveAttribute(
-      'href',
-      'https://polyformproject.org/licenses/noncommercial/1.0.0/',
-    );
-    await expect(section).toContainText(terms);
-    const above = (await section.boundingBox())!.y;
-    expect(above).toBeLessThan((await page.getByRole('heading', { name: /^Mediabunny/ }).boundingBox())!.y);
-  });
-}
-
-test('the counter takes an English export', async ({ request }) => {
-  const response = await request.post('/api/count', {
-    headers: { 'content-type': 'text/plain' },
-    data: JSON.stringify({ v: 1, tpl: 'nest', n: 12, res: 720, loc: 'en' }),
-  });
-  expect(response.status()).toBe(204);
-});
-
-test('makes a video in English, counts it as English, and history keeps it', async ({ page }, testInfo) => {
-  const sent: unknown[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/count') sent.push(JSON.parse(request.postData() ?? 'null'));
-  });
-  await page.goto('/en');
-  await pickPhotos(page, await makePhotos(page, SMALL), 'Choose photos');
-  await expect(page.getByTestId('duration')).toHaveText(/^About \d+s · 720p$/);
-  const answered = page.waitForResponse('**/api/count');
-  await make(page).click();
-  await expect(done(page)).toBeVisible({ timeout: 90_000 });
-  const downloading = page.waitForEvent('download');
-  await page.getByRole('link', { name: 'Download video file' }).click();
-  const file = testInfo.outputPath('en.mp4');
-  await (await downloading).saveAs(file);
-  const video = await probeMp4(await readFile(file));
-  expect(video.codec).toBe('avc');
-  expect([video.width, video.height]).toEqual([720, 1280]);
-
-  expect((await answered).status()).toBe(204);
-  expect(sent).toEqual([{ v: 1, tpl: 'nest', n: 6, res: 720, loc: 'en' }]);
-
-  await page.getByRole('button', { name: 'New video' }).click();
-  await expect(page.getByTestId('history-row')).toContainText('6 photos · Nest');
-  // The record is read back after a reload, and on another language's page it keeps its English words.
+test('the home page links to the source code, in a new tab', async ({ page }) => {
+  // The tab it opens stays off the network.
+  await page.context().route(`${SOURCE}**`, (route) => route.fulfill({ contentType: 'text/html', body: 'source' }));
   await page.goto('/zh-tw');
-  await page.getByTestId('history-row').getByRole('button').first().click();
-  await page.getByRole('button', { name: '標題' }).click();
-  await expect(page.getByRole('textbox', { name: '副標' })).toHaveValue('My year');
+  const source = page.getByRole('link', { name: '原始碼', exact: true });
+  await expect(source).toHaveAttribute('href', SOURCE);
+  await expect(source).toHaveAttribute('target', '_blank');
+  await expect(source).toHaveAttribute('rel', 'noopener');
+  const opened = page.waitForEvent('popup');
+  await source.click();
+  await expect(await opened).toHaveURL(SOURCE);
+  await expect(page).toHaveURL('/zh-tw');
 });
 
-test('the downloaded Japanese video has the Japanese subtitle and closing line, and history keeps its language', async ({ page }, testInfo) => {
-  await page.goto('/ja');
-  await pickPhotos(page, await makePhotos(page, SMALL), '写真を選ぶ');
-  await page.getByRole('button', { name: 'ペア', exact: true }).click();
-  const counted = page.waitForResponse('**/api/count');
-  await page.getByRole('button', { name: '動画を作る' }).click();
-  await expect(page.getByRole('heading', { name: '完成しました' })).toBeVisible({ timeout: 90_000 });
-  const response = await counted;
-  expect(response.status()).toBe(204);
-  expect(response.request().postDataJSON()).toMatchObject({ loc: 'ja', tpl: 'pairs' });
-
-  const downloading = page.waitForEvent('download');
-  await page.getByRole('link', { name: '動画をダウンロード' }).click();
-  const file = testInfo.outputPath('ja.mp4');
-  await (await downloading).saveAs(file);
-  expect(await probeMp4(await readFile(file))).toMatchObject({ codec: 'avc', width: 720, height: 1280 });
-  await page.route('**/__test/ja.mp4', (route) => route.fulfill({ path: file, contentType: 'video/mp4' }));
-  // Only the Japanese subtitle reaches the sixth full-width character. The closing line starts further left too.
-  const [frame] = await sampleFrames(page, '/__test/ja.mp4', [9.8], {
-    year: { x: 136, y: 165, width: 15, height: 19 },
-    thanks: { x: 478, y: 181, width: 18, height: 19 },
-    pastMonths: { x: 140, y: 256, width: 60, height: 20 },
-  });
-  expect(frame!.year!.stddev).toBeGreaterThan(10);
-  expect(frame!.thanks!.stddev).toBeGreaterThan(10);
-  expect(frame!.pastMonths!.stddev).toBeLessThan(4);
-
-  await page.getByRole('button', { name: '新しく作る' }).click();
-  await expect(page.getByTestId('history-row')).toContainText('写真6枚 · ペア');
-  await page.goto('/en');
-  await page.getByTestId('history-row').getByRole('button').first().click();
-  // Without saved month assignments (as in older projects), the six photos still fill all six groups.
-  await page.getByRole('button', { name: 'Months', exact: true }).click();
-  const groups = page.getByRole('dialog', { name: 'Months' });
-  await expect(groups.getByRole('button', { name: / 1 photo$/ })).toHaveCount(6);
-  await groups.getByRole('button', { name: 'Done' }).click();
-  await page.getByRole('button', { name: 'Title', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Subtitle' })).toHaveValue('わたしの一年');
-});
-
-test('the month labels inside an exported video are in the language of the page', async ({ page }) => {
-  const photos = await makePhotos(page, SMALL);
-  const labels: number[] = [];
-  for (const [path, pick, template, render, download] of [
-    ['/en', 'Choose photos', 'Pairs', 'Make video', 'Download video file'],
-    ['/zh-tw', '從相簿選照片', '雙月格', '製作影片', '下載影片檔'],
-  ] as const) {
-    await page.goto(path);
-    await pickPhotos(page, photos, pick);
-    await page.getByRole('button', { name: template, exact: true }).click();
-    await page.getByRole('button', { name: render }).click();
-    const link = page.getByRole('link', { name: download });
-    await expect(link).toBeVisible({ timeout: 90_000 });
-    // Above the first place, to the right of where «1月 – 2月» ends and before «January – February» does.
-    const [last] = await sampleFrames(page, (await link.getAttribute('href'))!, [9.8], {
-      pastTheShortLabel: { x: 140, y: 256, width: 60, height: 20 },
-    });
-    labels.push(last!.pastTheShortLabel!.stddev);
-  }
-  const [english, chinese] = labels;
-  expect(english, 'the English label reaches here').toBeGreaterThan(10);
-  expect(chinese, 'the Chinese label has ended: blank paper').toBeLessThan(4);
-});
-
-test.describe('the English done screen on an iPhone inside Threads', () => {
-  test.use({ userAgent: `${IPHONE} Mobile/15E148 Barcelona 390.0.0.28.85` });
-  test('says what to choose in the share sheet, and how to leave when sharing fails', async ({ page }) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
-      Object.defineProperty(navigator, 'share', {
-        configurable: true,
-        value: async () => {
-          throw new DOMException('stub', 'NotAllowedError');
-        },
-      });
-    });
-    await page.goto('/en');
-    const banner = page.getByTestId('in-app-banner');
-    await expect(banner).toContainText('You opened this page inside Threads');
-    await banner.getByRole('button', { name: 'Keep going here' }).click();
-    await pickPhotos(page, await makePhotos(page, SMALL), 'Choose photos');
-    await make(page).click();
-    await expect(done(page)).toBeVisible({ timeout: 90_000 });
-    await expect(banner).toContainText('Open in browser');
-    await expect(banner).toContainText('pick your photos again');
-    await expect(banner.getByRole('button')).toHaveText(['Copy link']);
-    await expect(page.getByTestId('save-hint')).toHaveText(
-      'In the menu that opens, choose “Save Video”, or pick a friend to send it to',
-    );
-    await page.getByRole('button', { name: 'Save to Photos' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Sharing didn’t work' })).toContainText(
-      'Downloading may not work in this app either',
-    );
-  });
-});
-
-test('one English photo is not called photos', async ({ page }) => {
-  await page.goto('/en');
-  await pickPhotos(page, (await makePhotos(page, SMALL)).slice(0, 1), 'Choose photos');
-  await expect(page.getByTestId('duration')).toHaveText('At least 6 photos');
-  await expect(page.getByText('1 photo', { exact: true })).toBeVisible();
-  await expect(page.getByText('Add 5 more photos to preview')).toBeVisible();
-  await page.getByRole('button', { name: 'Photos', exact: true }).click();
-  // The sheet's heading says what is counted, so the figure stands alone.
-  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('Photos1');
+test('the licences page says where the code is and how it may be used, above the other licences', async ({ page }) => {
+  await page.goto('/zh-tw/licenses');
+  const section = page.locator('section', { has: page.getByRole('heading', { name: '原始碼', exact: true }) });
+  await expect(section.getByRole('link', { name: SOURCE })).toHaveAttribute('href', SOURCE);
+  await expect(section.getByRole('link', { name: 'PolyForm Noncommercial License 1.0.0' })).toHaveAttribute(
+    'href',
+    'https://polyformproject.org/licenses/noncommercial/1.0.0/',
+  );
+  await expect(section).toContainText(/非商業用途.*PolyForm Noncommercial License 1\.0\.0.*修改和分享/);
+  const above = (await section.boundingBox())!.y;
+  expect(above).toBeLessThan((await page.getByRole('heading', { name: /^Mediabunny/ }).boundingBox())!.y);
 });
 
 test.describe('the hand face on the English pages', () => {
