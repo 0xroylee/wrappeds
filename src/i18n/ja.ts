@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -127,10 +127,13 @@ export const ja: Record<keyof typeof zhHant, string> = {
   videoReady: '完成しました',
   quality: `${EXPORT_SIZE.width}p · {n}秒`,
   saveToAlbum: '写真アプリに保存',
-  saveVideoHint: '開いたメニューで「ビデオを保存」を選んでください',
+  saveVideoHint: '「ビデオを保存」を選ぶか、友だちを選んで送信できます',
+  sendVideo: '友だちに送る',
   downloadFile: '動画をダウンロード',
   shared: '共有しました',
   shareFailed: '共有できませんでした。「動画をダウンロード」をお試しください。',
+  sendLink: '友だちにリンクを送る',
+  inviteText: `${BRAND}で今年の振り返り動画を作ったよ。あなたも作ってみて！`,
   musicTip: '音楽を付けるなら、InstagramやThreadsへの投稿時に曲を選べます。',
   play: '再生',
   backToEdit: '編集に戻る',

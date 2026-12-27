@@ -1,7 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
+import { DOMAIN } from '../../config/brand';
 import { type Dictionary, fill } from '../../i18n';
 import { detectInApp, isIos } from '../../platform/env';
-import { canShareVideo, type ShareOutcome, shareVideo, VIDEO_FILE_NAME, videoFile } from '../../platform/share';
+import {
+  canShareVideo,
+  type ShareOutcome,
+  shareLink,
+  shareVideo,
+  VIDEO_FILE_NAME,
+  videoFile,
+} from '../../platform/share';
 import type { Result } from '../editor-state';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
@@ -30,13 +38,17 @@ export default function DoneScreen({
   const [playing, setPlaying] = useState(false);
   const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
   const sharing = useRef(false);
+  /** What the link row says once a tap had to do without the share sheet. */
+  const [linkLabel, setLinkLabel] = useState<string | null>(null);
+  const linking = useRef(false);
   const file = useMemo(() => videoFile(result.blob), [result.blob]);
   const [canShare] = useState(() => canShareVideo(file));
-  // «儲存影片» is what the share sheet of an iPhone or iPad calls it. Elsewhere the menu may have no such item.
+  // «儲存影片» is what the share sheet of an iPhone or iPad calls it. Elsewhere the menu may have no such item, so
+  // there the share sheet is for sending the video, and downloading is how to save it.
   const [namesSaveItem] = useState(isIos);
   const [inApp] = useState(() => detectInApp(navigator.userAgent) !== null);
   // Downloading is the main action when saving through the share sheet is not on offer or did not work.
-  const downloadFirst = !canShare || outcome === 'failed';
+  const downloadFirst = !canShare || !namesSaveItem || outcome === 'failed';
 
   function share() {
     if (sharing.current) return;
@@ -46,6 +58,44 @@ export default function DoneScreen({
       setOutcome(next);
     });
   }
+
+  function sendLink() {
+    if (linking.current) return;
+    linking.current = true;
+    // The public home page in this page's language, whichever host served this one.
+    const url = `https://${DOMAIN}${location.pathname}`;
+    void shareLink(t.inviteText, url).then((next) => {
+      linking.current = false;
+      if (next === 'copied') setLinkLabel(t.copied);
+      if (next === 'failed') setLinkLabel(url);
+    });
+  }
+
+  const shareSheet = canShare && (
+    <div>
+      <button type="button" onClick={share} className={downloadFirst ? SECONDARY : PRIMARY}>
+        <Icon name="share" className="size-5" />
+        {namesSaveItem ? t.saveToAlbum : t.sendVideo}
+      </button>
+      {/* UNVERIFIED: the share sheet's wording needs a check on a phone. */}
+      {namesSaveItem && (
+        <p data-testid="save-hint" className="pt-1.5 pb-1 text-center text-[13px] leading-4.5 text-kit-text-2">
+          {t.saveVideoHint}
+        </p>
+      )}
+    </div>
+  );
+  const download = (
+    <a
+      href={result.url}
+      download={VIDEO_FILE_NAME}
+      data-primary={downloadFirst}
+      className={downloadFirst ? PRIMARY : SECONDARY}
+    >
+      <Icon name="save" className="size-5" />
+      {t.downloadFile}
+    </a>
+  );
 
   return (
     <div className="enter-screen fixed inset-0 flex justify-center bg-black">
@@ -123,33 +173,22 @@ export default function DoneScreen({
         )}
         <InAppBanner t={t} canStay={false} note={t.inAppDoneNote} />
         <div className="shrink-0 border-t border-kit-line px-4 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-          {canShare && (
-            <div className="mb-2">
-              <button type="button" onClick={share} className={downloadFirst ? SECONDARY : PRIMARY}>
-                <Icon name="share" className="size-5" />
-                {t.saveToAlbum}
-              </button>
-              {namesSaveItem && (
-                <p data-testid="save-hint" className="pt-1.5 pb-1 text-center text-[13px] leading-4.5 text-kit-text-2">
-                  {t.saveVideoHint}
-                </p>
-              )}
-            </div>
-          )}
-          <a
-            href={result.url}
-            download={VIDEO_FILE_NAME}
-            data-primary={downloadFirst}
-            className={downloadFirst ? PRIMARY : SECONDARY}
-          >
-            <Icon name="save" className="size-5" />
-            {t.downloadFile}
-          </a>
+          <div className="flex flex-col gap-2">
+            {namesSaveItem ? shareSheet : download}
+            {namesSaveItem ? download : shareSheet}
+          </div>
           <p role="status" className="pt-2 text-center text-sm empty:hidden">
             {outcome === 'shared' && t.shared}
             {outcome === 'failed' && (inApp ? t.inAppShareFailed : t.shareFailed)}
           </p>
-          <p className="flex items-start justify-center gap-2 pt-3 text-[13px] leading-4.5 text-pretty text-kit-text-2">
+          <button
+            type="button"
+            onClick={sendLink}
+            className="kit-button mt-1 w-full text-kit-blue select-all hover:text-kit-blue-hi"
+          >
+            {linkLabel ?? t.sendLink}
+          </button>
+          <p className="flex items-start justify-center gap-2 pt-1 text-[13px] leading-4.5 text-pretty text-kit-text-2">
             <Icon name="music" className="mt-px size-4" />
             {soundtrack ? t.musicIncluded : t.musicTip}
           </p>
