@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -8,6 +8,26 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   homeTitle: `${YEAR} 年度回顾视频制作・免费照片短片`,
   homeDescription: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张照片，制作你的 ${YEAR} 年度回顾视频。免费使用模板，即时预览，无需注册。照片保留在手机上，不会上传。`,
   language: '语言',
+  browserLanguage: '使用浏览器语言',
+
+  createAI: '用 AI 做短片',
+  aiIntro: '复制提示词，粘贴给你的 AI 助手。选好风格后，保存助手发来的 ZIP 文件。',
+  grokPrompt: '请阅读我今年在 X 的帖子，用我的照片和视频制作一支年度回顾短片。问我喜欢什么风格，或根据我的帖子推荐。请按照 https://wrappeds.com/agent.md 制作。',
+  musePrompt: '请看看我今年在 Instagram 和 Threads 的帖子，把最美好的回忆做成一支年度回顾短片。问我喜欢什么风格，或给我一个惊喜。请按照 https://wrappeds.com/agent.md 制作。',
+  copyPrompt: '复制提示词',
+  manualCopy: '请选择并复制下方的提示词。',
+  aiAccess: 'AI 助手需要读取你的帖子和影音。Wrappeds 只在本设备上打开 ZIP 文件。',
+  openProject: '打开回顾短片',
+  importHint: '选择从 Grok Bot 或 Muse 保存的 ZIP 文件，无需解压。',
+  chooseZip: '选择 ZIP 文件',
+  openingProject: '正在打开回顾短片…',
+  badArchive: '请选择原始 ZIP 文件，或请助手重新打包，不要加入其他文件或密码。',
+  badProject: '缺少剪辑设置或格式错误。请助手按照 Wrappeds 指南重新制作 ZIP 文件。',
+  badMedia: '有照片或视频缺失或无法读取。请助手检查文件，使用 JPEG 照片或 H.264 MP4 视频。',
+  projectSize: '解压后超过 500 MB，请助手缩小文件。',
+  projectCount: '请助手在 ZIP 文件中放入 6–30 张照片或视频。',
+  projectPreview: '预览你的回顾短片',
+  memories: '{n} 个回忆',
 
   headline: `制作你的 ${YEAR} 年度回顾视频`,
   free: '免费',
@@ -91,6 +111,13 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   nestAmount: '小图大小',
   nestChoice: '位置',
   nestOptions: '自动|居中|四角',
+  pairGroups: '月份分组',
+  pairReset: '重新平均分配',
+  pairMissing: '每组至少要有一张照片',
+  pairOrder: '长按拖动排序，最后一张会留在格内',
+  pairFinal: '定格',
+  pairMove: '点照片移到这一组',
+  pairMovePhoto: '移入第 {n} 张',
   pairsAmount: '飞入时间',
   pairsChoice: '标记',
   pairsOptions: '月份|数字|隐藏',
@@ -130,10 +157,13 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '保存到相册',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: '在打开的菜单里选「存储视频」',
+  saveVideoHint: '在打开的菜单里选「存储视频」，或选朋友直接发给对方',
+  sendVideo: '发给朋友',
   downloadFile: '下载视频文件',
   shared: '已分享',
   shareFailed: '分享没有成功，请改用「下载视频文件」',
+  sendLink: '把网址发给朋友',
+  inviteText: `我用 ${BRAND} 做了这一年的回顾视频，你也来做一个：`,
   musicTip: '想加音乐？发 IG 或 Threads 时选一首歌。',
   play: '播放',
   backToEdit: '回去修改',

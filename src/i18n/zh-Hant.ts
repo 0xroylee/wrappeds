@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 
@@ -7,6 +7,26 @@ export const zhHant = {
   homeTitle: `${YEAR} 年度回顧影片製作・免費照片短片`,
   homeDescription: `選 ${MIN_PHOTOS}–${MAX_PHOTOS} 張照片，做一支專屬於你的 ${YEAR} 年度回顧影片。免費套用模板，立即預覽，免註冊。照片留在手機裡，不會上傳。`,
   language: '語言',
+  browserLanguage: '使用瀏覽器語言',
+
+  createAI: '用 AI 做短片',
+  aiIntro: '複製提示詞，貼給你的 AI 助理。選好風格後，存下助理傳來的 ZIP 檔。',
+  grokPrompt: '請閱讀我今年在 X 的貼文，用我的照片和影片製作一支年度回顧短片。問我喜歡什麼風格，或根據我的貼文推薦。請依照 https://wrappeds.com/agent.md 製作。',
+  musePrompt: '請看看我今年在 Instagram 和 Threads 的貼文，把最美好的回憶做成一支年度回顧短片。問我喜歡什麼風格，或給我一個驚喜。請依照 https://wrappeds.com/agent.md 製作。',
+  copyPrompt: '複製提示詞',
+  manualCopy: '請選取並複製下方的提示詞。',
+  aiAccess: 'AI 助理需要讀取你的貼文和影音。Wrappeds 只在這台裝置上開啟 ZIP 檔。',
+  openProject: '開啟回顧短片',
+  importHint: '選擇從 Grok Bot 或 Muse 存下的 ZIP 檔，不用解壓縮。',
+  chooseZip: '選擇 ZIP 檔',
+  openingProject: '正在開啟回顧短片…',
+  badArchive: '請選擇原始 ZIP 檔，或請助理重新打包，不要加入其他檔案或密碼。',
+  badProject: '缺少剪輯設定或格式錯誤。請助理依照 Wrappeds 指南重新製作 ZIP 檔。',
+  badMedia: '有照片或影片遺失或無法讀取。請助理檢查檔案，使用 JPEG 照片或 H.264 MP4 影片。',
+  projectSize: '解壓縮後超過 500 MB，請助理縮小檔案。',
+  projectCount: '請助理在 ZIP 檔中放入 6–30 張照片或影片。',
+  projectPreview: '預覽你的回顧短片',
+  memories: '{n} 個回憶',
 
   headline: `用照片製作 ${YEAR} 年度回顧影片`,
   free: '免費',
@@ -90,6 +110,13 @@ export const zhHant = {
   nestAmount: '小圖大小',
   nestChoice: '位置',
   nestOptions: '自動|置中|四角',
+  pairGroups: '月份分組',
+  pairReset: '重新平均分配',
+  pairMissing: '每組至少要有一張照片',
+  pairOrder: '長按拖曳排序，最後一張會留在格內',
+  pairFinal: '定格',
+  pairMove: '點照片移到這一組',
+  pairMovePhoto: '移入第 {n} 張',
   pairsAmount: '飛入時間',
   pairsChoice: '標記',
   pairsOptions: '月份|數字|隱藏',
@@ -129,10 +156,13 @@ export const zhHant = {
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '儲存到相簿',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: '在打開的選單裡選「儲存影片」',
+  saveVideoHint: '在打開的選單裡選「儲存影片」，或選朋友直接傳給對方',
+  sendVideo: '傳給朋友',
   downloadFile: '下載影片檔',
   shared: '已分享',
   shareFailed: '分享沒有成功，請改用「下載影片檔」',
+  sendLink: '把網址傳給朋友',
+  inviteText: `我用 ${BRAND} 做了這一年的回顧影片，你也來做一支：`,
   musicTip: '想加音樂？發 IG 或 Threads 時選一首歌。',
   play: '播放',
   backToEdit: '回去修改',

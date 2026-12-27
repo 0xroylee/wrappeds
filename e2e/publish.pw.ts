@@ -1,5 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { type Browser, expect, type Page } from '@playwright/test';
+import { DOMAIN } from '../src/config/brand';
+import { dictionaries } from '../src/i18n';
+import { zhHant } from '../src/i18n/zh-Hant';
 import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
 import { libraryChunk } from './helpers/library';
@@ -119,6 +122,13 @@ const done = (page: Page) => page.getByRole('heading', { name: '影片做好了'
 const downloadLink = (page: Page) => page.getByRole('link', { name: '下載影片檔' });
 const alert = (page: Page) => page.getByRole('alertdialog');
 const save = (page: Page) => page.getByRole('button', { name: '儲存到相簿' });
+/** What opens the share sheet for the video where it is not for saving: everywhere but an iPhone or iPad. */
+const send = (page: Page) => page.getByRole('button', { name: '傳給朋友', exact: true });
+/** The ways to get the video out, in the order they are offered. */
+const ways = (page: Page) => save(page).or(send(page)).or(downloadLink(page));
+const sendLink = (page: Page) => page.getByRole('button', { name: zhHant.sendLink });
+/** The public home page, which is what a friend is sent. */
+const HOME_URL = `https://${DOMAIN}/zh-tw`;
 const banner = (page: Page) => page.getByTestId('in-app-banner');
 const sheet = (page: Page) => page.getByRole('dialog', { name: '加到主畫面，紀錄不會不見' });
 const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿選照片' });
@@ -146,7 +156,7 @@ function watchCounts(page: Page) {
 const COUNT = { v: 1, res: 720, tpl: 'nest', n: 6, loc: 'zh-Hant' };
 
 async function openEditor(page: Page) {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
@@ -477,7 +487,7 @@ test('has the right colours when the check failed as the page loaded', async ({ 
   });
   // Only to know that the check has run, and failed, before the fault ends.
   const failed = page.waitForEvent('console', (message) => message.text().startsWith('colour range not detected'));
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await failed;
   await mend(page);
   await pickGreyFirst(page);
@@ -503,7 +513,7 @@ test('has the right colours from an encoder that labels its video BT.601 full ra
       }
     };
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickGreyFirst(page);
   await makeVideo(page);
   await expectRightColours(page, player, baseURL!);
@@ -530,7 +540,7 @@ test('cancels at once while the colour check hangs, and the next video has the r
     });
   });
   const sent = watchCounts(page);
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickGreyFirst(page);
   await make(page).click();
   await expect(percent(page)).toHaveText('0%');
@@ -550,19 +560,23 @@ test('cancels at once while the colour check hangs, and the next video has the r
 type ShareAnswer = 'ok' | 'AbortError' | 'NotAllowedError';
 
 /**
- * `navigator.share` replaced by a stub that records what it was given, and answers as `__answer` says at the time of
- * the tap. A video is then made.
+ * `navigator.share` replaced by a stub that records what it was given, a file or a link, and answers as `__answer`
+ * says at the time of the tap. A video is then made.
  */
 async function stubShare(page: Page, canShare: boolean) {
   await page.addInitScript((canShare) => {
     const shares: { name: string; type: string; size: number; tapped: boolean }[] = [];
-    Object.assign(window, { __shares: shares, __answer: 'ok' });
+    const links: { text?: string; url?: string; tapped: boolean }[] = [];
+    Object.assign(window, { __shares: shares, __links: links, __answer: 'ok' });
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: canShare ? () => true : undefined });
     Object.defineProperty(navigator, 'share', {
       configurable: true,
-      value: async ({ files }: { files: File[] }) => {
-        const { name, type, size } = files[0]!;
-        shares.push({ name, type, size, tapped: navigator.userActivation?.isActive ?? true });
+      value: async ({ files, text, url }: ShareData) => {
+        const tapped = navigator.userActivation?.isActive ?? true;
+        if (files) {
+          const { name, type, size } = files[0]!;
+          shares.push({ name, type, size, tapped });
+        } else links.push({ text, url, tapped });
         const answer = (window as unknown as { __answer: string }).__answer;
         if (answer !== 'ok') throw new DOMException('stub', answer);
       },
@@ -575,46 +589,73 @@ async function stubShare(page: Page, canShare: boolean) {
 
 const shares = (page: Page) =>
   page.evaluate(() => (window as unknown as { __shares: { size: number }[] }).__shares);
+const links = (page: Page) => page.evaluate(() => (window as unknown as { __links: unknown[] }).__links);
 const answerShare = (page: Page, answer: ShareAnswer) =>
   page.evaluate((answer) => void Object.assign(window, { __answer: answer }), answer);
 
-// The three answers of the share sheet, tapped one after another on the same video.
-test('shares the MP4 straight from the tap, and says what became of it', async ({ page }) => {
-  await stubShare(page, true);
-  await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
-  expect(await shares(page)).toEqual([]);
+/**
+ * On an iPhone the share sheet saves the video, so it is the main action. Elsewhere it sends the video, and the
+ * download is the main action. `filled` is whether the download is the main one before anything fails.
+ */
+for (const { engine, device, tap, order, filled } of [
+  { engine: 'webkit', device: 'an iPhone', tap: save, order: ['儲存到相簿', '下載影片檔'], filled: 'false' },
+  { engine: 'chromium', device: 'an Android phone', tap: send, order: ['下載影片檔', '傳給朋友'], filled: 'true' },
+]) {
+  test.describe(`the share sheet of ${device}`, () => {
+    test.skip(({ browserName }) => browserName !== engine, `the ${device} project`);
 
-  await test.step('stays quiet when the share sheet is closed', async () => {
-    await answerShare(page, 'AbortError');
-    await save(page).click();
-    await expect.poll(async () => (await shares(page)).length).toBe(1);
-    await expect(page.getByRole('status').filter({ hasText: /分享/ })).toHaveCount(0);
-    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
-    await expect(save(page)).toBeEnabled();
-  });
+    // The three answers of the share sheet, tapped one after another on the same video, then the link.
+    test('shares the MP4 straight from the tap, and says what became of it', async ({ page }) => {
+      await stubShare(page, true);
+      await expect(ways(page)).toHaveText(order);
+      await expect(downloadLink(page)).toHaveAttribute('data-primary', filled);
+      expect(await shares(page)).toEqual([]);
 
-  await test.step('says it was shared', async () => {
-    await answerShare(page, 'ok');
-    await save(page).click();
-    await expect(page.getByText('已分享')).toBeVisible();
-    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'false');
-    const [, shared, ...rest] = await shares(page);
-    expect(rest).toEqual([]);
-    expect(shared).toMatchObject({ name: 'wrappeds-2026.mp4', type: 'video/mp4', tapped: true });
-    expect(shared!.size).toBeGreaterThan(10_000);
-  });
+      await test.step('stays quiet when the share sheet is closed', async () => {
+        await answerShare(page, 'AbortError');
+        await tap(page).click();
+        await expect.poll(async () => (await shares(page)).length).toBe(1);
+        await expect(page.getByRole('status').filter({ hasText: /分享/ })).toHaveCount(0);
+        await expect(downloadLink(page)).toHaveAttribute('data-primary', filled);
+        await expect(tap(page)).toBeEnabled();
+      });
 
-  await test.step('points to the download when sharing is not allowed', async () => {
-    await answerShare(page, 'NotAllowedError');
-    await save(page).click();
-    await expect(page.getByText('分享沒有成功')).toBeVisible();
-    await expect(downloadLink(page)).toHaveAttribute('data-primary', 'true');
+      await test.step('says it was shared', async () => {
+        await answerShare(page, 'ok');
+        await tap(page).click();
+        await expect(page.getByText('已分享')).toBeVisible();
+        await expect(downloadLink(page)).toHaveAttribute('data-primary', filled);
+        const [, shared, ...rest] = await shares(page);
+        expect(rest).toEqual([]);
+        expect(shared).toMatchObject({ name: 'wrappeds-2026.mp4', type: 'video/mp4', tapped: true });
+        expect(shared!.size).toBeGreaterThan(10_000);
+      });
+
+      await test.step('points to the download when sharing is not allowed', async () => {
+        await answerShare(page, 'NotAllowedError');
+        await tap(page).click();
+        await expect(page.getByText('分享沒有成功')).toBeVisible();
+        await expect(downloadLink(page)).toHaveAttribute('data-primary', 'true');
+        // The buttons stay where they were.
+        await expect(ways(page)).toHaveText(order);
+      });
+
+      await test.step('sends a friend the address of the site, and no file', async () => {
+        await answerShare(page, 'ok');
+        const before = (await shares(page)).length;
+        await sendLink(page).click();
+        await expect.poll(() => links(page)).toEqual([{ text: zhHant.inviteText, url: HOME_URL, tapped: true }]);
+        expect((await shares(page)).length).toBe(before);
+        await expect(sendLink(page)).toBeVisible();
+      });
+    });
   });
-});
+}
 
 test('offers only the download without canShare', async ({ page }) => {
   await stubShare(page, false);
   await expect(save(page)).toHaveCount(0);
+  await expect(send(page)).toHaveCount(0);
   // And no word about the share sheet's «儲存影片».
   await expect(page.getByTestId('save-hint')).toHaveCount(0);
   await expect(downloadLink(page)).toHaveAttribute('data-primary', 'true');
@@ -623,25 +664,57 @@ test('offers only the download without canShare', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('wrappeds-2026.mp4');
 });
 
+test('copies the address where there is no share sheet, and shows it where the clipboard refuses', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          if (!(window as { __mended?: boolean }).__mended) throw new DOMException('stub', 'NotAllowedError');
+          Object.assign(window, { __copied: text });
+        },
+      },
+    });
+  });
+  await openEditor(page);
+  await makeVideo(page);
+
+  await sendLink(page).click();
+  const address = page.getByRole('button', { name: HOME_URL });
+  await expect(address).toBeVisible();
+
+  await mend(page);
+  await address.click();
+  await expect(page.getByRole('button', { name: zhHant.copied })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __copied: string }).__copied)).toBe(HOME_URL);
+});
+
 /** `share` is whether this browser offers the share sheet, as an iPhone does. */
 async function makeShared(page: Page, path: string, share: boolean) {
   await page.addInitScript((share) => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => share });
-    Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async (data: ShareData) => {
+        Object.assign(window, { __links: [data] });
+      },
+    });
   }, share);
   await page.goto(path);
-  await pickPhotos(page, await makePhotos(page, SMALL), /從相簿選照片|从相册选照片/);
-  await page.getByRole('button', { name: /製作影片|制作视频/ }).click();
-  await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件/ })).toBeVisible({ timeout: 90_000 });
+  await pickPhotos(page, await makePhotos(page, SMALL), /從相簿選照片|从相册选照片|写真を選ぶ/);
+  await page.getByRole('button', { name: /製作影片|制作视频|動画を作る/ }).click();
+  await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件|動画をダウンロード/ })).toBeVisible({ timeout: 90_000 });
 }
 
 test.describe('on an iPhone', () => {
   test.use({ userAgent: SAFARI });
-  for (const [path, save, hint, tip] of [
-    ['/', '儲存到相簿', '在打開的選單裡選「儲存影片」', '想加音樂？'],
-    ['/zh-cn', '保存到相册', '在打开的菜单里选「存储视频」', '想加音乐？'],
+  for (const [path, locale, save, hint, tip] of [
+    ['/ja', 'ja', '写真アプリに保存', '「ビデオを保存」を選ぶか、友だちを選んで送信できます', '音楽を付けるなら'],
+    ['/zh-tw', 'zh-Hant', '儲存到相簿', '在打開的選單裡選「儲存影片」，或選朋友直接傳給對方', '想加音樂？'],
+    ['/zh-cn', 'zh-Hans', '保存到相册', '在打开的菜单里选「存储视频」，或选朋友直接发给对方', '想加音乐？'],
   ] as const) {
-    test(`${path} says what to choose in the share sheet`, async ({ page }) => {
+    test(`${path} explains the share sheet and sends a link in the same language`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 664 });
       await makeShared(page, path, true);
       const button = page.getByRole('button', { name: save });
@@ -650,28 +723,33 @@ test.describe('on an iPhone', () => {
       for (const part of [button, line, page.getByRole('link'), page.getByText(tip)]) {
         await expect(part).toBeInViewport({ ratio: 1 });
       }
+      const t = dictionaries[locale];
+      await page.getByRole('button', { name: t.sendLink }).click();
+      await expect.poll(() => links(page)).toEqual([{ text: t.inviteText, url: `https://${DOMAIN}${path}` }]);
     });
   }
 });
 
 /**
  * «儲存影片» is what the share sheet of an iPhone or iPad calls it, in whatever app or browser. Elsewhere the menu
- * may well have no such item, so nothing is said. `touch` is what `navigator.maxTouchPoints` says.
+ * may well have no such item, so nothing is said: the download saves the video and the share sheet sends it.
+ * `touch` is what `navigator.maxTouchPoints` says.
  */
-for (const [name, userAgent, touch, told] of [
+for (const [name, userAgent, touch, ios] of [
   ['an iPad, which calls itself a Mac', MAC, 5, true],
   ['a Mac', MAC, 0, false],
   ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36', 5, false],
 ] as const) {
   test.describe(name, () => {
     test.use({ userAgent });
-    test(`the line about «儲存影片» is ${told ? 'there' : 'left out'}`, async ({ page }) => {
+    test(`${ios ? 'saving through the share sheet' : 'the download'} comes first`, async ({ page }) => {
       await page.addInitScript((touch) => {
         Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => touch });
       }, touch);
-      await makeShared(page, '/', true);
-      await expect(page.getByRole('button', { name: '儲存到相簿' })).toBeVisible();
-      await expect(page.getByTestId('save-hint')).toHaveCount(told ? 1 : 0);
+      await makeShared(page, '/zh-tw', true);
+      await expect(ways(page)).toHaveText(ios ? ['儲存到相簿', '下載影片檔'] : ['下載影片檔', '傳給朋友']);
+      await expect(downloadLink(page)).toHaveAttribute('data-primary', String(!ios));
+      await expect(page.getByTestId('save-hint')).toHaveCount(ios ? 1 : 0);
     });
   });
 }
@@ -682,7 +760,7 @@ for (const [name, userAgent, shown] of IN_APPS) {
   test.describe(name, () => {
     test.use({ userAgent });
     test('says how to open the page in a browser', async ({ page }) => {
-      await page.goto('/?from=test');
+      await page.goto('/zh-tw?from=test');
       await expect(banner(page)).toContainText(`你在 ${shown} 裡打開了這頁`);
       await expect(banner(page)).toContainText('點右上角 ⋯ → 用瀏覽器開啟');
       await expect(banner(page).getByRole('button', { name: '複製網址' })).toBeVisible();
@@ -741,7 +819,7 @@ test.describe('the done screen inside Threads, with no share sheet', () => {
   test.use({ userAgent: IN_APPS[0][1] });
   test('says that saving here may fail and how to leave', async ({ page }) => {
     await stubWebViewShare(page, 'missing');
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await makeInApp(page, HANT);
     await expectWayOut(
       page,
@@ -760,7 +838,7 @@ test.describe('the done screen inside Instagram, when sharing fails', () => {
   test.use({ userAgent: IN_APPS[1][1] });
   test('does not send people to a download that may do nothing', async ({ page }) => {
     await stubWebViewShare(page, 'refused');
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await makeInApp(page, HANT);
     await expectWayOut(page, '你在 Instagram 裡打開了這頁', /Safari 或 Chrome/, /要重選照片/, '複製網址');
     await page.getByRole('button', { name: '儲存到相簿' }).click();
@@ -792,7 +870,7 @@ test.describe('plain Safari', () => {
   test.use({ userAgent: SAFARI });
 
   test('offers the Home Screen after the first video, until dismissed', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(pickButton(page)).toBeEnabled();
     // Nothing is offered before there is a video.
     await expect(banner(page)).toHaveCount(0);
@@ -815,7 +893,7 @@ test.describe('plain Safari', () => {
   test('hides the sheet when opened from the Home Screen', async ({ page }) => {
     // What a finished export leaves behind.
     await page.addInitScript(() => localStorage.setItem('pw1.madeVideo', '1'));
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(sheet(page)).toBeVisible();
 
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
@@ -831,7 +909,7 @@ test('shows the unsupported screen without VideoEncoder', async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { VideoEncoder?: unknown }).VideoEncoder;
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toHaveCount(0);
 });
@@ -842,7 +920,7 @@ test('shows the unsupported screen when 720x1280 H.264 is refused', async ({ pag
     VideoEncoder.isConfigSupported = async (config) =>
       config.width === 720 && config.height === 1280 ? { supported: false, config } : supported(config);
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
   // A real "cannot encode" answer, which a reload does not change.
   await expect(page.getByRole('button', { name: '重新整理' })).toHaveCount(0);
@@ -872,7 +950,7 @@ for (const feature of MISSING) {
       const owner = path.reduce((at, key) => (at as Record<string, object>)[key]!, window as object);
       if (!delete (owner as Record<string, unknown>)[name]) throw new Error(`${feature} stayed`);
     }, feature);
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
     // The versions the screen sends people to are the ones the site is built for.
     await expect(page.getByRole('listitem')).toContainText(['iOS 16.4', 'Chrome 111', 'Chrome 111']);
@@ -885,7 +963,7 @@ test.describe('inside an app that cannot make videos', () => {
     await page.addInitScript(() => {
       delete (window as { VideoEncoder?: unknown }).VideoEncoder;
     });
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
     await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
     const href = await banner(page).getByRole('link', { name: '用瀏覽器開啟' }).getAttribute('href');
@@ -895,7 +973,7 @@ test.describe('inside an app that cannot make videos', () => {
 
   test('the screen for a page that did not load has it too', async ({ page }) => {
     await page.route(libraryChunk(), (route) => route.abort());
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '載入沒有完成，請重新整理' })).toBeVisible();
     await expect(page.getByRole('button', { name: '重新整理' })).toBeVisible();
     await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
@@ -906,7 +984,7 @@ test.describe('inside an app that cannot make videos', () => {
 
 for (const [home, words] of [
   [
-    '/',
+    '/zh-tw',
     {
       failed: '載入沒有完成，請重新整理',
       reload: '重新整理',
@@ -997,7 +1075,7 @@ test.describe('history', () => {
   test('lists a video after a reload, reopens it as it was, and re-exports into the same record', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(make(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '我做過的影片' })).toHaveCount(0);
     await pickSix(page);
@@ -1085,7 +1163,7 @@ test.describe('history', () => {
   });
 
   test('reopens a video made with a retired template, on the other language page, as it was', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1115,7 +1193,7 @@ test.describe('history', () => {
   });
 
   test('deletes a video after asking', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1168,7 +1246,7 @@ test.describe('history', () => {
 
   test('keeps the last 10 of 11 videos', async ({ page }) => {
     test.setTimeout(5 * 60_000);
-    await page.goto('/');
+    await page.goto('/zh-tw');
     const files = await makePhotos(page, SMALL);
     const ids: string[] = [];
     for (let i = 0; i < 11; i++) {
@@ -1226,7 +1304,7 @@ test.describe('history', () => {
       await page.getByRole('button', { name: '完成' }).click();
     };
 
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1270,7 +1348,7 @@ test.describe('history', () => {
   });
 
   test('says when a video cannot be opened, takes its row away, and opens the others', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1314,7 +1392,7 @@ test.describe('history', () => {
         throw new DOMException('injected', 'SecurityError');
       };
     });
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
     await expect(page.getByTestId('template-card')).toHaveCount(7);
 
@@ -1328,7 +1406,7 @@ test.describe('history', () => {
   });
 
   for (const [home, words] of [
-    ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
+    ['/zh-tw', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
     ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', six: '6 张照片', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
   ] as const) {
     test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {

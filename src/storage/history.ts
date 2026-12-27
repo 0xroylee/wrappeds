@@ -1,3 +1,4 @@
+import { type PairGroups, readPairGroups } from '../templates/pair-groups';
 import { type Adjustments, readAdjustments } from '../templates/adjustments';
 /**
  * The videos made in this browser: their settings and downscaled photos, never the MP4. One IndexedDB database
@@ -27,6 +28,7 @@ export type Project = {
   subtitle: string | null;
   seed: number;
   adjustments?: Adjustments;
+  pairGroups?: PairGroups;
   /** In video order. */
   photos: readonly ProjectPhoto[];
 };
@@ -88,6 +90,7 @@ function parseProject(value: unknown): Project | null {
     subtitle: subtitle === null ? null : sanitizeLine(subtitle, LIMITS.subtitle),
     seed: seed as number,
     adjustments: readAdjustments(record.adjustments),
+    pairGroups: readPairGroups(record.pairGroups, photos),
     photos,
   };
 }

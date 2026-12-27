@@ -1,8 +1,10 @@
+import type { PairGroups } from '../templates/pair-groups';
 import type { Adjustment, Adjustments } from '../templates/adjustments';
 import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
 import type { PhotoAsset } from '../media/photo-pipeline';
+import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
 import type { Scene, TemplateId } from '../templates/contract';
 
@@ -30,7 +32,9 @@ export type EditorState = {
   /** In video order. */
   photos: readonly Photo[];
   /** The photo deleted last and where it was, for as long as it can be put back. */
-  removed: { photo: Photo; index: number } | null;
+  removed: { photo: Photo; index: number; pairGroups?: PairGroups } | null;
+  /** Absent until manually arranged. */
+  pairGroups?: PairGroups;
   adjustments: Adjustments;
   templateId: TemplateId;
   /** `null` until edited: the video then shows the words of its language. */
@@ -55,6 +59,7 @@ export type Action =
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'textSet'; title: string; subtitle: string }
+  | { type: 'pairsSet'; groups?: PairGroups }
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photoRead'; done: number; photo: Photo | null }
@@ -67,6 +72,7 @@ export type Action =
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
+  | { type: 'imported'; draft: Draft; photos: Photo[] }
   | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
   | { type: 'exportCancelled' }
@@ -134,6 +140,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
         title: sanitizeLine(action.title, LIMITS.title),
         subtitle: sanitizeLine(action.subtitle, LIMITS.subtitle),
       };
+    case 'pairsSet':
+      return { ...state, pairGroups: action.groups };
     case 'adjusted':
       return { ...state, adjustments: { ...state.adjustments, [state.templateId]: action.value } };
     case 'templateSet':
@@ -153,6 +161,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
         ...state,
         phase: 'edit',
         photos: [...state.photos, ...state.incoming],
+        pairGroups: state.photos.length ? state.pairGroups?.map((group, i) =>
+          i === 5 ? [...group, ...state.incoming.map(photo => photo.id)] : group,
+        ) : undefined,
         incoming: [],
         toasts,
         nextToastId: id,
@@ -166,14 +177,15 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'removed': {
       const index = state.photos.findIndex((photo) => photo.id === action.id);
       if (index < 0) return state;
-      const removed = { photo: state.photos[index]!, index };
-      return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), removed };
+      const removed = { photo: state.photos[index]!, index, pairGroups: state.pairGroups };
+      const pairGroups = state.pairGroups?.map(group => group.filter(id => id !== action.id));
+      return { ...state, photos: state.photos.filter((photo) => photo.id !== action.id), pairGroups, removed };
     }
     case 'removalUndone': {
       if (!state.removed) return state;
       const photos = [...state.photos];
       photos.splice(state.removed.index, 0, state.removed.photo);
-      return { ...state, photos, removed: null };
+      return { ...state, photos, pairGroups: state.removed.pairGroups, removed: null };
     }
     case 'removalDropped':
       return { ...state, removed: null };
@@ -186,6 +198,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, percent: Math.max(state.percent, action.percent) };
     case 'exportSucceeded':
       return { ...state, phase: 'done', result: action.result, projectId: action.projectId };
+    case 'imported': {
+      const { templateId, seed, title, subtitle, adjustment } = action.draft;
+      return {
+        ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
+        adjustments: { [templateId]: adjustment },
+      };
+    }
     case 'restored': {
       // Only from the home page: a slow read must not replace what was started meanwhile.
       if (state.phase !== 'home') return state;
@@ -200,6 +219,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         subtitle,
         seed,
         adjustments: action.project.adjustments ?? {},
+        pairGroups: action.project.pairGroups,
         projectId: id,
         videoLocale: locale,
         nextToastId: state.nextToastId,
@@ -222,12 +242,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
 
 /** The one description of the video. The preview and the export both draw from it. */
 export function buildScene(
-  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'photos' | 'seed'>,
+  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed' | 'pairGroups'> & { photos: readonly Omit<Photo, 'thumb'>[] },
   locale: Locale,
 ): Scene {
   const words = videoStrings(locale);
   return {
     templateId: state.templateId,
+    pairGroups: state.pairGroups,
     title: state.title ?? words.title,
     subtitle: state.subtitle ?? words.subtitle,
     photos: state.photos.map(({ id, width, height, caption, cutout, motion, detail }) => ({
@@ -246,7 +267,7 @@ export function buildScene(
 
 /** What history keeps of the video just made. */
 export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
-  const { templateId, title, subtitle, seed } = state;
+  const { templateId, title, subtitle, seed, pairGroups } = state;
   const photos = state.photos.map(({ id, name, width, height, caption }) => ({ id, name, width, height, caption }));
-  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, seed, photos, adjustments: state.adjustments };
+  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, seed, photos, ...(pairGroups && { pairGroups }), adjustments: state.adjustments };
 }

@@ -2,11 +2,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type Dictionary } from '../../i18n';
 import { FPS } from '../../core/timeline';
 import { soundtrackFile } from '../../media/soundtrack';
-import { blobOfTier } from '../../media/photo-pipeline';
+import { blobOfTier, type PhotoAsset } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
 import { representativeFrame } from '../../templates/adjustments';
-import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 import css from './editor.module.css';
 
@@ -25,14 +24,14 @@ export default function PreviewCanvas({
   t: Dictionary;
   scene: Scene;
   tpl: Template;
-  photos: readonly Photo[];
+  photos: readonly PhotoAsset[];
   hold: Hold;
-  onCompare: (original: boolean) => void;
-  onSwipe: (step: number) => void;
+  onCompare?: (original: boolean) => void;
+  onSwipe?: (step: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<PreviewPlayer | null>(null);
-  const byId = useRef(new Map<string, Photo>());
+  const byId = useRef(new Map<string, PhotoAsset>());
   const music = useRef<HTMLAudioElement>(null);
   const [audible, setAudible] = useState(false);
   const [loadedTrack, setLoadedTrack] = useState<Template['soundtrack']>();
@@ -57,7 +56,7 @@ export default function PreviewCanvas({
     const touch = gesture.current;
     gesture.current = null;
     window.clearTimeout(touch?.timer);
-    if (touch?.comparing) onCompare(false);
+    if (touch?.comparing) onCompare?.(false);
   };
   const total = tpl.frames(photos.length);
 
@@ -152,7 +151,7 @@ export default function PreviewCanvas({
           const timer = window.setTimeout(() => {
             if (!gesture.current) return;
             gesture.current.comparing = true;
-            onCompare(true);
+            onCompare?.(true);
           }, 220);
           gesture.current = { x: e.clientX, y: e.clientY, start: e.timeStamp, timer, comparing: false };
         }}
@@ -171,7 +170,7 @@ export default function PreviewCanvas({
           const elapsed = e.timeStamp - touch.start;
           if (Math.hypot(dx, dy) < 8 && elapsed < 220) setPlaying(p => !p);
           else if (dx > dy && dx > 8 && (dx > e.currentTarget.clientWidth * 0.2 || dx > elapsed * 0.4))
-            onSwipe(e.clientX < touch.x ? 1 : -1);
+            onSwipe?.(e.clientX < touch.x ? 1 : -1);
         }}
         aria-label={t.preview}
         role="img"

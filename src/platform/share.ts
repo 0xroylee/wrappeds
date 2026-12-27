@@ -19,3 +19,23 @@ export async function shareVideo(file: File): Promise<ShareOutcome> {
     return (error as Error).name === 'AbortError' ? 'cancelled' : 'failed';
   }
 }
+
+export type LinkOutcome = ShareOutcome | 'copied';
+
+/** Call straight from a tap, as `shareVideo`. Where the share sheet is missing or refuses, `url` is copied instead. */
+export async function shareLink(text: string, url: string): Promise<LinkOutcome> {
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text, url });
+      return 'shared';
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') return 'cancelled';
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}

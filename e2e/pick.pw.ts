@@ -44,7 +44,7 @@ async function thumbnails(page: Page) {
 }
 
 test('keeps the picked order, skips a corrupt file, and fills transparency with white', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const jpegs = await makePhotos(page);
   const [png] = await makePhotos(page, [{ width: 900, height: 900, color: '#1f618d', png: true }]);
   const corrupt = { name: 'bad.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('nope') };
@@ -69,7 +69,7 @@ test('keeps the picked order, skips a corrupt file, and fills transparency with 
 });
 
 test('keeps the first 30 of 35', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const files = await makeMany(page, 35);
   await pickPhotos(page, files);
   await expect(page.getByText('已保留前 30 張')).toBeVisible({ timeout: 60_000 });
@@ -80,7 +80,7 @@ test('keeps the first 30 of 35', async ({ page }) => {
 });
 
 test('needs 6 photos, adds after the existing ones, and deletes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const files = await makeMany(page, 34);
   await pickPhotos(page, files.slice(0, 4));
 
@@ -125,7 +125,7 @@ test('shows numbered tiles while preparing, and cancel drops the batch', async (
       const state = window as unknown as { __allow: number; __started: number };
       state.__allow = state.__started + more;
     }, more);
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const files = await makeMany(page, 14);
   const badges = page.getByRole('main').getByRole('listitem');
 
@@ -158,7 +158,7 @@ test('shows a photo the fast decoder refuses', async ({ page }) => {
         ? Promise.reject(new DOMException('refused', 'InvalidStateError'))
         : decode(...args)) as typeof createImageBitmap;
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page));
   await expect(page.getByRole('button', { name: '製作影片' })).toBeEnabled();
   await openPhotos(page);
@@ -167,7 +167,7 @@ test('shows a photo the fast decoder refuses', async ({ page }) => {
 });
 
 test('30 large photos make a video', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makeMany(page, 30, PHOTOS));
   await page.getByRole('button', { name: '製作影片' }).click({ timeout: 60_000 });
   const link = page.getByRole('link', { name: '下載影片檔' });
@@ -190,7 +190,7 @@ test.describe('inside Threads', () => {
 
   test('on a short phone, scrolling shows both footer links below the pick button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 700 });
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
     const button = page.getByRole('button', { name: '從相簿選照片' });
     await expect(button).toBeEnabled();
@@ -212,7 +212,7 @@ test.describe('inside Threads', () => {
 test('the row of templates always ends on a cut-off card', async ({ page }) => {
   for (const [width, height] of [[360, 568], [375, 553], [390, 600], [412, 600], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto('/');
+    await page.goto('/zh-tw');
 
     await expect(async () => {
       const cutOff = await page.getByTestId('template-card').evaluateAll((cards) => {

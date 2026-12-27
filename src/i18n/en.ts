@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -9,6 +9,26 @@ export const en: Record<keyof typeof zhHant, string> = {
   homeTitle: `Free ${YEAR} Recap Video Maker – Your ${YEAR} Wrapped`,
   homeDescription: `Make your own ${YEAR} Wrapped video from ${MIN_PHOTOS}–${MAX_PHOTOS} photos. Free templates, instant previews, no sign-up. Your photos stay on your phone.`,
   language: 'Language',
+  browserLanguage: 'Use browser language',
+
+  createAI: 'Create with AI',
+  aiIntro: 'Copy a prompt and paste it into your bot. Choose a style together, then save the ZIP it sends you.',
+  grokPrompt: 'Read my X posts from this year and create a Wrapped using my photos and videos. Ask me what style I want, or recommend one based on my posts. Follow https://wrappeds.com/agent.md.',
+  musePrompt: 'Look through my Instagram and Threads posts from this year and create a Wrapped of my best memories. Ask me what style I want, or surprise me. Follow https://wrappeds.com/agent.md.',
+  copyPrompt: 'Copy prompt',
+  manualCopy: 'Select and copy the prompt below.',
+  aiAccess: 'Your bot needs access to your posts and media. Wrappeds opens the ZIP on this device.',
+  openProject: 'Open a Wrapped',
+  importHint: 'Choose the ZIP you saved from Grok Bot or Muse. Keep it zipped.',
+  chooseZip: 'Choose ZIP file',
+  openingProject: 'Opening your Wrapped…',
+  badArchive: 'Choose the original project ZIP. Ask your bot to repackage it without extra files or a password.',
+  badProject: 'The editing instructions are missing or invalid. Ask your bot to rebuild the ZIP using the Wrappeds guide.',
+  badMedia: 'A photo or clip is missing or unreadable. Ask your bot to check the files and use JPEG photos or H.264 MP4 clips.',
+  projectSize: 'The project exceeds 500 MB unzipped. Ask your bot for a smaller version.',
+  projectCount: 'Ask your bot to include 6–30 photos or clips in the ZIP.',
+  projectPreview: 'Preview your Wrapped',
+  memories: '{n} memories',
 
   headline: `Make your ${YEAR} recap video`,
   free: 'Free',
@@ -92,6 +112,13 @@ export const en: Record<keyof typeof zhHant, string> = {
   nestAmount: 'Inset size',
   nestChoice: 'Position',
   nestOptions: 'Auto|Center|Corners',
+  pairGroups: 'Months',
+  pairReset: 'Split evenly',
+  pairMissing: 'Each group needs a photo',
+  pairOrder: 'Hold and drag to reorder. The last photo stays in the frame.',
+  pairFinal: 'Final',
+  pairMove: 'Tap a photo to move it here',
+  pairMovePhoto: 'Move photo {n} here',
   pairsAmount: 'Glide time',
   pairsChoice: 'Labels',
   pairsOptions: 'Months|Numbers|None',
@@ -131,10 +158,13 @@ export const en: Record<keyof typeof zhHant, string> = {
   quality: `${EXPORT_SIZE.width}p · {n}s`,
   saveToAlbum: 'Save to Photos',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: 'In the menu that opens, choose “Save Video”',
+  saveVideoHint: 'In the menu that opens, choose “Save Video”, or pick a friend to send it to',
+  sendVideo: 'Send to a friend',
   downloadFile: 'Download video file',
   shared: 'Shared',
   shareFailed: 'Sharing didn’t work. Use “Download video file” instead.',
+  sendLink: 'Send the link to a friend',
+  inviteText: `I made a recap video of my year with ${BRAND}. Make yours:`,
   musicTip: 'Want music? Pick a song when you post on IG or Threads.',
   play: 'Play',
   backToEdit: 'Back to editing',

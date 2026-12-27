@@ -1,0 +1,24 @@
+# Wrappeds
+
+> Wrappeds turns 6–30 photos or short video clips into a vertical 9:16 MP4 recap. The browser imports, edits and exports media on the user's device without uploading it to Wrappeds.
+
+## Create an editable project
+
+Use only media the user has authorized you to access. Return the project ZIP privately with a preview link in the user's language. The user chooses whether to export or share the video.
+
+- [Agent guide](https://wrappeds.com/agent.md) — Choose media and a template, package the ZIP and deliver it to the user.
+- [Project schema v1](https://wrappeds.com/project-v1.schema.json) — Validate project.json before packaging.
+
+## Preview a project
+
+Ask the user to open the link and choose the ZIP without unpacking it.
+
+- [English](https://wrappeds.com/en#import)
+- [繁體中文](https://wrappeds.com/zh-tw#import)
+- [简体中文](https://wrappeds.com/zh-cn#import)
+- [日本語](https://wrappeds.com/ja#import)
+
+## Optional
+
+- [Licenses and privacy](https://wrappeds.com/en/licenses)
+- [Source code](https://github.com/0xroylee/wrappeds)

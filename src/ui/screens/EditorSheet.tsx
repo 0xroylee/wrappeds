@@ -47,16 +47,17 @@ export function SheetHeader({ t, title, onDone, onCancel }: {
 }
 
 /** The existing editor is paused and inert underneath this panel. */
-export function EditorSheet({ t, title, label, covered, onDone, children, keyboard = false }: {
+export function EditorSheet({ t, title, label, covered, onDone, onCancel, children, keyboard = false }: {
   t: Dictionary; title: ReactNode; label: string; covered?: boolean; onDone: () => void;
-  children: ReactNode; keyboard?: boolean;
+  children: ReactNode; keyboard?: boolean; onCancel?: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   const close = () => dismissSheet(sheet.current, onDone);
+  const cancel = () => dismissSheet(sheet.current, onCancel ?? onDone);
   useEffect(() => {
     if (covered) return;
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) close();
+      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) cancel();
     };
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
@@ -82,7 +83,7 @@ export function EditorSheet({ t, title, label, covered, onDone, children, keyboa
     <div className={css.backdrop} inert={covered} aria-hidden={covered || undefined}>
       <div ref={sheet} role="dialog" aria-modal="true" aria-label={label}
         className={css.sheet} data-keyboard={keyboard || undefined}>
-        <SheetHeader t={t} title={title} onDone={close} />
+        <SheetHeader t={t} title={title} onDone={close} onCancel={onCancel && cancel} />
         {children}
       </div>
     </div>

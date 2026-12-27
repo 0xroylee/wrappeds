@@ -20,7 +20,9 @@ import FailedAlert from './screens/FailedAlert';
 import HomeScreenSheet from './HomeScreenSheet';
 import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
+import PairSheet from './screens/PairSheet';
 import PhotoSheet from './screens/PhotoSheet';
+import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
 import { CaptionMode, TitleMode } from './screens/TextMode';
 import UnsupportedScreen from './screens/UnsupportedScreen';
@@ -31,7 +33,9 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
+  const [projectPage, setProjectPage] = useState('');
   const [swapped, setSwapped] = useState(false);
+  const [pairsOpen, setPairsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [titleOpen, setTitleOpen] = useState(false);
@@ -44,13 +48,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const exporting = useRef<AbortController | null>(null);
   /** Counts the wishes to open something, so that a record read too late is dropped. */
   const opening = useRef(0);
-  const history = useHistory(state.phase === 'home');
+  const inProject = state.phase === 'home' && !!projectPage;
+  const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
-  const { templateId, title, subtitle, photos, seed } = state;
+  const { templateId, title, subtitle, photos, seed, pairGroups } = state;
   const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
-    () => buildScene({ templateId, title, subtitle, photos, seed }, videoLocale),
-    [templateId, title, subtitle, photos, seed, videoLocale],
+    () => buildScene({ templateId, title, subtitle, photos, seed, pairGroups }, videoLocale),
+    [templateId, title, subtitle, photos, seed, pairGroups, videoLocale],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -58,8 +63,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
   kept.current = photos;
 
   useEffect(() => {
+    function readHash() {
+      opening.current++;
+      setProjectPage(['#ai', '#import'].includes(location.hash) ? location.hash : '');
+    }
+    readHash();
+    window.addEventListener('hashchange', readHash);
     setReady(true);
     return () => {
+      window.removeEventListener('hashchange', readHash);
       reading.current?.abort();
       exporting.current?.abort();
     };
@@ -89,6 +101,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
       stopCalibration?.();
     };
   }, []);
+
+  function leaveProject() {
+    window.history.replaceState(window.history.state, '', location.pathname + location.search);
+    setProjectPage('');
+  }
 
   function openPicker(templateId?: TemplateId) {
     wanted.current = templateId;
@@ -143,6 +160,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
   async function make() {
     // A second tap can arrive before the button is gone.
     if (exporting.current || state.photos.length < MIN_PHOTOS) return;
+    if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
+      setPairsOpen(true);
+      return;
+    }
     const controller = new AbortController();
     exporting.current = controller;
     setSheetOpen(false);
@@ -231,7 +252,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
   return (
     <main lang={locale} data-swapped={swapped || undefined}>
-      {ready && (
+      {ready && !inProject && (
         <input
           ref={input}
           type="file"
@@ -253,7 +274,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <UnsupportedScreen t={t} reason={state.unsupported} />
       ) : (
         <>
-          {state.phase === 'home' && (
+          {inProject && (
+            <ProjectScreen key={projectPage} locale={locale} importing={projectPage === '#import'}
+              onCancel={leaveProject} onDone={draft => {
+                const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
+                dispatch({ type: 'imported', draft, photos });
+                leaveProject();
+              }} />
+          )}
+          {state.phase === 'home' && !projectPage && (
             <HomeScreen
               t={t}
               locale={locale}
@@ -291,9 +320,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
               scene={scene}
               adjustment={state.adjustments[scene.templateId]}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
-              covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
+              covered={sheetOpen || pairsOpen || titleOpen || leaving !== null || state.failure !== null}
               percent={state.phase === 'exporting' ? state.percent : null}
               onAdd={pick}
+              onOpenPairs={() => setPairsOpen(true)}
               onOpenPhotos={() => setSheetOpen(true)}
               onEditTitle={() => setTitleOpen(true)}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
@@ -301,6 +331,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onMake={make}
               onCancel={cancelExport}
             />
+          )}
+          {state.phase === 'edit' && pairsOpen && (
+            <PairSheet t={t} photos={photos} initial={pairGroups}
+              onCancel={() => setPairsOpen(false)}
+              onDone={groups => {
+                dispatch({ type: 'pairsSet', groups });
+                setPairsOpen(false);
+              }} />
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
@@ -386,7 +424,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               </div>
             </AlertDialog>
           )}
-          <HomeScreenSheet t={t} phase={state.phase} />
+          {!inProject && <HomeScreenSheet t={t} phase={state.phase} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

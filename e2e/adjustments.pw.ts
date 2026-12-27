@@ -5,7 +5,7 @@ import { probeMp4, sampleFrames } from './helpers/mp4';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 async function openEditor(page: Page) {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(button(page, '調整效果')).toBeEnabled();

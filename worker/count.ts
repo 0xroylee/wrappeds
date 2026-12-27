@@ -1,4 +1,5 @@
-import { type CountPayload, LOCALES, TEMPLATE_IDS } from '../src/core/count';
+import { type CountPayload, TEMPLATE_IDS } from '../src/core/count';
+import { LOCALES } from '../src/core/locales';
 import { EXPORT_SIZE } from '../src/core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../src/core/timeline';
 
