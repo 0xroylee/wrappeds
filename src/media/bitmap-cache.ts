@@ -36,9 +36,9 @@ export class BitmapCache implements AssetProvider {
 
   private evict(clip?: PhotoId) {
     if (clip) {
-      // Keep the current and next sample of each clip. Static thumbnails have their own lifetime.
+      // Three panels can show different instants of the same video.
       const frames = [...this.entries.keys()].filter((key) => key.startsWith('V') && key.endsWith(':' + clip));
-      for (const key of frames.slice(0, -2)) this.drop(key);
+      for (const key of frames.slice(0, -3)) this.drop(key);
     }
     const large = [...this.entries.keys()].filter((key) => !key.startsWith('S:') && !key.startsWith('V'));
     for (const key of large.slice(0, -LARGE_LIMIT)) this.drop(key);
@@ -55,17 +55,27 @@ export class BitmapCache implements AssetProvider {
   /** A decode may never settle, so the wait for it ends with the signal. */
   async ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup> {
     const found = new Map<string, ImageBitmap>();
-    const all = Promise.all(reqs.map(async (req) => found.set(keyOf(req.id, req.tier), await this.load(req))));
+    const all = Promise.all(reqs.map(async (req) => {
+      const bitmap = await this.load(req);
+      found.set(keyOf(req.id, req.tier, req.sample), bitmap);
+    }));
     try {
       await (signal ? untilAborted(all, signal) : all);
     } catch (error) {
       // A decode given up on is not kept either: the next ask must not wait on it again.
       if (signal?.aborted) {
-        for (const { id, tier, sample } of reqs) if (!found.has(keyOf(id, tier))) this.drop(keyOf(id, tier, sample));
+        for (const { id, tier, sample } of reqs) if (!found.has(keyOf(id, tier, sample))) this.drop(keyOf(id, tier, sample));
       }
       throw error;
     }
-    return (id, tier) => found.get(keyOf(id, tier))!;
+    // Single-sample templates use the two-argument lookup. Resolve its default
+    // in request order so asynchronous decode order can never change a frame.
+    for (const { id, tier, sample } of reqs) {
+      if (sample !== undefined && !found.has(keyOf(id, tier))) {
+        found.set(keyOf(id, tier), found.get(keyOf(id, tier, sample))!);
+      }
+    }
+    return (id, tier, sample) => found.get(keyOf(id, tier, sample))!;
   }
 
   prefetch(reqs: readonly AssetReq[]) {
