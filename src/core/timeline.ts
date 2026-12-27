@@ -3,6 +3,10 @@ export const MIN_FRAMES = 300;
 export const MAX_FRAMES = 600;
 export const MIN_PHOTOS = 6;
 export const MAX_PHOTOS = 30;
+// Opening + 185 separate photo entrances + closing.
+export const TIMELINE_LIMIT = 187;
+export const TIMELINE_FRAMES = 1074;
+export const mediaLimit = (template: string) => template === 'timeline' ? TIMELINE_LIMIT : MAX_PHOTOS;
 
 export const clampFrames = (frames: number): number => Math.min(MAX_FRAMES, Math.max(MIN_FRAMES, frames));
 

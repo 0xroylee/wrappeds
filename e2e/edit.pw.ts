@@ -18,8 +18,8 @@ test.afterEach(() => {
   expect(pageErrors).toEqual([]);
 });
 
-/** The templates a person can pick. A new video starts with the first. */
-const NAMES = ['畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
+/** The order of templates on the home page and in the editor. */
+const NAMES = ['時間軸', '畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -80,7 +80,7 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await expect(chosen(page)).toHaveText(/畫中畫$/);
 });
 
-test('shows only the seven offered templates on the home cards and in the editor', async ({ page }) => {
+test('shows only the eight offered templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/zh-tw');
   const cards = page.getByTestId('template-card');
   await expect(cards).toHaveCount(NAMES.length);
@@ -119,7 +119,7 @@ test('a story turns to the next template on a tap and on a swipe, and closes', a
 test('a card shows its template drawn from the sample photos', async ({ page }) => {
   await page.goto('/zh-tw');
   const canvas = page.getByTestId('template-card').first().locator('canvas');
-  await expect(canvas).toHaveAttribute('data-template', 'nest');
+  await expect(canvas).toHaveAttribute('data-template', 'timeline');
 });
 
 test.describe('with motion enabled', () => {

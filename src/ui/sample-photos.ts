@@ -27,7 +27,7 @@ export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
 }
 
 const shares: Partial<Record<TemplateId, number>> = {
-  nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3,
+  timeline: 0.87, nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3,
 };
 
 export function posterFrame(tpl: Template): number {

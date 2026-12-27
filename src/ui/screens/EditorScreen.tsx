@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
+import { MAX_PHOTOS, mediaLimit, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
+import { readTimelineAudio, type TimelineAudio } from '../../media/timeline-audio';
 import type { Hold } from '../../render/preview-player';
 import type { Scene, TemplateId } from '../../templates/contract';
 import { pairLabel } from '../../templates/pair-groups';
@@ -37,6 +38,7 @@ export default function EditorScreen({
   scene,
   adjustment,
   onAdjust,
+  onAudio,
   covered,
   percent,
   onAdd,
@@ -52,6 +54,7 @@ export default function EditorScreen({
   photos: readonly Photo[];
   scene: Scene;
   adjustment?: Adjustment;
+  onAudio: (audio?: TimelineAudio) => void;
   onAdjust: (value: Adjustment) => void;
   /** A sheet, a text mode or an alert is in front. */
   covered: boolean;
@@ -67,6 +70,24 @@ export default function EditorScreen({
   onCancel: () => void;
 }) {
   const exporting = percent !== null;
+  const audioInput = useRef<HTMLInputElement>(null);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const audioRequest = useRef(0);
+  useEffect(() => () => { audioRequest.current++; }, []);
+  async function selectAudio(file: File) {
+    const request = ++audioRequest.current;
+    setLoadingAudio(true);
+    setAudioError(false);
+    try {
+      const audio = await readTimelineAudio(file);
+      if (audioRequest.current === request) onAudio(audio);
+    } catch {
+      if (audioRequest.current === request) setAudioError(true);
+    } finally {
+      if (audioRequest.current === request) setLoadingAudio(false);
+    }
+  }
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
   const id = scene.templateId;
   const empty = id === 'pairs' ? scene.pairGroups?.findIndex(group => !group.length) ?? -1 : -1;
@@ -103,7 +124,7 @@ export default function EditorScreen({
   }
 
   function swipe(step: number) {
-    if (panel || exporting) return;
+    if (panel || exporting || photos.length > MAX_PHOTOS) return;
     const index = offered.findIndex(item => item.id === id);
     onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
   }
@@ -134,7 +155,7 @@ export default function EditorScreen({
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
         <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
-        <p className="mt-1 text-[13px] text-white/80">{t.range}</p>
+        <p className="mt-1 text-[13px] text-white/80">{id === 'timeline' ? t.timelineRange : t.range}</p>
         <button
           type="button"
           onClick={onAdd}
@@ -167,9 +188,9 @@ export default function EditorScreen({
                 <strong>{templateName(t, id)}</strong>
                 <span>{count}</span>
               </button>
-              <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>
+              {id !== 'timeline' && <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>}
               <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
-              {photos.length < MAX_PHOTOS && (
+              {photos.length < mediaLimit(id) && (
                 <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
               )}
             </div>
@@ -186,6 +207,18 @@ export default function EditorScreen({
                 aria-label={t.speed + ' ' + (value?.speed ?? 100) / 100 + '×'}>
                 <Icon name="speed" />{(value?.speed ?? 100) / 100}×
               </button>
+              {id === 'timeline' && (
+                <>
+                  <input ref={audioInput} type="file" hidden accept="audio/*,video/*" onChange={event => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void selectAudio(file);
+                  }} />
+                  <button type="button" disabled={exporting || loadingAudio} onClick={() => audioInput.current?.click()}>
+                    <Icon name="music" />{loadingAudio ? '…' : t.audioFile}
+                  </button>
+                </>
+              )}
               {id === 'pairs' && (
                 <button type="button" disabled={exporting || !!missing} onClick={onOpenPairs}>
                   <Icon name="squares" />{t.pairGroups}
@@ -201,6 +234,14 @@ export default function EditorScreen({
               )}
             </div>
           )}
+          {id === 'timeline' && audioError && <p role="alert" className="px-4 pt-2 text-sm">{t.audioFailed}</p>}
+          {scene.localAudio && !exporting && (
+            <div className="flex items-center gap-2 px-4 text-sm text-kit-text-2">
+              <span className="min-w-0 flex-1 truncate">{scene.localAudio.name}</span>
+              <button type="button" disabled={loadingAudio} aria-label={t.removeAudio} className="grid place-items-center"
+                onClick={() => { onAudio(undefined); setAudioError(false); }}><Icon name="cross" className="size-4" /></button>
+            </div>
+          )}
           <div className={css.bottom}>
             {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : (
               <>
@@ -212,7 +253,7 @@ export default function EditorScreen({
                     {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
                   </button>
                 ) : (
-                  <button type="button" className={css.make} data-return="make" disabled={!!missing} onClick={onMake}>
+                  <button type="button" className={css.make} data-return="make" disabled={!!missing || loadingAudio} onClick={onMake}>
                     {missing ? fill(t.needMore, missing) : t.make}
                   </button>
                 )}
@@ -220,7 +261,7 @@ export default function EditorScreen({
             )}
           </div>
         </div>
-        {panel && <AdjustmentSheet ref={sheet} t={t} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
+        {panel && <AdjustmentSheet hasCues={scene.localAudio?.cues} ref={sheet} t={t} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
           onChange={value => setPanel({ ...panel, value })} onClose={close} />}
       </div>
     </div>

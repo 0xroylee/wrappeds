@@ -4,14 +4,20 @@ import type { Scene, Template, TemplateId } from './contract';
 export const SPEED = { min: 75, max: 200, step: 5 };
 
 const stills: Partial<Record<TemplateId, number>> = {
-  nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
+  timeline: 935, nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
 };
 
 /** Show a useful frame even when motion is turned off. */
 export const representativeFrame = (id: TemplateId, speed = 100) => Math.round((stills[id] ?? 0) * 100 / speed);
 
 /** Integer percentages keep saved speeds and audio filenames unambiguous. */
-export type Adjustment = { speed: number; amount: number; option: number; shuffle: number };
+export type Adjustment = {
+  speed: number; amount: number; option: number; shuffle: number;
+  countdown?: boolean; celebration?: boolean;
+  startYear?: number; endYear?: number;
+};
+
+export const timelineSpeed = { ...SPEED, step: 25 };
 export type Adjustments = Partial<Record<TemplateId, Adjustment>>;
 
 type Controls = {
@@ -20,6 +26,7 @@ type Controls = {
   shuffle?: boolean;
 };
 export const controls: Partial<Record<TemplateId, Controls>> = {
+  timeline: { min: 60, max: 140, normal: 100, soft: [80, 2], dynamic: [120, 1] },
   nest: { min: 15, max: 42, normal: 25, soft: [20, 0], dynamic: [36, 2], shuffle: true },
   pairs: { min: 60, max: 150, normal: 100, soft: [125, 0], dynamic: [70, 1] },
   pile: { min: 70, max: 130, normal: 100, soft: [85, 0], dynamic: [118, 2], shuffle: true },
@@ -32,7 +39,7 @@ export const controls: Partial<Record<TemplateId, Controls>> = {
 export function preset(id: TemplateId, style: 'soft' | 'original' | 'dynamic' = 'original'): Adjustment {
   const spec = controls[id];
   const [amount, option] = !spec || style === 'original' ? [spec?.normal ?? 100, 0] : spec[style];
-  return { amount, option, speed: style === 'soft' ? 80 : style === 'dynamic' ? 125 : 100, shuffle: 0 };
+  return { amount, option, speed: style === 'soft' ? (id === 'timeline' ? 75 : 80) : style === 'dynamic' ? 125 : 100, shuffle: 0 };
 }
 
 export function reshuffle(id: TemplateId, value: Adjustment): Adjustment {
@@ -52,10 +59,20 @@ export function readAdjustments(raw: unknown): Adjustments {
     const limits = controls[id]!;
     if (!value) continue;
     const { speed, amount, option, shuffle } = value;
-    if (Number.isInteger(speed) && speed >= SPEED.min && speed <= SPEED.max && speed % SPEED.step === 0 &&
+    if (Number.isInteger(speed) && speed >= SPEED.min && speed <= SPEED.max && speed % (id === 'timeline' ? timelineSpeed.step : SPEED.step) === 0 &&
         Number.isInteger(amount) && amount >= limits.min && amount <= limits.max &&
         [0, 1, 2].includes(option) && Number.isInteger(shuffle) && shuffle >= 0 && shuffle <= 0xffffffff) {
-      result[id] = { speed, amount, option, shuffle };
+      const saved: Adjustment = { speed, amount, option, shuffle };
+      if (id === 'timeline') {
+        for (const key of ['countdown', 'celebration'] as const) {
+          if (typeof value[key] === 'boolean') saved[key] = value[key];
+        }
+        for (const key of ['startYear', 'endYear'] as const) {
+          const year = value[key];
+          if (year !== undefined && Number.isInteger(year) && year >= 1000 && year <= 9999) saved[key] = year;
+        }
+      }
+      result[id] = saved;
     }
   }
   return result;
@@ -74,10 +91,12 @@ export function atSpeed(base: Template, speed = 100): Template {
   const source = (f: number, scene: Scene) => {
     const n = scene.photos.length;
     const t = f * (base.frames(n) - 1) / (frames(n) - 1);
-    return base.id === 'mosaic' ? Math.round(t) : t;
+    return base.id === 'mosaic' || base.id === 'timeline' ? Math.round(t) : t;
   };
   return {
-    ...base, frames, durationFor: n => frames(n) / FPS,
+    ...base, frames,
+    brandCardAt: base.brandCardAt === undefined ? undefined : Math.round(base.brandCardAt * 100 / speed),
+    durationFor: n => frames(n) / FPS,
     assetsAt: (f, scene) => base.assetsAt(source(f, scene), scene),
     draw: (ctx, f, scene, assets) => base.draw(ctx, source(f, scene), scene, assets),
   };

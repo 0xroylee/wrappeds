@@ -211,7 +211,7 @@ test('sticker: a photo with transparent parts is a sticker as it is, in the vide
   expect(near(first!.beside!.rgb, [176, 58, 46]), `beside ${first!.beside!.rgb}`).toBe(true);
 });
 
-test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', async ({ page }) => {
+test('lasts 10 to 20 seconds in the short templates at 6 and at 30 photos', async ({ page }) => {
   await page.goto('/zh-tw');
   const files = await makeMany(page, 30);
   await pickPhotos(page, files.slice(0, 6));
@@ -321,6 +321,30 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   }
   expect(shots[1]!.centre!.rgb[2]).toBeGreaterThan(220);
   expect(shots[2]!.centre!.rgb[1]).toBeGreaterThan(220);
+});
+
+test('timeline: a full roll reaches the closing photo with 1,074 frames and no automatic music', async ({ page }, info) => {
+  await page.goto('/zh-tw');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  const pictures = await makePhotos(page, Array.from({ length: 186 }, (_, i) => ({
+    width: 240, height: 160, color: i === 185 ? '#fb4935' : '#385acf',
+  })));
+  await page.getByTestId('template-card').first().getByRole('button').click();
+  await pickPhotos(page, [await colourClip(page), ...pictures], '用時間軸模板選照片');
+  await expect(page.getByRole('button', { name: '製作影片' })).toBeEnabled({ timeout: 60000 });
+  const link = await make(page);
+  const download = page.waitForEvent('download');
+  await link.click();
+  const path = info.outputPath('timeline.mp4');
+  await (await download).saveAs(path);
+  const video = await probeMp4(await readFile(path));
+  expect(video.frames).toBe(1074);
+  expect(video.audio).toBeNull();
+  const [middle, last] = await sampleFrames(page, (await link.getAttribute('href'))!, [10.5, 30.2], {
+    monitor: { x: 40, y: 190, width: 45, height: 40 },
+  });
+  expect(middle!.monitor!.rgb[2]).toBeGreaterThan(180);
+  expect(last!.monitor!.rgb[0]).toBeGreaterThan(220);
 });
 
 test('pairs: the preview, MP4 and reopened project use the chosen months and order once', async ({ page }) => {

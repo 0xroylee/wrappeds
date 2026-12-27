@@ -27,7 +27,7 @@ export default function DoneScreen({
 }: {
   t: Dictionary;
   result: Result;
-  soundtrack: boolean;
+  soundtrack?: 'music' | 'local';
   /** Why the video was not kept in history. */
   notice: string | null;
   onBack: () => void;
@@ -190,7 +190,7 @@ export default function DoneScreen({
           </button>
           <p className="flex items-start justify-center gap-2 pt-1 text-[13px] leading-4.5 text-pretty text-kit-text-2">
             <Icon name="music" className="mt-px size-4" />
-            {soundtrack ? t.musicIncluded : t.musicTip}
+            {soundtrack === 'local' ? t.localTrack : soundtrack ? t.musicIncluded : t.musicTip}
           </p>
         </div>
       </div>
