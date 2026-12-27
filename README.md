@@ -32,7 +32,7 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
    <img src="docs/readme/en-making.webp" width="260" alt="The progress of the video being made">
 
-6. **Save it.** Tap **Save to Photos**, or **Download video file**.
+6. **Save it.** Tap **Save to Photos** (iPhone, iPad), or **Download video file**.
 
    <img src="docs/readme/en-done.webp" width="260" alt="The finished video with the save buttons">
 
@@ -54,9 +54,11 @@ From left to right:
 
 The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small "wrappeds.com" in the bottom right corner.
 
-**iPhone and iPad.** Tap **Save to Photos**. In the menu that opens, choose **Save Video**. If that does not work, tap **Download video file**.
+**iPhone and iPad.** Tap **Save to Photos**. In the menu that opens, choose **Save Video**, or pick a friend to send the video to. If that does not work, tap **Download video file**.
 
-**Android.** Tap **Save to Photos** if you see it, and pick where to put the video in the menu that opens. Or tap **Download video file**. What the menu offers depends on your phone.
+**Android.** Tap **Download video file** to save it. To send it, tap **Send to a friend** if you see it, which opens the share menu. What the menu offers depends on your phone.
+
+**Send the link to a friend** shares the address of the site, not your video.
 
 **Opened from Threads, Instagram or another app?** A link you tap inside an app usually opens in that app's own browser, where saving may not work. The page shows a note about this in Threads, Instagram, Facebook, LINE, WeChat, Xiaohongshu and TikTok.
 

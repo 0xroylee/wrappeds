@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -132,10 +132,13 @@ export const en: Record<keyof typeof zhHant, string> = {
   quality: `${EXPORT_SIZE.width}p · {n}s`,
   saveToAlbum: 'Save to Photos',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: 'In the menu that opens, choose “Save Video”',
+  saveVideoHint: 'In the menu that opens, choose “Save Video”, or pick a friend to send it to',
+  sendVideo: 'Send to a friend',
   downloadFile: 'Download video file',
   shared: 'Shared',
   shareFailed: 'Sharing didn’t work. Use “Download video file” instead.',
+  sendLink: 'Send the link to a friend',
+  inviteText: `I made a recap video of my year with ${BRAND}. Make yours:`,
   musicTip: 'Want music? Pick a song when you post on IG or Threads.',
   play: 'Play',
   backToEdit: 'Back to editing',

@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 import type { zhHant } from './zh-Hant';
@@ -131,10 +131,13 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '保存到相册',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: '在打开的菜单里选「存储视频」',
+  saveVideoHint: '在打开的菜单里选「存储视频」，或选朋友直接发给对方',
+  sendVideo: '发给朋友',
   downloadFile: '下载视频文件',
   shared: '已分享',
   shareFailed: '分享没有成功，请改用「下载视频文件」',
+  sendLink: '把网址发给朋友',
+  inviteText: `我用 ${BRAND} 做了这一年的回顾视频，你也来做一个：`,
   musicTip: '想加音乐？发 IG 或 Threads 时选一首歌。',
   play: '播放',
   backToEdit: '回去修改',

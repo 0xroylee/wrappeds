@@ -237,7 +237,9 @@ test.describe('the English done screen on an iPhone inside Threads', () => {
     await expect(banner).toContainText('Open in browser');
     await expect(banner).toContainText('pick your photos again');
     await expect(banner.getByRole('button')).toHaveText(['Copy link']);
-    await expect(page.getByTestId('save-hint')).toHaveText('In the menu that opens, choose “Save Video”');
+    await expect(page.getByTestId('save-hint')).toHaveText(
+      'In the menu that opens, choose “Save Video”, or pick a friend to send it to',
+    );
     await page.getByRole('button', { name: 'Save to Photos' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Sharing didn’t work' })).toContainText(
       'Downloading may not work in this app either',
