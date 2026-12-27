@@ -1,3 +1,4 @@
+import { type Adjustments, readAdjustments } from '../templates/adjustments';
 /**
  * The videos made in this browser: their settings and downscaled photos, never the MP4. One IndexedDB database
  * with two stores, and every change is one transaction over both, so a project is never half there.
@@ -25,6 +26,7 @@ export type Project = {
   title: string | null;
   subtitle: string | null;
   seed: number;
+  adjustments?: Adjustments;
   /** In video order. */
   photos: readonly ProjectPhoto[];
 };
@@ -85,6 +87,7 @@ function parseProject(value: unknown): Project | null {
     title: title === null ? null : sanitizeLine(title, LIMITS.title),
     subtitle: subtitle === null ? null : sanitizeLine(subtitle, LIMITS.subtitle),
     seed: seed as number,
+    adjustments: readAdjustments(record.adjustments),
     photos,
   };
 }

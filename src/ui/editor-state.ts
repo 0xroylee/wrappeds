@@ -1,3 +1,4 @@
+import type { Adjustment, Adjustments } from '../templates/adjustments';
 import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
@@ -30,6 +31,7 @@ export type EditorState = {
   photos: readonly Photo[];
   /** The photo deleted last and where it was, for as long as it can be put back. */
   removed: { photo: Photo; index: number } | null;
+  adjustments: Adjustments;
   templateId: TemplateId;
   /** `null` until edited: the video then shows the words of its language. */
   title: string | null;
@@ -53,6 +55,7 @@ export type Action =
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
   | { type: 'textSet'; title: string; subtitle: string }
+  | { type: 'adjusted'; value: Adjustment }
   | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photoRead'; done: number; photo: Photo | null }
   | { type: 'ingestFinished'; failed: number; truncated: number }
@@ -80,6 +83,7 @@ export const initialState: EditorState = {
   failure: null,
   photos: [],
   removed: null,
+  adjustments: {},
   templateId: 'nest',
   title: null,
   subtitle: null,
@@ -130,6 +134,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
         title: sanitizeLine(action.title, LIMITS.title),
         subtitle: sanitizeLine(action.subtitle, LIMITS.subtitle),
       };
+    case 'adjusted':
+      return { ...state, adjustments: { ...state.adjustments, [state.templateId]: action.value } };
     case 'templateSet':
       return { ...state, templateId: action.templateId };
     case 'photoRead':
@@ -193,6 +199,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         title,
         subtitle,
         seed,
+        adjustments: action.project.adjustments ?? {},
         projectId: id,
         videoLocale: locale,
         nextToastId: state.nextToastId,
@@ -241,5 +248,5 @@ export function buildScene(
 export function toProject(state: EditorState, id: string, locale: Locale, updatedAt: number): Project {
   const { templateId, title, subtitle, seed } = state;
   const photos = state.photos.map(({ id, name, width, height, caption }) => ({ id, name, width, height, caption }));
-  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, seed, photos };
+  return { v: 1, id, updatedAt, locale, templateId, title, subtitle, seed, photos, adjustments: state.adjustments };
 }

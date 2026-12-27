@@ -104,7 +104,7 @@ async function encodeOnce({ scene, tpl, assets, signal, onProgress }: ExportRequ
   const schedule = assetSchedule(tpl, scene, false);
   const { total } = schedule;
 
-  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), tpl.soundtrack);
+  const opening = openEncoder(canvas, (_packet, meta) => labelColorRange(meta, fullRange), tpl.soundtrack, scene.adjustment?.speed);
   try {
     const encoder = await encoderCall('setup', opening, signal);
     for (let frame = 0; frame < total; frame++) {

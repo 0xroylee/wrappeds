@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
+import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
 import { dictionaries } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
 import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
@@ -32,7 +33,7 @@ const done = (page: Page) => page.getByRole('heading', { name: 'Video ready' });
 
 test('/en and /en/licenses are English as served, before any script runs', async ({ page }) => {
   for (const [path, words] of [
-    ['/en', ['Turn your ', 'into a short video', 'Choose photos']],
+    ['/en', [`Make your ${YEAR} recap video`, 'Choose photos']],
     ['/en/licenses', ['Licenses and privacy', 'Google Analytics', 'cookies', 'Back to Wrappeds']],
   ] as const) {
     const response = await page.request.get(path);
@@ -43,7 +44,7 @@ test('/en and /en/licenses are English as served, before any script runs', async
   }
   await page.goto('/en');
   await expect(page.getByRole('navigation', { name: 'Language' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Turn your 2026 into a short video');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Make your ${YEAR} recap video`);
   await expect(page.getByTestId('template-card').first()).toContainText('Nest');
   await expect(page.getByRole('link', { name: 'Licenses & privacy' })).toHaveAttribute('href', '/en/licenses');
 });
@@ -73,9 +74,22 @@ test.describe('a browser set to English', () => {
   });
 });
 
-test('each home page names all three for a search engine, and /en has its own shared-link card', async ({ page }) => {
-  for (const path of ['/', '/zh-cn', '/en']) {
+const homes = [
+  ['/', 'zh-Hant', `${YEAR} 年度回顧影片製作・免費照片短片`],
+  ['/zh-cn', 'zh-Hans', `${YEAR} 年度回顾视频制作・免费照片短片`],
+  ['/en', 'en', `Free ${YEAR} Recap Video Maker – Your ${YEAR} Wrapped`],
+] as const;
+
+test('each home page has a localized search listing, language links and a shared-link card', async ({ page }) => {
+  for (const [path, locale, title] of homes) {
     await page.goto(path);
+    const t = dictionaries[locale];
+    await expect(page).toHaveTitle(`${title} | ${BRAND}`);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', t.homeDescription);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.headline);
+    await expect(page.locator('link[rel="canonical"]')).toHaveJSProperty('href', `https://${DOMAIN}${path}`);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', BRAND);
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', t.tagline);
     for (const [language, href] of [
       ['zh-Hant', 'https://wrappeds.com'],
       ['zh-Hans', 'https://wrappeds.com/zh-cn'],
@@ -85,13 +99,28 @@ test('each home page names all three for a search engine, and /en has its own sh
       await expect(page.locator(`link[rel="alternate"][hreflang="${language}"]`)).toHaveAttribute('href', href!);
     }
   }
+});
+
+test('/en has its own shared-link picture', async ({ page }) => {
+  await page.goto('/en');
   const content = (property: string) => page.locator(`meta[property="${property}"]`).getAttribute('content');
   expect(await content('og:locale')).toBe('en_US');
   expect(await content('og:url')).toBe('https://wrappeds.com/en');
-  expect(await content('og:description')).toBe('Turn your 2026 photos into a short recap video');
+  expect(await content('og:description')).toBe(`Turn your ${YEAR} photos into a short recap video`);
   const picture = new URL((await content('og:image'))!).pathname;
   expect(picture).toBe('/og/en.jpg');
   expect((await page.request.get(picture)).headers()['content-type']).toBe('image/jpeg');
+});
+
+test('the XML sitemap lists the canonical home pages', async ({ page }) => {
+  const response = await page.request.get('/sitemap.xml');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('xml');
+  const urls = await page.evaluate((xml) => {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    return Array.from(doc.querySelectorAll('urlset > url > loc'), (loc) => loc.textContent);
+  }, await response.text());
+  expect(urls.sort()).toEqual(homes.map(([path]) => `https://${DOMAIN}${path}`).sort());
 });
 
 test('/en has its own manifest', async ({ page }) => {

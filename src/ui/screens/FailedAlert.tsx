@@ -18,7 +18,7 @@ export default function FailedAlert({
   return (
     // The button that started the video was replaced while it was made. After a retry there is only cancel.
     <AlertDialog title={t.failedTitle} body={body} home={() => returnTarget('make', 'cancel-export')} onCancel={onClose}>
-      <button type="button" onClick={onRetry} className={`${ALERT_ROW} font-bold`}>
+      <button type="button" onClick={onRetry} className={`${ALERT_ROW} font-bold text-kit-blue`}>
         {t.retry}
       </button>
       <CopyLinkButton t={t} className={ALERT_ROW} />

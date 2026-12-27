@@ -1,0 +1,113 @@
+import { readFile } from 'node:fs/promises';
+import { expect, type Page, test } from '@playwright/test';
+import { makePhotos, pickPhotos, SMALL } from './fixtures/photos';
+import { probeMp4, sampleFrames } from './helpers/mp4';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+async function openEditor(page: Page) {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  await pickPhotos(page, await makePhotos(page, SMALL));
+  await expect(button(page, '調整效果')).toBeEnabled();
+}
+
+test('reduced motion starts paused, comparing and cancelling preserve the edit at the current shot', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openEditor(page);
+  const canvas = page.getByTestId('preview-canvas');
+  await expect(button(page, '播放')).toBeVisible();
+  await page.getByRole('slider', { name: '預覽進度' }).fill('35');
+  await expect(canvas).toHaveAttribute('data-frame', '35');
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const original = await pixels();
+  await button(page, '調整效果').click();
+  await button(page, '置中').click();
+  await button(page, '完成').click();
+  await expect.poll(pixels).not.toBe(original);
+  const changed = await pixels();
+  await canvas.hover();
+  await page.mouse.down();
+  await expect.poll(pixels).toBe(original);
+  await page.mouse.up();
+  await expect.poll(pixels).toBe(changed);
+  await button(page, '調整效果').click();
+  await button(page, '動感').click();
+  await button(page, '取消').click();
+  await expect.poll(pixels).toBe(changed);
+  await button(page, '調整效果').click();
+  await button(page, '還原').click();
+  await button(page, '完成').click();
+  await expect.poll(pixels).toBe(original);
+});
+
+test('speed and layout survive a template switch, MP4 export and reopening a project', async ({ page }, info) => {
+  await openEditor(page);
+  await button(page, '拼格').click();
+  await button(page, '調整效果').click();
+  await button(page, '動感').click();
+  await page.getByRole('slider', { name: '格線粗細' }).fill('6');
+  await button(page, '完成').click();
+  await button(page, '畫中畫').click();
+  await button(page, '速度 1×').click();
+  await button(page, '0.75×').click();
+  await button(page, '完成').click();
+  await button(page, '拼格').click();
+  await expect(button(page, '速度 1.25×')).toBeVisible();
+  await button(page, '製作影片').click();
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 60000 });
+  const download = page.waitForEvent('download');
+  await link.click();
+  const path = info.outputPath('adjusted.mp4');
+  await (await download).saveAs(path);
+  const file = await probeMp4(await readFile(path));
+  expect(file.frames).toBe(302);
+  expect(await file.audio?.getCodec()).toBe('aac');
+  expect(Math.abs((await file.audio!.computeDuration()) - 302 / 30)).toBeLessThan(0.05);
+  await button(page, '做新的').click();
+  const row = page.getByTestId('history-row').first();
+  await expect(row).toContainText('拼格');
+  await page.reload();
+  await row.getByRole('button').first().click();
+  await button(page, '調整效果').click();
+  await expect(page.getByRole('slider', { name: '格線粗細' })).toHaveValue('6');
+  await expect(button(page, '左右反轉')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '完成').click();
+  await button(page, '畫中畫').click();
+  await expect(button(page, '速度 0.75×')).toBeVisible();
+});
+
+test('a swipe changes the template and a centred inset reaches the slowed MP4', async ({ page }) => {
+  await openEditor(page);
+  const canvas = page.getByTestId('preview-canvas');
+  const box = (await canvas.boundingBox())!;
+  const drag = async (from: number, to: number) => {
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + from * box.width, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + to * box.width, y, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(0.8, 0.2);
+  await expect(button(page, '雙月格')).toHaveAttribute('aria-pressed', 'true');
+  await drag(0.2, 0.8);
+  await expect(button(page, '畫中畫')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, '調整效果').click();
+  await button(page, '柔和').click();
+  await button(page, '置中').click();
+  await page.getByRole('slider', { name: '小圖大小' }).fill('42');
+  await button(page, '完成').click();
+  await expect(button(page, '速度 0.8×')).toBeVisible();
+  await button(page, '製作影片').click();
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 60000 });
+  // The red first photo is now inside the blue second one, clear of both numbers.
+  const [shot] = await sampleFrames(page, (await link.getAttribute('href'))!, [1.7], {
+    inside: { x: 311, y: 489, width: 15, height: 12 },
+    outside: { x: 25, y: 60, width: 15, height: 12 },
+  });
+  const inset = shot!.inside!.rgb;
+  const background = shot!.outside!.rgb;
+  expect(inset[0]! - inset[2]!).toBeGreaterThan(80);
+  expect(background[2]! - background[0]!).toBeGreaterThan(80);
+});

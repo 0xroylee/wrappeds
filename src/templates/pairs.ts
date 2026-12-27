@@ -55,7 +55,8 @@ function flashAt({ pair, step, progress }: Flight, scene: Scene) {
   // The pair's photos in order, over and over, counted back from the last flash so that it has the last one.
   const photo = scene.photos[to - 1 - ((last - step) % (to - from))]!;
   const place = placeOf(pair);
-  const between = (a: number, b: number) => a + (b - a) * progress;
+  const travel = Math.max(0, progress) ** ((scene.adjustment?.amount ?? 100) / 100);
+  const between = (a: number, b: number) => a + (b - a) * travel;
   const width = between(WIDE.width, PLACE.width);
   return {
     photo,
@@ -82,7 +83,8 @@ export const pairs: Template = {
     // A typewriter face where the device has one. The same device draws the preview and the video.
     const mono = `"Courier New", Courier, ${scene.fontStack}`;
     const months = scene.strings.months;
-    const label = (pair: number) => `${months[pair * 2]} – ${months[pair * 2 + 1]}`;
+    const option = scene.adjustment?.option;
+    const label = (pair: number) => option === 2 ? '' : option === 1 ? String(pair + 1).padStart(2, '0') : `${months[pair * 2]} – ${months[pair * 2 + 1]}`;
     ctx.fillStyle = GROUND;
     ctx.fillRect(0, 0, STAGE.width, STAGE.height);
 

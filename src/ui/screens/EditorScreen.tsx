@@ -1,12 +1,16 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Hold } from '../../render/preview-player';
 import type { Scene, TemplateId } from '../../templates/contract';
-import { templates } from '../../templates/registry';
+import { offered, templates } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
-import EditorFrame from './EditorFrame';
+import { type Adjustment, adjustedScene, atSpeed, controls, preset, reshuffle } from '../../templates/adjustments';
+import { templateName } from '../template-names';
+import AdjustmentSheet, { type Panel } from './AdjustmentSheet';
+import css from './editor.module.css';
+import { dismissSheet } from './EditorSheet';
 import { ExportBar, ExportOverlay } from './ExportScreen';
 import PreviewCanvas from './PreviewCanvas';
 import TemplatePicker from './TemplatePicker';
@@ -18,7 +22,7 @@ function Tool({ label, onClick, children }: { label: string; onClick: (button: H
       type="button"
       aria-label={label}
       onClick={(event) => onClick(event.currentTarget)}
-      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)] hover:bg-black/40"
+      className="focus-inset pointer-events-auto grid size-11 place-items-center rounded-full"
     >
       {children}
     </button>
@@ -30,6 +34,8 @@ export default function EditorScreen({
   t,
   photos,
   scene,
+  adjustment,
+  onAdjust,
   covered,
   percent,
   onAdd,
@@ -43,6 +49,8 @@ export default function EditorScreen({
   t: Dictionary;
   photos: readonly Photo[];
   scene: Scene;
+  adjustment?: Adjustment;
+  onAdjust: (value: Adjustment) => void;
   /** A sheet, a text mode or an alert is in front. */
   covered: boolean;
   /** `null` unless an export is running. */
@@ -57,13 +65,62 @@ export default function EditorScreen({
 }) {
   const exporting = percent !== null;
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
-  const tpl = templates[scene.templateId];
+  const id = scene.templateId;
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [original, compare] = useState(false);
+  const [notice, setNotice] = useState(0);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const spec = controls[id];
+  const value = panel?.value ?? adjustment;
+  const active = original ? undefined : value;
+  const preview = useMemo(() => adjustedScene(scene, active), [scene, active]);
+  const tpl = useMemo(() => atSpeed(templates[id], active?.speed), [id, active?.speed]);
+  const count = fill(photos.some(p => p.motion) ? t.mediaCount : t.photoCount, photos.length);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(0), 1100);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function open(mode: Panel['mode'], button: HTMLButtonElement) {
+    trigger.current = button;
+    setPanel({ mode, value: adjustment ?? preset(id) });
+  }
+
+  function close(save: boolean) {
+    if (!panel) return;
+    dismissSheet(sheet.current, () => {
+      if (save) onAdjust(panel.value);
+      setPanel(null);
+      requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+    });
+  }
+
+  function swipe(step: number) {
+    if (panel || exporting) return;
+    const index = offered.findIndex(item => item.id === id);
+    onTemplate(offered[(index + step + offered.length) % offered.length]!.id);
+  }
   const seconds = Math.round(tpl.durationFor(Math.max(photos.length, MIN_PHOTOS)));
   const hold: Hold = exporting ? 'frozen' : covered ? 'covered' : 'none';
 
+  useEffect(() => {
+    if (covered || exporting) return;
+    function key(event: KeyboardEvent) {
+      if (event.key === 'Escape' && panel) close(false);
+      if (panel || event.target instanceof HTMLInputElement) return;
+      if (event.key === 'ArrowRight') swipe(1);
+      if (event.key === 'ArrowLeft') swipe(-1);
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+
   const tooFew = (
     <>
-      <div aria-hidden="true" className="dusk-box absolute inset-0" />
+      <div aria-hidden="true" className="absolute inset-0 bg-black" />
       <div aria-hidden="true" className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 opacity-30">
         {photos.slice(0, 4).map((photo) => (
           // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
@@ -72,12 +129,12 @@ export default function EditorScreen({
       </div>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <Icon name="image" className="size-8.5 opacity-85" />
-        <p className="mt-2.5 font-hand text-xl font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
+        <p className="mt-2.5 text-base font-medium tabular-nums">{fill(t.needMoreToPreview, missing)}</p>
         <p className="mt-1 text-[13px] text-white/80">{t.range}</p>
         <button
           type="button"
           onClick={onAdd}
-          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-cream px-4 text-[15px] font-bold text-ink hover:bg-cream-hi active:scale-[0.96]"
+          className="mt-4 flex h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[15px] font-semibold text-black"
         >
           <Icon name="plus" className="size-4.5" />
           {t.pickMore}
@@ -86,90 +143,71 @@ export default function EditorScreen({
     </>
   );
 
-  const preview = (
-    <>
-      {missing > 0 ? tooFew : <PreviewCanvas t={t} scene={scene} tpl={tpl} photos={photos} hold={hold} />}
-      {exporting ? (
-        <ExportOverlay t={t} percent={percent} />
-      ) : (
-        // As high as they go: the templates' headings begin a little further down.
-        <div className="pointer-events-none absolute inset-x-1 top-0.5 flex justify-between">
-          <Tool label={t.closeEditor} onClick={onClose}>
-            <Icon name="cross" className="size-5" />
-          </Tool>
-          <div className="flex">
-            <Tool label={t.titleTool} onClick={onEditTitle}>
-              {/* A line box as low as the icons beside it: a taller one reaches the heading in the preview. */}
-              <span aria-hidden="true" className="font-serif text-[21px] leading-4.5">
-                Aa
-              </span>
-            </Tool>
-            <Tool label={t.photos} onClick={onOpenPhotos}>
-              <Icon name="squares" className="size-5" />
-            </Tool>
-            {photos.length < MAX_PHOTOS && (
-              <Tool label={t.addPhotos} onClick={onAdd}>
-                <Icon name="plus" className="size-5" />
-              </Tool>
+  return (
+    <div inert={covered} aria-hidden={covered || undefined} className={css.editor}>
+      <div className={css.frame} data-panel={panel?.mode} data-original={original || undefined}>
+        <div className={css.stage}>
+          <div className={css.movie}>
+            {missing > 0 ? tooFew : (
+              <PreviewCanvas t={t} scene={preview} tpl={tpl} photos={photos} hold={hold}
+                onCompare={compare} onSwipe={swipe} />
+            )}
+            {exporting && <ExportOverlay t={t} percent={percent} />}
+            {original && <span className={css.stamp}>{t.original}</span>}
+            {!!notice && !original && <output className={css.stamp}>{t.shuffleDone}</output>}
+          </div>
+          {!exporting && !panel && (
+            <div className={css.header}>
+              <Tool label={t.closeEditor} onClick={onClose}><Icon name="cross" /></Tool>
+              <button className={css.meta} type="button" onClick={onOpenPhotos} aria-label={count}>
+                <strong>{templateName(t, id)}</strong>
+                <span>{count}</span>
+              </button>
+              <Tool label={t.titleTool} onClick={onEditTitle}><span className="text-xl">Aa</span></Tool>
+              <Tool label={t.photos} onClick={onOpenPhotos}><Icon name="squares" className="size-5" /></Tool>
+              {photos.length < MAX_PHOTOS && (
+                <Tool label={t.addPhotos} onClick={onAdd}><Icon name="plus" /></Tool>
+              )}
+            </div>
+          )}
+        </div>
+        <div className={css.dock} hidden={!!panel}>
+          <TemplatePicker t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
+          {spec && (
+            <div className={css.tools}>
+              <button type="button" disabled={exporting || !!missing} onClick={e => open('tune', e.currentTarget)}>
+                <Icon name="tune" />{t.adjust}
+              </button>
+              <button type="button" disabled={exporting || !!missing} onClick={e => open('speed', e.currentTarget)}
+                aria-label={t.speed + ' ' + (value?.speed ?? 100) / 100 + '×'}>
+                <Icon name="speed" />{(value?.speed ?? 100) / 100}×
+              </button>
+              {spec.shuffle && (
+                <button type="button" disabled={exporting || !!missing} onClick={() => {
+                  onAdjust(reshuffle(id, value ?? preset(id)));
+                  setNotice(n => n + 1);
+                }}>
+                  <Icon name="shuffle" />{t.shuffle}
+                </button>
+              )}
+            </div>
+          )}
+          <div className={css.bottom}>
+            {exporting ? <ExportBar t={t} percent={percent} onCancel={onCancel} /> : (
+              <>
+                <span className={missing ? css.minimum : 'sr-only'} data-testid="duration">
+                  {missing ? t.atLeast : fill(t.length, seconds)}
+                </span>
+                <button type="button" className={css.make} data-return="make" disabled={!!missing} onClick={onMake}>
+                  {missing ? fill(t.needMore, missing) : t.make}
+                </button>
+              </>
             )}
           </div>
         </div>
-      )}
-    </>
-  );
-
-  const bar = exporting ? (
-    <ExportBar t={t} percent={percent} onCancel={onCancel} />
-  ) : (
-    <>
-      <button type="button" onClick={onOpenPhotos} className="flex h-12 items-center gap-2.5 rounded-xl text-left hover:bg-cream/10">
-        <span aria-hidden="true" className="relative h-10.5 w-10">
-          {photos.slice(0, 2).map((photo, i) => (
-            // oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise
-            <img
-              key={photo.id}
-              src={photo.thumb}
-              alt=""
-              className={`absolute h-9.5 w-7.5 rounded-md object-cover ring-[1.5px] ring-black ${i ? 'top-0.5 left-2 rotate-6' : 'top-1 left-0 -rotate-6'}`}
-            />
-          ))}
-          <span className="absolute -right-1 bottom-0 grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-ink tabular-nums">
-            {photos.length}
-          </span>
-        </span>
-        <span>
-          <span className="block font-hand text-lg leading-6 tabular-nums">{fill(photos.some((p) => p.motion) ? t.mediaCount : t.photoCount, photos.length)}</span>
-          <span data-testid="duration" className="block text-[13px] leading-4.5 text-cream/78 tabular-nums">
-            {missing > 0 ? t.atLeast : fill(t.length, seconds)}
-          </span>
-        </span>
-      </button>
-      <button
-        type="button"
-        data-return="make"
-        disabled={missing > 0}
-        onClick={onMake}
-        className="flex h-11.5 w-37 items-center justify-center gap-0.5 rounded-full bg-cream text-base font-bold text-ink shadow-[0_8px_22px_rgb(246_183_101/0.25)] tabular-nums enabled:hover:bg-cream-hi active:scale-[0.96] disabled:bg-cream/15 disabled:text-cream/70 disabled:shadow-none"
-      >
-        {missing > 0 ? (
-          fill(t.needMore, missing)
-        ) : (
-          <>
-            {t.make}
-            <Icon name="chevronRight" className="size-5" />
-          </>
-        )}
-      </button>
-    </>
-  );
-
-  return (
-    <div inert={covered} aria-hidden={covered || undefined} className="enter-screen dusk-editor fixed inset-0 flex justify-center">
-      <EditorFrame
-        preview={preview}
-        picker={<TemplatePicker t={t} selected={scene.templateId} disabled={exporting} onSelect={onTemplate} />}
-        bar={bar}
-      />
+        {panel && <AdjustmentSheet ref={sheet} t={t} panel={panel} id={id} seconds={tpl.durationFor(photos.length)}
+          onChange={value => setPanel({ ...panel, value })} onClose={close} />}
+      </div>
     </div>
   );
 }
