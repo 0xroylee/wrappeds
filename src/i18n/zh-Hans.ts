@@ -5,12 +5,11 @@ import type { zhHant } from './zh-Hant';
 
 export const zhHans: Record<keyof typeof zhHant, string> = {
   tagline: `把 ${YEAR} 的照片做成一支回顾短片`,
+  homeTitle: `${YEAR} 年度回顾视频制作・免费照片短片`,
+  homeDescription: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张照片，制作你的 ${YEAR} 年度回顾视频。免费使用模板，即时预览，无需注册。照片保留在手机上，不会上传。`,
   language: '语言',
 
-  // The headline, around the year.
-  headlineBefore: '把你的 ',
-  headlineAfter: '，',
-  headlineRest: '做成一支短片',
+  headline: `制作你的 ${YEAR} 年度回顾视频`,
   free: '免费',
   noSignup: '免注册',
   noUpload: '照片不会上传',

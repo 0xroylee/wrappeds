@@ -29,7 +29,14 @@ export const metadataFor = (locale: Locale): Metadata => ({
 });
 
 /** Tells a search engine which address is which language. For the home pages only: each names the others. */
-export const homeMetadata: Metadata = { alternates: { languages: { ...LOCALE_PATH, 'x-default': '/' } } };
+export const homeMetadata = (locale: Locale): Metadata => ({
+  title: `${dictionaries[locale].homeTitle} | ${BRAND}`,
+  description: dictionaries[locale].homeDescription,
+  alternates: {
+    canonical: LOCALE_PATH[locale],
+    languages: { ...LOCALE_PATH, 'x-default': '/' },
+  },
+});
 
 /** The browser's own bars take the colour at the top of the sky. */
 export const viewport: Viewport = { themeColor: '#0b2624' };
