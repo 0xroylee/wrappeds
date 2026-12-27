@@ -16,10 +16,18 @@ The production domains are in the file, under `env.production`. For your own cop
 
 ## How a deploy happens
 
-A push to `develop` or `main` runs `.github/workflows/verify.yml`. When the build and both end-to-end jobs pass,
-the run deploys the very files that were tested, with the short commit SHA as the deploy message. A run whose
-commit is no longer the head of its branch does not deploy. After a production deploy the run checks that `/`,
-`/zh-tw`, `/zh-cn`, `/en` and `/ja` answer 200, `/nope` answers 404 and HSTS is set.
+The [verify workflow](../.github/workflows/verify.yml) runs lint, type checking and the build on Linux.
+Pull requests into `develop` or `main` stop there. Pushes and manual runs upload the build for the next jobs.
+
+| Event | What happens after a successful build |
+|---|---|
+| Push to `develop` | Deploy the build to preview. |
+| Push to `main` | Run Chromium and WebKit on macOS. Deploy the same build to production only if both pass. |
+| Manual run from the Actions tab | Run both browser suites without deploying. |
+
+Each deploy uses the short commit SHA as its message. A run whose commit is no longer the head of its branch
+does not deploy. After a production deploy the run checks that `/`, `/zh-tw`, `/zh-cn`, `/en` and `/ja`
+answer 200, `/nope` answers 404 and HSTS is set.
 
 Do not deploy production by hand, except to roll back.
 
