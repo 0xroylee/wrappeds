@@ -6,12 +6,11 @@ import type { zhHant } from './zh-Hant';
 /** `{s}` is the plural ending of the number in `{n}`, see `fill`. */
 export const en: Record<keyof typeof zhHant, string> = {
   tagline: `Turn your ${YEAR} photos into a short recap video`,
+  homeTitle: `Free ${YEAR} Recap Video Maker – Your ${YEAR} Wrapped`,
+  homeDescription: `Make your own ${YEAR} Wrapped video from ${MIN_PHOTOS}–${MAX_PHOTOS} photos. Free templates, instant previews, no sign-up. Your photos stay on your phone.`,
   language: 'Language',
 
-  // The headline, around the year.
-  headlineBefore: 'Turn your ',
-  headlineAfter: ' ',
-  headlineRest: 'into a short video',
+  headline: `Make your ${YEAR} recap video`,
   free: 'Free',
   noSignup: 'No sign-up',
   noUpload: 'Photos stay on your phone',
