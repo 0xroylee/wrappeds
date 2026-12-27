@@ -202,6 +202,33 @@ test('the XML sitemap lists the canonical home pages', async ({ page }) => {
   expect(urls.sort()).toEqual(homes.map(([path]) => `https://${DOMAIN}${path}`).sort());
 });
 
+test('llms.txt leads agents to the project guide, schema and localized ZIP import screens', async ({ page }) => {
+  const response = await page.request.get('/llms.txt');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('text/plain');
+  const text = await response.text();
+  expect(text).toMatch(/^# Wrappeds\s+> .+MP4/);
+  const links = Array.from(text.matchAll(/\[[^\]]+\]\(([^)]+)\)/g), match => match[1]);
+  const site = `https://${DOMAIN}`;
+  expect(links).toEqual(expect.arrayContaining([
+    `${site}/agent.md`, `${site}/project-v1.schema.json`, `${site}/en/licenses`, SOURCE,
+  ]));
+
+  const guide = await page.request.get('/agent.md');
+  expect(guide.status()).toBe(200);
+  expect(await guide.text()).toContain('project.json');
+  const schema = await page.request.get('/project-v1.schema.json');
+  expect(schema.status()).toBe(200);
+  expect(await schema.json()).toMatchObject({ properties: { version: { const: 1 } } });
+
+  for (const [path, locale] of homes) {
+    const preview = `${path}#import`;
+    expect(links).toContain(site + preview);
+    await page.goto(preview);
+    await expect(page.getByRole('button', { name: dictionaries[locale].chooseZip })).toBeVisible();
+  }
+});
+
 test('/en has its own manifest', async ({ page }) => {
   await page.goto('/en');
   await expect(page.locator('link[rel=manifest]')).toHaveAttribute('href', '/en.webmanifest');
