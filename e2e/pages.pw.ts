@@ -23,7 +23,8 @@ const pickButton = (page: Page) => page.getByRole('button', { name: '從相簿�
 
 test('each page is in its language as served, before any script runs', async ({ page }) => {
   for (const [path, lang] of [
-    ['/', 'zh-Hant'],
+    ['/zh-tw', 'zh-Hant'],
+    ['/zh-tw/licenses', 'zh-Hant'],
     ['/licenses', 'zh-Hant'],
     ['/zh-cn', 'zh-Hans'],
     ['/zh-cn/licenses', 'zh-Hans'],
@@ -31,7 +32,7 @@ test('each page is in its language as served, before any script runs', async ({ 
   ]) {
     expect(await (await page.request.get(path!)).text(), path).toContain(`<html lang="${lang}">`);
   }
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('navigation', { name: '語言' })).toBeVisible();
   await page.goto('/zh-cn');
   await expect(page.getByRole('navigation', { name: '语言' })).toBeVisible();
@@ -45,10 +46,10 @@ const manifestOf = async (page: Page) => {
 };
 
 test('each script has its own manifest and icons', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const hant = await manifestOf(page);
   expect(hant.href).toBe('/manifest.webmanifest');
-  expect(hant.manifest).toMatchObject({ name: 'Wrappeds', lang: 'zh-Hant', start_url: '/', display: 'standalone' });
+  expect(hant.manifest).toMatchObject({ name: 'Wrappeds', lang: 'zh-Hant', start_url: '/zh-tw', display: 'standalone' });
   const touchIcon = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
   expect((await page.request.get(touchIcon!)).ok()).toBe(true);
 
@@ -72,7 +73,7 @@ test('an unknown address shows the 404 page in both scripts', async ({ page }) =
 });
 
 for (const [home, link, heading] of [
-  ['/', '授權與隱私', '授權與隱私'],
+  ['/zh-tw', '授權與隱私', '授權與隱私'],
   ['/zh-cn', '授权与隐私', '授权与隐私'],
 ] as const) {
   test(`the licences page is linked from ${home} and links back`, async ({ page }) => {
@@ -146,7 +147,7 @@ test.describe('the font subsets', () => {
   }
 
   test('the serif holds printable ASCII, upright and italic', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     for (const style of ['normal', 'italic']) await expectAllIn(page, ASCII, "'Wr Serif'", style);
   });
 });

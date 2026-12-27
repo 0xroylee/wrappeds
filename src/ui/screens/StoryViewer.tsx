@@ -3,7 +3,7 @@ import { SAMPLES } from '../../config/samples';
 import type { Dictionary, Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { Art } from '../Dusk';
+import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import { templateName } from '../template-names';
 import TemplatePreview from './TemplatePreview';
@@ -319,7 +319,7 @@ export default function StoryViewer({
               aria-hidden={current ? undefined : true}
               className="kit-story-face absolute inset-0 isolate overflow-hidden rounded-lg bg-kit-surface-2 backface-hidden will-change-transform"
             >
-              <Art name={`tpl-${pane.id}`} width={540} height={960} lazy={false} className="absolute inset-0 size-full object-cover" />
+              <TemplateArt index={index} />
               <TemplatePreview
                 tpl={pane}
                 locale={locale}
@@ -344,7 +344,7 @@ export default function StoryViewer({
                 ))}
               </div>
               <div className="kit-story-chrome absolute top-5 right-0.5 left-3 z-3 flex items-center gap-2.5 transition-opacity duration-150 [text-shadow:0_1px_2px_#0005]">
-                <Art name={`tpl-${pane.id}`} width={32} height={32} lazy={false} className="size-8 shrink-0 rounded-full object-cover ring-1 ring-white/20" />
+                <TemplateArt index={index} avatar />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm leading-[18px]"><b className="font-semibold">{label}</b><span className="ml-1.5 text-white/70 tabular-nums">{length}</span></p>
                   <p className="truncate text-xs">{pane.soundtrack ? t.photoAndVideo : t.stepPick}</p>

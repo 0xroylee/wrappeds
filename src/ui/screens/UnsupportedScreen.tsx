@@ -2,20 +2,21 @@ import type { Dictionary } from '../../i18n';
 import type { UnsupportedReason } from '../../media/exporter';
 import CopyLinkButton from '../CopyLinkButton';
 import InAppBanner from '../InAppBanner';
-import DuskPage from '../Dusk';
+import Icon from '../Icon';
 
-const BUTTON = 'h-14 rounded-2xl bg-cream text-base font-semibold text-ink hover:bg-cream-hi';
+const BUTTON = 'kit-button kit-primary w-full';
 
 /** In place of the whole page: this browser cannot make the video, or the page did not load all of itself. */
 export default function UnsupportedScreen({ t, reason }: { t: Dictionary; reason: UnsupportedReason }) {
   const loadFailed = reason === 'load-failed';
   return (
-    <DuskPage className="justify-center gap-4 px-5 pt-8 pb-40">
+    <div className="enter-screen mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-4 py-8">
       {/* The banner brings its own side margin. There is nothing to "continue here" with. */}
-      <div className="-mx-5 empty:hidden">
-        <InAppBanner t={t} canStay={false} />
+      <div className="-mx-4 empty:hidden">
+        <InAppBanner t={t} canStay={false} showCopy={loadFailed} />
       </div>
-      <h1 className="font-hand text-[30px] leading-tight font-medium text-balance">
+      <Icon name="info" className="mx-auto size-12 stroke-[1.5]" />
+      <h1 className="text-center text-[22px] leading-tight font-bold text-balance">
         {loadFailed ? t.loadFailedTitle : t.unsupportedTitle}
       </h1>
       {loadFailed ? (
@@ -24,10 +25,10 @@ export default function UnsupportedScreen({ t, reason }: { t: Dictionary; reason
         </button>
       ) : (
         <>
-          <p className="text-[15px] text-cream/86">{t.unsupportedBody}</p>
-          <ul className="rounded-2xl bg-cream px-4 text-[15px] text-ink">
+          <p className="text-center text-sm text-kit-text-2">{t.unsupportedBody}</p>
+          <ul className="rounded-xl bg-kit-surface-2 px-4 text-sm">
             {[t.supportedIos, t.supportedAndroid, t.supportedDesktop].map((browser) => (
-              <li key={browser} className="border-b border-ink/12 py-3 last:border-b-0">
+              <li key={browser} className="border-b border-kit-line py-3 last:border-b-0">
                 {browser}
               </li>
             ))}
@@ -35,6 +36,6 @@ export default function UnsupportedScreen({ t, reason }: { t: Dictionary; reason
           <CopyLinkButton t={t} className={BUTTON} />
         </>
       )}
-    </DuskPage>
+    </div>
   );
 }

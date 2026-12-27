@@ -93,9 +93,10 @@ A numeric year in rollover or portal rolls forward to the next year.
 Attach the ZIP privately. Say how many moments you picked and why you chose the style.
 Include a clickable **Preview my Wrapped** link in the user's language:
 
-- English https://wrappeds.com/en/#import
-- Traditional Chinese https://wrappeds.com/#import
-- Simplified Chinese https://wrappeds.com/zh-cn/#import
+- English https://wrappeds.com/en#import
+- Traditional Chinese https://wrappeds.com/zh-tw#import
+- Simplified Chinese https://wrappeds.com/zh-cn#import
+- Japanese https://wrappeds.com/ja#import
 
 Tell them to save the ZIP without unzipping, open the link and choose that file.
 On iPhone, use Save to Files and open the link in Safari. Done opens the editor.

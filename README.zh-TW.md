@@ -12,7 +12,9 @@
 
 ## 怎麼做一支影片
 
-1. **打開 [wrappeds.com](https://wrappeds.com)。** iPhone 請用 Safari，Android 請用 Chrome。右上角的「繁 / 简 / EN」可以切換語言。
+1. **打開 [wrappeds.com](https://wrappeds.com)。** iPhone 請用 Safari，Android 請用 Chrome。網站會依瀏覽器的語言偏好顯示，沒有符合的語言時會顯示英文。
+
+   點右上角的地球圖示，可以選擇[繁體中文](https://wrappeds.com/zh-tw)、[简体中文](https://wrappeds.com/zh-cn)、[English](https://wrappeds.com/en) 或[日本語](https://wrappeds.com/ja)。這個瀏覽器會記住你的選擇，直到你改選「使用瀏覽器語言」。直接打開特定語言的連結不會改變這項偏好。
 
 2. **挑一個模板。** 點其中一張模板圖（左右滑可以看到全部七個），或直接按「從相簿選照片」，會先套用第一個模板。之後隨時可以換。
 
@@ -32,7 +34,7 @@
 
    <img src="docs/readme/zh-making.webp" width="260" alt="影片製作進度">
 
-6. **存起來。** 按「儲存到相簿」，或「下載影片檔」。
+6. **存起來。** 按「儲存到相簿」（iPhone、iPad），或「下載影片檔」。
 
    <img src="docs/readme/zh-done.webp" width="260" alt="做好的影片和儲存按鈕">
 
@@ -62,9 +64,11 @@
 
 影片是 MP4 檔，720 × 1280（直式 9:16），每秒 30 格。右下角有一行小小的「wrappeds.com」。
 
-**iPhone、iPad**：按「儲存到相簿」，在跳出來的選單裡選「儲存影片」。如果不行，改按「下載影片檔」。
+**iPhone、iPad**：按「儲存到相簿」，在跳出來的選單裡選「儲存影片」，或選朋友直接傳給對方。如果不行，改按「下載影片檔」。
 
-**Android**：有看到「儲存到相簿」就按它，在跳出來的選單裡選要存到哪裡；或按「下載影片檔」。選單裡有什麼，要看你的手機。
+**Android**：按「下載影片檔」存起來。想傳給別人，有看到「傳給朋友」就按它，會打開分享選單。選單裡有什麼，要看你的手機。
+
+「把網址傳給朋友」分享的是網站的網址，不是你的影片。
 
 **從 Threads、IG 或其他 App 點進來的？** 在 App 裡點連結，通常會用那個 App 自己的瀏覽器打開，影片可能存不下來。在 Threads、Instagram、Facebook、LINE、微信、小紅書和 TikTok 裡打開時，頁面會提醒你。
 
@@ -106,7 +110,7 @@
 
 非商業用途可以免費使用、修改和分享這份程式碼，依照 [PolyForm Noncommercial License 1.0.0](LICENSE.md)。想做商業使用，請先[到 GitHub 開一個 issue](https://github.com/0xroylee/wrappeds/issues) 詢問。
 
-字型和函式庫仍依它們各自的授權，清單在網站的[授權與隱私](https://wrappeds.com/licenses)頁。
+字型和函式庫仍依它們各自的授權，清單在網站的[授權與隱私](https://wrappeds.com/zh-tw/licenses)頁。
 
 ## 給開發者
 
@@ -121,4 +125,4 @@ bun run verify                           # lint、型別檢查、建置、端對
 
 - 分支、測試與 CI：[AGENTS.md](AGENTS.md)。
 - 部署方式：[docs/deploy.md](docs/deploy.md)。
-- 字型：網頁字型只收網站會用到的字。改了 `src/i18n/` 的文字後，把 `scripts/subset-fonts.ts` 裡列的原始字型下載到一個資料夾，再執行 `bun run fonts <資料夾>`（這一步需要 Node 22.18 以上）。少了字，測試會失敗。
+- 字型：網頁字型只收網站會用到的字。日文使用系統字型。改了 `src/i18n/` 的中文或英文文字後，把 `scripts/subset-fonts.ts` 裡列的原始字型下載到一個資料夾，再執行 `bun run fonts <資料夾>`（這一步需要 Node 22.18 以上）。少了字，測試會失敗。

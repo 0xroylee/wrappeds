@@ -99,7 +99,7 @@ for (const template of TEMPLATES) {
     });
     await fixSeed(page);
 
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickPhotos(page, await makePhotos(page, EIGHT));
     await choose(page, name);
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
@@ -171,7 +171,7 @@ for (const template of TEMPLATES) {
 }
 
 test('a photo deleted in the editor is nowhere in the video', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, EIGHT));
   await page.getByRole('button', { name: /張照片/ }).click();
   await page.getByRole('button', { name: '刪除第 3 張' }).click();
@@ -185,7 +185,7 @@ test('a photo deleted in the editor is nowhere in the video', async ({ page }) =
 });
 
 test('sticker: a photo with transparent parts is a sticker as it is, in the video too', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   // Six plain photos, which all go behind, and six cut-outs, which are then the stickers.
   const jpegs = await makeMany(page, 6);
   const cutouts = await makePhotos(
@@ -211,7 +211,7 @@ test('sticker: a photo with transparent parts is a sticker as it is, in the vide
 });
 
 test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const files = await makeMany(page, 30);
   await pickPhotos(page, files.slice(0, 6));
   const seconds = async () => {
@@ -232,7 +232,7 @@ test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', a
 });
 
 test('portal: a short video moves in the export, loops and plays with the score', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   const clip = await colourClip(page);
   const pictures = await makeMany(page, 5);
@@ -260,7 +260,7 @@ test('portal: a short video moves in the export, loops and plays with the score'
 });
 
 test('mosaic: a clip in the second slot moves inside the tiles and the first photo returns', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   const pictures = await makeMany(page, 7);
   pictures.splice(1, 0, await colourClip(page));

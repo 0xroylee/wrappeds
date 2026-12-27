@@ -1,9 +1,9 @@
 import type { EXPORT_SIZE } from './export-size';
+import type { Locale } from './locales';
 
 /** What one successful export reports, shared by the page and the Worker. No DOM types: the Worker reads this. */
 export const COUNT_PATH = '/api/count';
 export const TEMPLATE_IDS = ['flash', 'polaroid', 'film', 'grid', 'months', 'nest', 'pairs', 'pile', 'rollover', 'sticker', 'portal', 'mosaic'] as const;
-export const LOCALES = ['zh-Hant', 'zh-Hans', 'en'] as const;
 
 export type CountPayload = {
   v: 1;
@@ -11,5 +11,5 @@ export type CountPayload = {
   /** Photos in the video. */
   n: number;
   res: typeof EXPORT_SIZE.width;
-  loc: (typeof LOCALES)[number];
+  loc: Locale;
 };

@@ -4,9 +4,10 @@ import { SAMPLES } from '../../config/samples';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
 import { offered } from '../../templates/registry';
-import { Art } from '../Dusk';
+import TemplateArt from '../TemplateArt';
 import Icon from '../Icon';
 import InAppBanner from '../InAppBanner';
+import LanguageSwitch from '../LanguageSwitch';
 import { templateName } from '../template-names';
 import StoryViewer from './StoryViewer';
 import TemplatePreview from './TemplatePreview';
@@ -21,29 +22,6 @@ function cardWidth(avail: number, max: number, gap: number) {
   const part = fit - whole;
   if (part >= 0.2 && part <= 0.8) return max;
   return avail / ((part < 0.2 ? whole : whole + 1) + 0.35) - gap;
-}
-
-function LanguageSwitch({ t, locale }: { t: Dictionary; locale: Locale }) {
-  const options = [
-    { id: 'zh-Hant', href: '/', label: '繁' },
-    { id: 'zh-Hans', href: '/zh-cn', label: '简' },
-    { id: 'en', href: '/en', label: 'EN' },
-  ] as const;
-  return (
-    <nav aria-label={t.language} className="flex shrink-0">
-      {options.map(({ id, href, label }) => (
-        <a
-          key={id}
-          href={href}
-          lang={id}
-          aria-current={id === locale ? 'page' : undefined}
-          className="focus-inset grid size-11 place-items-center rounded-lg text-sm font-semibold text-kit-text-2 aria-[current=page]:text-kit-text"
-        >
-          {label}
-        </a>
-      ))}
-    </nav>
-  );
 }
 
 export default function HomeScreen({
@@ -149,8 +127,8 @@ export default function HomeScreen({
       >
         <InAppBanner t={t} />
         <header className="flex h-11 shrink-0 items-center justify-between pr-1 pl-4 desk:h-15 desk:px-10">
-          <p className="font-serif text-[27px] leading-none italic desk:text-[30px]">{BRAND}</p>
-          <LanguageSwitch t={t} locale={locale} />
+          <p className="font-wordmark text-[27px] leading-none italic desk:text-[30px]">{BRAND}</p>
+          <LanguageSwitch t={t} locale={locale} ready={ready} />
         </header>
         <div className="px-4 pt-2.5 desk:px-10 desk:pt-7 desk:text-center">
           <h1 className="text-[22px] leading-[26px] font-bold text-balance break-words desk:text-[32px] desk:leading-[38px]">
@@ -187,7 +165,7 @@ export default function HomeScreen({
                   }}
                   className="focus-inset relative isolate block size-full overflow-hidden rounded-xl bg-kit-surface text-left text-white motion-safe:transition-transform motion-safe:duration-150 motion-safe:active:scale-[0.98]"
                 >
-                  <Art name={`tpl-${id}`} width={360} height={640} lazy={index > 2} className="absolute inset-0 size-full object-cover" />
+                  <TemplateArt index={index} lazy={index > 2} />
                   <TemplatePreview tpl={tpl} locale={locale} size="card" mode={mode} className="absolute inset-0 size-full object-cover" />
                   <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[72px] bg-linear-to-b from-black/50 to-transparent" />
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(transparent_82%,rgb(0_0_0/0.4))] ring-1 ring-white/8 ring-inset" />
@@ -215,13 +193,13 @@ export default function HomeScreen({
             data-return="pick"
             disabled={!ready}
             onClick={() => onPick()}
-            className="h-11 w-full rounded-lg bg-kit-blue px-4 text-[15px] font-semibold text-white transition-[opacity,background-color] duration-150 enabled:hover:bg-kit-blue-hi enabled:active:opacity-70 disabled:opacity-30 desk:w-80"
+            className="kit-button kit-primary w-full desk:w-80"
           >
             {t.pickFromAlbum}
           </button>
         </div>
         <footer className="flex h-8 shrink-0 items-start justify-center gap-4 text-xs text-kit-text-2 desk:mt-5">
-          <a href={`${LOCALE_PATH[locale].replace(/\/$/, '')}/licenses`} className={footerLink}>{t.licensesLink}</a>
+          <a href={`${LOCALE_PATH[locale]}/licenses`} className={footerLink}>{t.licensesLink}</a>
           <a href={SOURCE_URL} target="_blank" rel="noopener" className={footerLink}>{t.sourceLink}</a>
         </footer>
       </div>

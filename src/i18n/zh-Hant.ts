@@ -1,4 +1,4 @@
-import { YEAR } from '../config/brand';
+import { BRAND, YEAR } from '../config/brand';
 import { EXPORT_SIZE } from '../core/export-size';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
 
@@ -7,6 +7,7 @@ export const zhHant = {
   homeTitle: `${YEAR} 年度回顧影片製作・免費照片短片`,
   homeDescription: `選 ${MIN_PHOTOS}–${MAX_PHOTOS} 張照片，做一支專屬於你的 ${YEAR} 年度回顧影片。免費套用模板，立即預覽，免註冊。照片留在手機裡，不會上傳。`,
   language: '語言',
+  browserLanguage: '使用瀏覽器語言',
 
   createAI: '用 AI 做短片',
   aiIntro: '複製提示詞，貼給你的 AI 助理。選好風格後，存下助理傳來的 ZIP 檔。',
@@ -148,10 +149,13 @@ export const zhHant = {
   quality: `${EXPORT_SIZE.width}p · {n} 秒`,
   saveToAlbum: '儲存到相簿',
   // UNVERIFIED: the menu's wording needs a check on a phone.
-  saveVideoHint: '在打開的選單裡選「儲存影片」',
+  saveVideoHint: '在打開的選單裡選「儲存影片」，或選朋友直接傳給對方',
+  sendVideo: '傳給朋友',
   downloadFile: '下載影片檔',
   shared: '已分享',
   shareFailed: '分享沒有成功，請改用「下載影片檔」',
+  sendLink: '把網址傳給朋友',
+  inviteText: `我用 ${BRAND} 做了這一年的回顧影片，你也來做一支：`,
   musicTip: '想加音樂？發 IG 或 Threads 時選一首歌。',
   play: '播放',
   backToEdit: '回去修改',

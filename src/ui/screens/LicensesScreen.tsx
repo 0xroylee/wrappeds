@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { BRAND, SOURCE_URL } from '../../config/brand';
 import { SAMPLE_LICENCE, SAMPLES } from '../../config/samples';
 import { dictionaries, LOCALE_PATH, type Locale } from '../../i18n';
+import Icon from '../Icon';
 
 // Read while the static page is built, so the notices are the ones that ship with the installed versions.
 const read = (...path: string[]) => readFileSync(join(process.cwd(), ...path), 'utf8').trim();
@@ -25,9 +26,9 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
     ['Next.js', copyrightLine(notice('next/license.md'))],
     ['dnd kit', 'Copyright (c) 2021, Claudéric Demers'],
   ];
-  const full = 'overflow-x-auto pt-3 text-xs leading-relaxed whitespace-pre-wrap text-cream/80';
-  const section = 'border-t border-cream/22 py-5';
-  const heading = 'font-hand text-xl font-medium';
+  const full = 'overflow-x-auto pt-3 text-xs leading-relaxed whitespace-pre-wrap text-kit-text-2 wrap-anywhere';
+  const section = 'border-t border-kit-line py-5';
+  const heading = 'text-lg font-semibold';
   // One licence text covers the three fonts; what differs is who holds each.
   const ofl = fontNotice('WenKai-OFL.txt');
   const fonts = [
@@ -39,12 +40,13 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
     ['Instrument Serif', [copyrightLine(fontNotice('InstrumentSerif-OFL.txt'))]],
   ] as const;
   return (
-    <main lang={locale} className="dusk-deep text-[15px] leading-relaxed">
-      <div className="mx-auto max-w-md px-5 py-6">
-        <a href={LOCALE_PATH[locale]} className="inline-block py-2 font-semibold underline underline-offset-3 hover:decoration-2">
+    <main lang={locale} className="min-h-dvh text-[15px] leading-relaxed">
+      <div className="mx-auto max-w-xl px-4 pt-1 pb-8">
+        <a href={LOCALE_PATH[locale]} className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold active:opacity-60">
+          <Icon name="chevronLeft" className="size-5" />
           {t.backHome.replace('{brand}', BRAND)}
         </a>
-        <h1 className="py-4 font-hand text-[30px] leading-tight font-medium">{t.licensesTitle}</h1>
+        <h1 className="pt-3 pb-5 text-2xl leading-tight font-bold">{t.licensesTitle}</h1>
 
         <section className={section}>
           <h2 className={`${heading} pb-2`}>{t.privacyHeading}</h2>
@@ -54,12 +56,12 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         <section className={section}>
           <h2 className={`${heading} pb-2`}>{t.sourceLink}</h2>
           <p>{t.sourcePublic}</p>
-          <a className="break-all underline hover:decoration-2" href={SOURCE_URL}>
+          <a className="wrap-anywhere text-kit-blue hover:underline" href={SOURCE_URL}>
             {SOURCE_URL}
           </a>
           <p className="pt-2">
             {t.sourceTermsBefore}
-            <a className="underline hover:decoration-2" href={SITE_LICENCE}>
+            <a className="text-kit-blue hover:underline" href={SITE_LICENCE}>
               PolyForm Noncommercial License 1.0.0
             </a>
             {t.sourceTermsAfter}
@@ -70,12 +72,12 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
         <section className={section}>
           <h2 className={heading}>Mediabunny {MEDIABUNNY_VERSION}</h2>
           <p>
-            <a className="underline hover:decoration-2" href="https://www.mozilla.org/MPL/2.0/">
+            <a className="text-kit-blue hover:underline" href="https://www.mozilla.org/MPL/2.0/">
               Mozilla Public License 2.0 (MPL-2.0)
             </a>
           </p>
           <p className="pt-2">{t.mediabunnySource}</p>
-          <a className="break-all underline hover:decoration-2" href={MEDIABUNNY_SOURCE}>
+          <a className="wrap-anywhere text-kit-blue hover:underline" href={MEDIABUNNY_SOURCE}>
             {MEDIABUNNY_SOURCE}
           </a>
         </section>
@@ -87,10 +89,10 @@ export default function LicensesScreen({ locale }: { locale: Locale }) {
 
         <section className={section}>
           <h2 className={heading}>Unsplash</h2>
-          <p><a className="underline hover:decoration-2" href={SAMPLE_LICENCE}>Unsplash License</a></p>
+          <p><a className="text-kit-blue hover:underline" href={SAMPLE_LICENCE}>Unsplash License</a></p>
           <ul className="pt-2 text-sm">
             {SAMPLES.map(({ id, author, source }) => (
-              <li key={id} className="pt-1 break-words">{author}: <a className="underline hover:decoration-2" href={source}>{source}</a></li>
+              <li key={id} className="pt-1 break-words">{author}: <a className="text-kit-blue hover:underline" href={source}>{source}</a></li>
             ))}
           </ul>
         </section>

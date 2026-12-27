@@ -12,7 +12,9 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
 ## How to make a video
 
-1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. The buttons 繁 / 简 / EN at the top change the language.
+1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. Wrappeds follows your browser’s language and falls back to English.
+
+   Use the globe menu at the top right to choose [繁體中文](https://wrappeds.com/zh-tw), [简体中文](https://wrappeds.com/zh-cn), [English](https://wrappeds.com/en) or [日本語](https://wrappeds.com/ja). This browser remembers your choice until you select **Use browser language**. Opening a language link leaves that preference unchanged.
 
 2. **Pick a template.** Tap one of the template pictures (swipe to see all seven), or tap **Choose photos** to start with the first one. You can change the template later.
 
@@ -32,7 +34,7 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
    <img src="docs/readme/en-making.webp" width="260" alt="The progress of the video being made">
 
-6. **Save it.** Tap **Save to Photos**, or **Download video file**.
+6. **Save it.** Tap **Save to Photos** (iPhone, iPad), or **Download video file**.
 
    <img src="docs/readme/en-done.webp" width="260" alt="The finished video with the save buttons">
 
@@ -62,9 +64,11 @@ From left to right:
 
 The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small "wrappeds.com" in the bottom right corner.
 
-**iPhone and iPad.** Tap **Save to Photos**. In the menu that opens, choose **Save Video**. If that does not work, tap **Download video file**.
+**iPhone and iPad.** Tap **Save to Photos**. In the menu that opens, choose **Save Video**, or pick a friend to send the video to. If that does not work, tap **Download video file**.
 
-**Android.** Tap **Save to Photos** if you see it, and pick where to put the video in the menu that opens. Or tap **Download video file**. What the menu offers depends on your phone.
+**Android.** Tap **Download video file** to save it. To send it, tap **Send to a friend** if you see it, which opens the share menu. What the menu offers depends on your phone.
+
+**Send the link to a friend** shares the address of the site, not your video.
 
 **Opened from Threads, Instagram or another app?** A link you tap inside an app usually opens in that app's own browser, where saving may not work. The page shows a note about this in Threads, Instagram, Facebook, LINE, WeChat, Xiaohongshu and TikTok.
 
@@ -121,4 +125,4 @@ bun run verify                           # lint, typecheck, build and end-to-end
 
 - Branches, tests and CI: [AGENTS.md](AGENTS.md).
 - Deploying: [docs/deploy.md](docs/deploy.md).
-- Fonts: the web fonts hold only the characters the site prints. After you change a text in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>` (this step needs Node 22.18 or later). A test fails if a character is missing.
+- Fonts: the web fonts hold only the characters the site prints. Japanese uses system fonts. After changing the Chinese or English dictionaries in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>` (this step needs Node 22.18 or later). A test fails if a character is missing.

@@ -1,5 +1,5 @@
-import AppShell from '../../src/ui/AppShell';
-import { homeMetadata } from '../../src/ui/RootDocument';
+import AppShell from '../../../src/ui/AppShell';
+import { homeMetadata } from '../../../src/ui/RootDocument';
 
 export const metadata = homeMetadata('zh-Hant');
 
