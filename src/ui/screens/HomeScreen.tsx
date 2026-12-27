@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BRAND, SOURCE_URL, YEAR } from '../../config/brand';
+import { BRAND, SOURCE_URL } from '../../config/brand';
 import { SAMPLES } from '../../config/samples';
 import { type Dictionary, LOCALE_PATH, type Locale } from '../../i18n';
 import type { TemplateId } from '../../templates/contract';
@@ -154,7 +154,7 @@ export default function HomeScreen({
         </header>
         <div className="px-4 pt-2.5 desk:px-10 desk:pt-7 desk:text-center">
           <h1 className="text-[22px] leading-[26px] font-bold text-balance break-words desk:text-[32px] desk:leading-[38px]">
-            {t.headlineBefore}{YEAR}{t.headlineAfter}{t.headlineRest}
+            {t.headline}
           </h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm leading-[18px] text-kit-text-2 max-[360px]:flex-nowrap max-[360px]:gap-x-1.25 max-[360px]:text-xs max-[360px]:leading-4 desk:mt-2.5 desk:justify-center desk:text-[15px]">
             <span className="whitespace-nowrap">{t.free}</span><span aria-hidden="true">·</span>
