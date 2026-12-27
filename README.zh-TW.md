@@ -36,6 +36,14 @@
 
    <img src="docs/readme/zh-done.webp" width="260" alt="做好的影片和儲存按鈕">
 
+## 開啟 AI 助理製作的回顧短片
+
+點「用 AI 做短片」，複製 Grok Bot（X）或 Muse（Instagram 和 Threads）的提示詞，貼到和助理的私人對話中，告訴它你喜歡的風格。助理需要權限才能讀取貼文並取得檔案。如果無法取得素材，助理可能會請你附上檔案。
+
+存下助理傳來的 ZIP 檔。打開預覽連結，選取 ZIP 檔，不用解壓縮。點「取消」會捨棄預覽，點「完成」會進入編輯畫面。Wrappeds 只在裝置上讀取 ZIP 檔。助理會依你授予的權限另行處理貼文與檔案。
+
+檔案格式與限制請參考[製作指南](public/agent.md)。
+
 ## 七種模板
 
 <img src="docs/readme/zh-templates.webp" width="720" alt="七種模板各一個畫面：畫中畫、雙月格、照片堆、跨年、貼紙、時光門、拼格">

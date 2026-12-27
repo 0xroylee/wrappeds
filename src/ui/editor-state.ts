@@ -3,6 +3,7 @@ import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
 import type { PhotoAsset } from '../media/photo-pipeline';
+import type { Draft } from '../projects/import';
 import type { Project } from '../storage/history';
 import type { Scene, TemplateId } from '../templates/contract';
 
@@ -67,6 +68,7 @@ export type Action =
   | { type: 'exportStarted' }
   | { type: 'exportProgressed'; percent: number }
   | { type: 'exportSucceeded'; result: Result; projectId: string }
+  | { type: 'imported'; draft: Draft; photos: Photo[] }
   | { type: 'restored'; project: Project; photos: readonly Photo[] }
   | { type: 'exportFailed'; failure: Failure }
   | { type: 'exportCancelled' }
@@ -186,6 +188,13 @@ export function reducer(state: EditorState, action: Action): EditorState {
       return { ...state, percent: Math.max(state.percent, action.percent) };
     case 'exportSucceeded':
       return { ...state, phase: 'done', result: action.result, projectId: action.projectId };
+    case 'imported': {
+      const { templateId, seed, title, subtitle, adjustment } = action.draft;
+      return {
+        ...initialState, phase: 'edit', photos: action.photos, templateId, seed, title, subtitle,
+        adjustments: { [templateId]: adjustment },
+      };
+    }
     case 'restored': {
       // Only from the home page: a slow read must not replace what was started meanwhile.
       if (state.phase !== 'home') return state;
@@ -222,7 +231,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
 
 /** The one description of the video. The preview and the export both draw from it. */
 export function buildScene(
-  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'photos' | 'seed'>,
+  state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed'> & { photos: readonly Omit<Photo, 'thumb'>[] },
   locale: Locale,
 ): Scene {
   const words = videoStrings(locale);
