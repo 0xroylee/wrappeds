@@ -55,7 +55,7 @@ See the [project instructions](public/agent.md) for the format and limits.
 From left to right:
 
 - **Nest.** The view steps back again and again: each photo turns out to sit inside the next one. No words. 10 to 20 seconds, longer with more photos.
-- **Pairs.** A white page with a place for every two months. Photos flash past and one stays in each place. Shows your title, subtitle and a thank-you line. 10 seconds.
+- **Pairs.** Tap **Months** to arrange photos in six two-month groups. Each group needs at least one photo. The photos play once in order, and the last one stays in its place on the white page. Shows your title, subtitle and a thank-you line. 10 seconds.
 - **Pile.** Small photos appear and disappear in a spiral, then large ones pile up. No words. 10 to 12.5 seconds.
 - **New Year.** Full-screen photos change quickly. Shows your title and subtitle. When the title is a year, such as 2026, it rolls over to the next year. Any other title stays still. 10 seconds.
 - **Stickers.** Photos pop up one after another in the middle of another photo. Your title and subtitle sit at the two sides. A photo with a transparent background is used as a cut-out sticker. 10 seconds.

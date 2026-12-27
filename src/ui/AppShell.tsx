@@ -21,6 +21,7 @@ import FailedAlert from './screens/FailedAlert';
 import HomeScreenSheet from './HomeScreenSheet';
 import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
+import PairSheet from './screens/PairSheet';
 import PhotoSheet from './screens/PhotoSheet';
 import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
@@ -35,6 +36,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [ready, setReady] = useState(false);
   const [projectPage, setProjectPage] = useState('');
   const [swapped, setSwapped] = useState(false);
+  const [pairsOpen, setPairsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
   const [localAudio, setLocalAudio] = useState<TimelineAudio>();
@@ -51,14 +53,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const inProject = state.phase === 'home' && !!projectPage;
   const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
-  const { templateId, title, subtitle, photos, seed } = state;
+  const { templateId, title, subtitle, photos, seed, pairGroups } = state;
   const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
     () => ({
-      ...buildScene({ templateId, title, subtitle, photos, seed }, videoLocale),
+      ...buildScene({ templateId, title, subtitle, photos, seed, pairGroups }, videoLocale),
       localAudio: templateId === 'timeline' ? localAudio : undefined,
     }),
-    [templateId, title, subtitle, photos, seed, videoLocale, localAudio],
+    [templateId, title, subtitle, photos, seed, pairGroups, videoLocale, localAudio],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -164,6 +166,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
   async function make() {
     // A second tap can arrive before the button is gone.
     if (exporting.current || state.photos.length < MIN_PHOTOS) return;
+    if (templateId === 'pairs' && pairGroups?.some(group => !group.length)) {
+      setPairsOpen(true);
+      return;
+    }
     const controller = new AbortController();
     exporting.current = controller;
     setSheetOpen(false);
@@ -322,9 +328,10 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onAudio={setLocalAudio}
               adjustment={state.adjustments[scene.templateId]}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
-              covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
+              covered={sheetOpen || pairsOpen || titleOpen || leaving !== null || state.failure !== null}
               percent={state.phase === 'exporting' ? state.percent : null}
               onAdd={pick}
+              onOpenPairs={() => setPairsOpen(true)}
               onOpenPhotos={() => setSheetOpen(true)}
               onEditTitle={() => setTitleOpen(true)}
               onTemplate={(templateId) => dispatch({ type: 'templateSet', templateId })}
@@ -332,6 +339,14 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onMake={make}
               onCancel={cancelExport}
             />
+          )}
+          {state.phase === 'edit' && pairsOpen && (
+            <PairSheet t={t} photos={photos} initial={pairGroups}
+              onCancel={() => setPairsOpen(false)}
+              onDone={groups => {
+                dispatch({ type: 'pairsSet', groups });
+                setPairsOpen(false);
+              }} />
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet

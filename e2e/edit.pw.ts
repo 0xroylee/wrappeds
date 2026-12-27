@@ -321,3 +321,75 @@ test('asks before going home from the editor', async ({ page }) => {
   await question.getByRole('button', { name: '回首頁' }).click();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toBeVisible();
 });
+
+test('pairs: starts evenly in photo order for 6, 8 and 30 photos', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const files = await makeMany(page, 30);
+  for (const sizes of [[1, 1, 1, 1, 1, 1], [1, 1, 2, 1, 1, 2], [5, 5, 5, 5, 5, 5]]) {
+    await pickPhotos(page, files.slice(0, sizes.reduce((sum, n) => sum + n)));
+    await choose(page, '雙月格');
+    await choose(page, '月份分組');
+    let number = 0;
+    for (const [i, n] of sizes.entries()) {
+      const label = `${2 * i + 1}月 – ${2 * i + 2}月`;
+      await choose(page, `${label} ${n} 張照片`);
+      const order = page.getByRole('list', { name: label }).getByRole('button');
+      await expect(order).toHaveCount(n);
+      for (let j = 0; j < n; j++) {
+        await expect(order.nth(j)).toHaveAccessibleName(`第 ${++number} 張` + (j === n - 1 ? ' · 定格' : ''));
+      }
+    }
+    await choose(page, '取消');
+    await leave(page);
+  }
+});
+
+test('pairs: fill an empty group, reorder, cancel, undo a deletion, add and reset', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const files = await makeMany(page, 9);
+  await pickPhotos(page, files.slice(0, 8));
+  await choose(page, '雙月格');
+  await choose(page, '月份分組');
+  await choose(page, '移入第 2 張 · 3月 – 4月');
+  await expect(page.getByText('每組至少要有一張照片')).toBeVisible();
+  await choose(page, '完成');
+  await expect(make(page)).toHaveCount(0);
+  await choose(page, '3月 – 4月 · 加照片');
+  await choose(page, '移入第 3 張 · 5月 – 6月');
+  await choose(page, '1月 – 2月 2 張照片');
+  const first = page.getByRole('list', { name: '1月 – 2月', exact: true }).getByRole('button');
+  await first.first().dragTo(first.last(), { steps: 10 });
+  await expect(first.last()).toHaveAccessibleName('第 1 張 · 定格');
+  // A drag suppresses the immediately following click. Give the next tap its own press.
+  await page.getByRole('button', { name: '完成', exact: true }).click({ delay: 100 });
+  await expect(make(page)).toBeEnabled();
+
+  await choose(page, '畫中畫');
+  await openPhotos(page);
+  await expect.poll(() => names(page)).toEqual(files.slice(0, 8).map(file => file.name));
+  await remove(page, 1);
+  await undo(page).click();
+  await choose(page, '完成');
+  await choose(page, '雙月格');
+  await pickPhotos(page, files.slice(8), '加照片');
+  await choose(page, '月份分組');
+  await expect(first.last()).toHaveAccessibleName('第 1 張 · 定格');
+  await choose(page, '11月 – 12月 3 張照片');
+  await expect(page.getByRole('button', { name: '第 9 張 · 定格' })).toBeVisible();
+  await choose(page, '重新平均分配');
+  await expect(page.getByRole('button', { name: '1月 – 2月 1 張照片', exact: true })).toBeVisible();
+  await choose(page, '取消');
+  await choose(page, '月份分組');
+  await expect(first.first()).toHaveAccessibleName('第 2 張');
+  await choose(page, '完成');
+  await choose(page, '9 張照片');
+  await remove(page, 3);
+  await choose(page, '完成');
+  await choose(page, '3月 – 4月 · 加照片');
+  await choose(page, '1月 – 2月 2 張照片');
+  await choose(page, '重新平均分配');
+  await choose(page, '完成');
+  await choose(page, '月份分組');
+  await expect(first).toHaveCount(1);
+  await expect(first.first()).toHaveAccessibleName('第 1 張 · 定格');
+});

@@ -333,6 +333,11 @@ test('the downloaded Japanese video has the Japanese subtitle and closing line, 
   await expect(page.getByTestId('history-row')).toContainText('写真6枚 · ペア');
   await page.goto('/en');
   await page.getByTestId('history-row').getByRole('button').first().click();
+  // Without saved month assignments (as in older projects), the six photos still fill all six groups.
+  await page.getByRole('button', { name: 'Months', exact: true }).click();
+  const groups = page.getByRole('dialog', { name: 'Months' });
+  await expect(groups.getByRole('button', { name: / 1 photo$/ })).toHaveCount(6);
+  await groups.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Title', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Subtitle' })).toHaveValue('わたしの一年');
 });
