@@ -48,7 +48,7 @@ See the [project instructions](public/agent.md) for the format and limits.
 
 ## The eight templates
 
-**🔥 Timeline** turns the editing tracks into a countdown and a new year. Put the opening shot first and the closing photo last. For the fastest cuts, choose one clip and 186 photos. Smaller selections hold each shot longer. Open **Adjust** to switch off the countdown or confetti along with their sound cues. The default length is 35.8 seconds.
+**🔥 Timeline** turns the editing tracks into a countdown and a new year. Put the opening shot first and the closing photo last. For the fastest cuts, choose one clip and 186 photos. Smaller selections hold each shot longer. Tap **Audio** to choose an audio or video file from your device. Timeline exports silently by default. The selected audio stays local and must be selected again after reopening a project. Changing speed also changes its pitch. Open **Adjust** to turn off the countdown or confetti. The default length is 35.8 seconds.
 
 <img src="docs/readme/en-templates.webp" width="720" alt="One frame of each template: Nest, Pairs, Pile, New Year, Stickers, Portal and Mosaic">
 
@@ -79,7 +79,7 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 
 **Clips.** In Timeline, each clip holds its last frame when it ends. Pick the Mosaic card to play clips inside the tiles. If you start with **Choose photos** and include a video, Portal opens automatically. In Portal, put your main clip first when choosing files to use up to 13.33 seconds. Other clips use up to 5.33 seconds each. Short clips loop. Use MP4 with H.264 for best compatibility. Other templates use the opening frame as a still.
 
-**Music.** Timeline, Portal and Mosaic each include their own original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clip audio is discarded. Other templates export without sound.
+**Music.** Portal and Mosaic each include their own original instrumental score. Tap the speaker to listen in the editor or on the finished screen. This control only changes playback. Clips used as visuals play without their own sound. Timeline can use the first 35.8 seconds of a separate selection (audio or video, up to 80 MB) on browsers with AAC encoding. The remaining templates export without sound.
 
 ## Your photos
 
@@ -94,7 +94,7 @@ The video is an MP4 file, 720 × 1280 (upright, 9:16) at 30 fps. It has a small 
 
 **Do I need an account?** No.
 
-**Does it use AI?** The browser renders all photos and clips locally without AI. The scores for Timeline, Portal and Mosaic were made with OpenAI Sound and are included as fixed recordings.
+**Does it use AI?** The browser renders all photos and clips locally without AI. The scores for Portal and Mosaic were made with OpenAI Sound and are included as fixed recordings.
 
 **Which phones and browsers work?**
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
+import type { TimelineAudio } from '../media/timeline-audio';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
@@ -36,6 +37,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [swapped, setSwapped] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
+  const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
   /** The close button, while the question it asks is up. */
   const [leaving, setLeaving] = useState<HTMLElement | null>(null);
@@ -52,8 +54,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const { templateId, title, subtitle, photos, seed } = state;
   const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
-    () => buildScene({ templateId, title, subtitle, photos, seed }, videoLocale),
-    [templateId, title, subtitle, photos, seed, videoLocale],
+    () => ({
+      ...buildScene({ templateId, title, subtitle, photos, seed }, videoLocale),
+      localAudio: templateId === 'timeline' ? localAudio : undefined,
+    }),
+    [templateId, title, subtitle, photos, seed, videoLocale, localAudio],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -130,7 +135,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const limit = mediaLimit(selected);
     const total = Math.min(files.length, limit - existingCount);
     const hasClips = files.slice(0, total).some(isVideo);
-    const templateId = hasClips && !templates[selected].soundtrack ? 'portal' : wanted.current;
+    const templateId = hasClips && selected !== 'timeline' && !templates[selected].soundtrack ? 'portal' : wanted.current;
     dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
     try {
       const { failed, truncated, duplicates } = await ingestFiles(files, {
@@ -227,6 +232,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
   }
@@ -313,6 +319,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
+              onAudio={setLocalAudio}
               adjustment={state.adjustments[scene.templateId]}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
               covered={sheetOpen || titleOpen || leaving !== null || state.failure !== null}
@@ -371,7 +378,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
-              soundtrack={!!templates[scene.templateId].soundtrack}
+              soundtrack={scene.localAudio ? 'local' : templates[scene.templateId].soundtrack ? 'music' : undefined}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }

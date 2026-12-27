@@ -17,14 +17,6 @@ export type Adjustment = {
   startYear?: number; endYear?: number;
 };
 
-// The two cue switches select a matching instrumental mix at every supported speed.
-export function timelineMix(value?: Adjustment) {
-  return `timeline-${value?.countdown === false ? 0 : 1}${value?.celebration === false ? 0 : 1}` as const;
-}
-export function soundtrackFor(tpl: Template, value?: Adjustment) {
-  return tpl.id === 'timeline' ? timelineMix(value) : tpl.soundtrack;
-}
-
 export const timelineSpeed = { ...SPEED, step: 25 };
 export type Adjustments = Partial<Record<TemplateId, Adjustment>>;
 

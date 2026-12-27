@@ -1,13 +1,10 @@
-import { FPS } from '../../core/timeline';
+import { FPS, TIMELINE_FRAMES as LENGTH } from '../../core/timeline';
 import { type AssetLookup, type AssetReq, type Ctx2D, type Scene, type Template, STAGE } from '../contract';
 import { coverPhoto } from '../shared/draw';
 import { BRAND, DOMAIN, YEAR } from '../../config/brand';
-import { timelineMix } from '../adjustments';
 import { referenceFrames } from './monitor';
-import waves from './waves.json';
 import tracks from './tracks.json';
 
-const LENGTH = 1074;
 const BRAND_CARD = 1008;
 const W = 720,
   H = 1280;
@@ -583,7 +580,7 @@ function compose(scene: Scene) {
     end,
     palette: adjustment?.option ?? 0,
     density: (adjustment?.amount ?? 100) / 100,
-    wave: waves[timelineMix(adjustment)],
+    wave: scene.localAudio?.wave ?? [],
   };
   const scenes = referenceFrames(photos.slice(1, -1), LENGTH);
   const cues = tracksAt(opts);
@@ -673,7 +670,6 @@ function sequence(scene: Scene) {
 
 export const timeline: Template = {
   id: 'timeline',
-  soundtrack: timelineMix(),
   brandCardAt: BRAND_CARD,
   frames: () => LENGTH,
   durationFor: () => LENGTH / FPS,

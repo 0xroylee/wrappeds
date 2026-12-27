@@ -24,11 +24,11 @@ export function soundtrackFile(track: Track) {
 }
 
 /** The score is already AAC. Copy its packets to MP4, even on browsers without an AAC encoder. */
-export async function score(music: Track, speed = 100) {
+export async function score(music: Track | Blob, speed = 100) {
   const { Input, MP4, BufferSource, EncodedAudioPacketSource, EncodedPacketSink } = await import('mediabunny');
   // Keep the original seekable preview cached. Only fetch a pitch-preserving
   // alternate mix for a custom speed at export, never while dragging the slider.
-  const file = speed === 100 ? (await soundtrackFile(music)).file :
+  const file = music instanceof Blob ? music : speed === 100 ? (await soundtrackFile(music)).file :
     await fetch(`/audio/${music}/${speed}.m4a`).then(response => {
       if (!response.ok) throw new Error('Cannot load adjusted music');
       return response.blob();

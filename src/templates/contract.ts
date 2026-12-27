@@ -1,3 +1,4 @@
+import type { TimelineAudio } from '../media/timeline-audio';
 import type { Adjustment } from './adjustments';
 import type { TEMPLATE_IDS } from '../core/count';
 
@@ -24,6 +25,7 @@ export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout:
 
 export type Scene = {
   adjustment?: Adjustment;
+  localAudio?: TimelineAudio;
   templateId: TemplateId;
   title: string;
   subtitle: string;
@@ -41,7 +43,7 @@ export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
  */
 export interface Template {
   id: TemplateId;
-  soundtrack?: 'portal' | 'mosaic' | `timeline-${0 | 1}${0 | 1}`;
+  soundtrack?: 'portal' | 'mosaic';
   /** A full-screen brand card already shows the domain in place of the corner watermark. */
   brandCardAt?: number;
   frames(n: number): number;

@@ -287,7 +287,7 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   expect(shots[2]!.centre!.rgb[1]).toBeGreaterThan(220);
 });
 
-test('timeline: a full roll reaches the closing photo, with music and all 1,074 frames', async ({ page }, info) => {
+test('timeline: a full roll reaches the closing photo with 1,074 frames and no automatic music', async ({ page }, info) => {
   await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
   const pictures = await makePhotos(page, Array.from({ length: 186 }, (_, i) => ({
@@ -303,8 +303,7 @@ test('timeline: a full roll reaches the closing photo, with music and all 1,074 
   await (await download).saveAs(path);
   const video = await probeMp4(await readFile(path));
   expect(video.frames).toBe(1074);
-  expect(await video.audio?.getCodec()).toBe('aac');
-  expect(Math.abs(await video.audio!.computeDuration() - 35.8)).toBeLessThan(0.05);
+  expect(video.audio).toBeNull();
   const [middle, last] = await sampleFrames(page, (await link.getAttribute('href'))!, [10.5, 30.2], {
     monitor: { x: 40, y: 190, width: 45, height: 40 },
   });

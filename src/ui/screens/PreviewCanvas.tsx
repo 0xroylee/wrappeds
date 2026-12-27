@@ -5,7 +5,7 @@ import { soundtrackFile } from '../../media/soundtrack';
 import { blobOfTier, type PhotoAsset } from '../../media/photo-pipeline';
 import { type Hold, PreviewPlayer } from '../../render/preview-player';
 import { type Scene, STAGE, type Template } from '../../templates/contract';
-import { representativeFrame, soundtrackFor } from '../../templates/adjustments';
+import { representativeFrame } from '../../templates/adjustments';
 import Icon from '../Icon';
 import css from './editor.module.css';
 
@@ -34,8 +34,10 @@ export default function PreviewCanvas({
   const byId = useRef(new Map<string, PhotoAsset>());
   const music = useRef<HTMLAudioElement>(null);
   const [audible, setAudible] = useState(false);
-  const [loadedTrack, setLoadedTrack] = useState<Template['soundtrack']>();
-  const trackName = soundtrackFor(tpl, scene.adjustment);
+  const [loadedTrack, setLoadedTrack] = useState<Template['soundtrack'] | Scene['localAudio']>();
+  const trackName = scene.localAudio ?? tpl.soundtrack;
+  const localSettings = scene.localAudio ? scene.adjustment : undefined;
+  const { speed: localSpeed = 100, countdown, celebration } = localSettings ?? {};
   const ready = !!trackName && loadedTrack === trackName;
   const scrubber = useRef<HTMLInputElement>(null);
   const segments = useRef<HTMLDivElement>(null);
@@ -50,7 +52,9 @@ export default function PreviewCanvas({
   const paused = useEffectEvent(() => !playing);
   const time = useRef<HTMLTimeElement>(null);
   const speed = (scene.adjustment?.speed ?? 100) / 100;
-  const playback = useRef({ speed, frame: 0, total: 0 });
+  // A user-selected file is already rendered at the requested speed.
+  const audioSpeed = scene.localAudio ? 1 : speed;
+  const playback = useRef({ speed, audioSpeed, frame: 0, total: 0 });
   const gesture = useRef<{ x: number; y: number; start: number; timer: number; comparing: boolean } | null>(null);
   useEffect(() => () => window.clearTimeout(gesture.current?.timer), []);
   const cancel = () => {
@@ -75,7 +79,7 @@ export default function PreviewCanvas({
         current.total = count;
         const elapsed = clock(Math.floor(frame / FPS)) + ' / ' + clock(Math.round(count / FPS));
         if (time.current && time.current.textContent !== elapsed) time.current.textContent = elapsed;
-        const sourceTime = frame * current.speed / FPS;
+        const sourceTime = frame * current.audioSpeed / FPS;
         const audio = music.current;
         if (audio && !audio.paused && !audio.seeking && Math.abs(audio.currentTime - sourceTime) > 0.12) {
           audio.currentTime = sourceTime;
@@ -100,26 +104,30 @@ export default function PreviewCanvas({
     else if (previous.speed !== speed && previous.total > 1)
       target = Math.round(previous.frame * (total - 1) / (previous.total - 1));
     previous.speed = speed;
+    previous.audioSpeed = audioSpeed;
     player.current!.setScene(scene, tpl);
     if (target !== undefined) player.current!.seek(target);
-  }, [scene, tpl, photos, speed, total, reduced]);
+  }, [scene, tpl, photos, speed, audioSpeed, total, reduced]);
   useEffect(() => player.current!.setPlaying(playing), [playing]);
 
   useEffect(() => {
     const audio = music.current;
     if (!audio || !trackName) return;
     let disposed = false;
-    void soundtrackFile(trackName).then(({ url }) => {
+    let localUrl: string | undefined;
+    const source = typeof trackName === 'string' ? soundtrackFile(trackName) : trackName.mix({ speed: localSpeed, countdown, celebration });
+    void source.then(result => {
       if (disposed) return;
-      audio.src = url;
+      audio.src = result instanceof Blob ? (localUrl = URL.createObjectURL(result)) : result.url;
       setLoadedTrack(trackName);
     }).catch(() => { if (!disposed) setLoadedTrack(undefined); });
     return () => {
       disposed = true;
       setLoadedTrack(undefined);
       audio.pause();
+      if (localUrl) URL.revokeObjectURL(localUrl);
     };
-  }, [trackName]);
+  }, [trackName, localSpeed, countdown, celebration]);
 
   useEffect(() => {
     const audio = music.current;
@@ -129,14 +137,14 @@ export default function PreviewCanvas({
     }
     if (ready && audible && playing && hold === 'none') {
       audio.preservesPitch = true;
-      audio.playbackRate = speed;
-      audio.currentTime = Number(scrubber.current!.value) * speed / FPS;
+      audio.playbackRate = audioSpeed;
+      audio.currentTime = Number(scrubber.current!.value) * audioSpeed / FPS;
       void audio.play().catch((error: Error) => {
         if (error.name !== 'AbortError') setAudible(false);
       });
     }
     return () => audio.pause();
-  }, [ready, audible, playing, hold, tpl.id, trackName, speed]);
+  }, [ready, audible, playing, hold, tpl.id, trackName, audioSpeed]);
 
   return (
     <>
@@ -220,7 +228,7 @@ export default function PreviewCanvas({
           className={css.seek}
         />
         <time ref={time} />
-        {tpl.soundtrack && (
+        {trackName && (
           <>
             <audio key={tpl.id} ref={music} preload="auto" loop />
             <button

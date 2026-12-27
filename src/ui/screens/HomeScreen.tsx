@@ -172,7 +172,7 @@ export default function HomeScreen({
                   <span className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-[18px] font-semibold wrap-anywhere [text-shadow:0_1px_2px_#0007]">
                     {id === 'timeline' && <span aria-hidden="true" className="text-base">🔥</span>}
                     {name}
-                    {soundtrack && <small className="text-xs font-normal text-white/90">{t.photoAndVideo}</small>}
+                    {(soundtrack || id === 'timeline') && <small className="text-xs font-normal text-white/90">{t.photoAndVideo}</small>}
                   </span>
                   <span className="absolute bottom-2.5 left-3 flex items-center gap-1 text-[13px] leading-[18px] font-semibold tabular-nums [text-shadow:0_1px_2px_#0008]">
                     <Icon name="play" className="size-[13px]" />{length}

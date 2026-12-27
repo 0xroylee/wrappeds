@@ -59,7 +59,8 @@ function YearField({ label, year, onChange }: { label: string; year: number; onC
 const speeds = [75, 90, 100, 125, 150, 200];
 const styles = ['soft', 'original', 'dynamic'] as const;
 
-export default function AdjustmentSheet({ ref, t, id, panel, seconds, onChange, onClose }: {
+export default function AdjustmentSheet({ ref, t, id, panel, seconds, onChange, onClose, hasCues }: {
+  hasCues?: boolean;
   ref: React.Ref<HTMLElement>; t: Dictionary; id: TemplateId; panel: Panel; seconds: number;
   onChange: (next: Adjustment) => void; onClose: (save: boolean) => void;
 }) {
@@ -102,7 +103,7 @@ export default function AdjustmentSheet({ ref, t, id, panel, seconds, onChange, 
                   <label key={key} className="flex min-h-11 flex-1 items-center gap-2 text-sm">
                     <input type="checkbox" className="size-4 shrink-0 accent-kit-blue" checked={value[key] !== false}
                       onChange={event => onChange({ ...value, [key]: event.target.checked })} />
-                    {t[key]}
+                    {hasCues ? t[key] : key === 'countdown' ? t.countdownVisual : t.confettiVisual}
                   </label>
                 ))}
               </div>
