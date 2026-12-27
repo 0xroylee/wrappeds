@@ -14,7 +14,7 @@ export type TemplateId = (typeof TEMPLATE_IDS)[number];
  */
 export type Tier = 'S' | 'L' | 'C';
 export type AssetReq = { id: PhotoId; tier: Tier; sample?: number };
-export type AssetLookup = (id: PhotoId, tier: Tier) => CanvasImageSource;
+export type AssetLookup = (id: PhotoId, tier: Tier, sample?: number) => CanvasImageSource;
 export interface AssetProvider {
   ensure(reqs: readonly AssetReq[], signal?: AbortSignal): Promise<AssetLookup>;
   /** Starts loading what a coming frame needs. */
