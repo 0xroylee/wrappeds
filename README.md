@@ -57,7 +57,7 @@ From left to right:
 - **Pile.** Small photos appear and disappear in a spiral, then large ones pile up. No words. 10 to 12.5 seconds.
 - **New Year.** Full-screen photos change quickly. Shows your title and subtitle. When the title is a year, such as 2026, it rolls over to the next year. Any other title stays still. 10 seconds.
 - **Stickers.** Photos pop up one after another in the middle of another photo. Your title and subtitle sit at the two sides. A photo with a transparent background is used as a cut-out sticker. 10 seconds.
-- **Portal.** The camera moves through floating photos and videos as the year rolls over. The first opaque item fills the background. A transparent photo can become the foreground. 13.33 seconds.
+- **Portal.** Photos and clips float past as the days count up and the year rolls over. The first opaque photo or clip fills the background. Add 14 more for a different memory in each window. With fewer, photos return only after leaving the screen. With more, photos change mid-flight. A transparent photo can sit in the foreground. 13.33 seconds.
 - **Mosaic.** A grid of 35 tiles reveals each photo or clip in waves and spirals, then returns to the first. Try eight items for the original timing. 12.57 seconds.
 
 ## Saving and sharing
