@@ -410,14 +410,14 @@ function tracksAt(opts: Options) {
     }
     cues.push(run);
   }
-  // Show the first number on the poster. When disabled, hold the chosen
-  // opening year without shifting any cuts relative to the soundtrack.
-  if (opts.countdown) cues.fill(cues[12], 0, 12);
-  else cues.fill(cues[104], 0, 104);
+  // The first four three-frame cues assemble the 3. The poster is independent.
+  if (!opts.countdown) cues.fill(cues[104], 0, 104);
   return cues;
 }
 function drawTracks(c: Ctx2D, runs: number[], tiles: HTMLCanvasElement[], opts: Options, f: number) {
   const palette = palettes[opts.palette];
+  const assembling = opts.countdown && (f < 15 || (f >= 37 && f < 49) || (f >= 67 && f < 79) || (f >= 95 && f < 104));
+  const selection = assembling ? 0.72 : f >= 124 && f < 883 ? 0.16 : 0;
   const density = f >= 124 && f < 855 ? opts.density : 1;
   c.save();
   c.beginPath();
@@ -438,12 +438,13 @@ function drawTracks(c: Ctx2D, runs: number[], tiles: HTMLCanvasElement[], opts: 
       const x = left + Math.round((j * span) / count);
       const w = left + Math.round(((j + 1) * span) / count) - x - 1;
       const tint = palette[color];
-      const thumb = noise(seed + 3) < 0.115 || w > 17;
-      const active =
-        noise(seed + 8) < 0.062 &&
-        ((opts.countdown && (f < 15 || (f >= 37 && f < 49) || (f >= 67 && f < 79) || (f >= 95 && f < 104))) ||
-          (f >= 124 && f < 883));
+      const thumb = noise(seed + 3) < 0.31 || w > 17;
+      const active = noise(seed + 8) < selection;
       rect(c, tint, x, y, w, h);
+      // Keep the exposure of each chip stable while the playhead crosses it.
+      const exposure = noise(seed + 17);
+      if (exposure < 0.22) rect(c, '#0003', x, y, w, h);
+      if (exposure > 0.86) rect(c, '#ffffff1c', x, y, w, h);
       rect(c, '#ffffff30', x, y, w, 1);
       rect(c, '#ffffff22', x, y, 1, h);
       rect(c, '#ffffff5e', x, y + 13, w, 1);
@@ -457,12 +458,14 @@ function drawTracks(c: Ctx2D, runs: number[], tiles: HTMLCanvasElement[], opts: 
         c.fill();
         if (w > 6) label(c, 'L', x + 1, y + 18, 6, '#15131ba1');
       } else if (thumb) {
+        // Vary the crop across nearby clips without decoding off-screen photos.
         const tile = tiles[seed % tiles.length];
-        c.drawImage(tile, x, y + 14, w, 12);
+        const width = Math.min(48, Math.max(12, 2 * w));
+        c.drawImage(tile, Math.floor(noise(seed + 4) * (48 - width)), 0, width, 24, x, y + 14, w, 12);
       }
       if (active) {
         c.strokeStyle = '#fff';
-        c.lineWidth = 1;
+        c.lineWidth = assembling ? 1.5 : 1;
         c.beginPath();
         c.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, 2);
         c.stroke();
@@ -604,18 +607,19 @@ function compose(scene: Scene) {
         return;
       }
       // Derive the tiny thumbnails from the active shot. Don't decode
-      // hundreds of 480px bitmaps just to draw 32px tiles.
-      const tiles = requests[f].map(({ id }) => {
+      // hundreds of 480px bitmaps just to draw the clip strip.
+      const tiles = requests[f].map(({ id, sample }, index) => {
         const p = byId.get(id)!;
-        const cached = thumbnails.get(id);
+        const key = p.samples ? id + ':' + index : id;
+        const cached = thumbnails.get(key);
         if (cached && !p.samples) return cached;
         const tile = cached ?? document.createElement('canvas');
         if (!cached) {
-          tile.width = 32;
-          tile.height = 16;
-          thumbnails.set(id, tile);
+          tile.width = 48;
+          tile.height = 24;
+          thumbnails.set(key, tile);
         }
-        coverPhoto(tile.getContext('2d')!, assets(id, 'L'), p, 0, 0, 32, 16);
+        coverPhoto(tile.getContext('2d')!, assets(id, 'L', sample), p, 0, 0, 48, 24);
         return tile;
       });
       layer ??= desk(opts);
@@ -639,9 +643,10 @@ function compose(scene: Scene) {
       label(c, clock, 15, 464, 9, blue);
       label(c, clock, 12, 579, 9, blue);
       drawTracks(c, cues[f], tiles, opts, f);
+      const progress = Math.min(f / 947, 1);
       for (const [x, y, h] of [
-        [13 + 689 * Math.min(f / 947, 1), 479, 10],
-        [138 + 426 * Math.min(f / 947, 1), 601, 560],
+        [13 + 689 * progress, 479, 10],
+        [138 + 426 * progress, 601, 560],
       ]) {
         rect(c, '#528ac7', Math.round(x), y, 1, h);
         c.fillStyle = '#528ac7';

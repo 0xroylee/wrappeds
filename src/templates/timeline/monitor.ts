@@ -1,4 +1,5 @@
 import type { AssetLookup, Ctx2D, ScenePhoto } from '../contract';
+import { drawInk, inkPath } from './ink';
 import { shortRollLimit, uniqueCuts } from './unique';
 
 // Rebuild the visible monitor using local media, never the reference pixels.
@@ -31,15 +32,27 @@ const folds = [
   [614, 628],
   [802, 816],
 ];
-const phases = [
-  [152, 156],
-  [418, 429],
-  [457, 472],
-  [667, 681],
-  [770, 795],
-  [841, 851],
-  [887, 890],
+// First value is the exclusive end. Each following frame is a hard cut
+// inside the triptych, even when all three panels use the same source.
+const bursts = [
+  [156, 152],
+  [429, 418, 422, 425],
+  [472, 457, 461, 465, 468],
+  [681, 667, 670, 674, 677],
+  [780, 770, 773, 777],
+  [787, 780, 784],
+  [795, 787, 791],
+  [851, 841, 844],
+  [890, 887],
 ];
+const strokes = [[223, 230], [649, 660], [787, 795], [841, 851], [851, 858]];
+// A wide shot and two detail shots travel across the three panels.
+const crops = [
+  { zoom: 1, x: 0.5, y: 0.5 },
+  { zoom: 1.34, x: 0.18, y: 0.32 },
+  { zoom: 1.56, x: 0.83, y: 0.65 },
+];
+
 function during(f: number, spans: number[][]) {
   return spans.some(([a, b]) => f >= a && f < b);
 }
@@ -81,11 +94,27 @@ function frame(c: Ctx2D, film: boolean) {
     c.fillText('WRAPPED  400     ' + (17 + n), x, 11);
     c.fillText('▸  ' + (17 + n) + 'A', x, 391);
   }
-  if (film)
+  // Keep the film stock stable between cuts. The edge fog belongs to
+  // the matte, so it cannot change the colours of the uploaded pictures.
+  const fog = c.createLinearGradient(0, 0, 700, 0);
+  fog.addColorStop(0, '#e2623038');
+  fog.addColorStop(0.18, '#c36c2510');
+  fog.addColorStop(0.66, '#0000');
+  fog.addColorStop(1, '#f4863d2b');
+  c.fillStyle = fog;
+  c.fillRect(0, 0, 700, 394);
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 18; j++) {
+      const x = 152 + i * 232 + j * 3;
+      box(c, [x, 383, (i + j * j) % 5 < 2 ? 2 : 1, 7], '#dcab7677');
+    }
+  }
+  if (film) {
     for (let i = 0; i < 20; i++) {
       box(c, [6 + 35 * i, 15, 20, 16], '#030303');
       box(c, [6 + 35 * i, 362, 20, 16], '#030303');
     }
+  }
   c.translate(side, top);
   c.scale((700 - 2 * side) / 700, (394 - 2 * top) / 394);
 }
@@ -95,6 +124,7 @@ export function referenceFrames(photos: ScenePhoto[], length: number) {
   const short = photos.length <= shortRollLimit;
   let ids: number[] = [];
   const start = new Map<number, number>();
+  const outlines = new Map<string, ReturnType<typeof inkPath>>();
   return Array.from({ length }, (_, f) => {
     if (f < 124 || f >= 905) return undefined;
     if (sheet[f]) {
@@ -103,19 +133,30 @@ export function referenceFrames(photos: ScenePhoto[], length: number) {
       });
       ids = sheet[f];
     }
-    const slots = ids.map((id) => ({ p: photos[id - 1], age: f - start.get(id)! }));
-    const requests = Array.from(
-      new Map(
-        slots.map(({ p, age }) => [
-          p.id,
-          {
-            id: p.id,
-            tier: 'L' as const,
-            sample: p.samples ? Math.min(age, p.samples - 1) : undefined,
-          },
-        ]),
-      ).values(),
-    );
+    const burst = bursts.find(([end, begin]) => f >= begin && f < end);
+    const beat = burst ? burst.findLastIndex((hit) => hit <= f) - 1 : 0;
+    const mirrored = burst && ids.every((id) => id === ids[0]);
+    const panels = mirrored ? [ids[0], ids[0], ids[0]] : ids;
+    const stroke = strokes.find(([begin, end]) => f >= begin && f < end);
+    const slots = panels.map((_, i) => {
+      const position = (i + beat) % panels.length;
+      const id = panels[position];
+      const p = photos[id - 1];
+      const age = f - start.get(id)!;
+      // When the same side panel repeats, outline just the central subject.
+      const outlined = stroke && (f < 649 || f >= 660 || i === Math.floor(panels.length / 2));
+      const key = p.id + ':' + panels.length;
+      if (outlined && !outlines.has(key)) outlines.set(key, inkPath(p, 700 / panels.length / 394));
+      const path = outlined ? outlines.get(key) : undefined;
+      // A short clip uses three nearby instants. Clamp each to the source
+      // instead of restarting it when the last frame has been reached.
+      const sample = p.samples ? Math.min(age + (mirrored ? position * 4 : 0), p.samples - 1) : undefined;
+      const crop = mirrored && !p.samples ? crops[position] : undefined;
+      return { p, age, sample, crop, path };
+    });
+    const requests = slots
+      .filter(({ p, sample }, i) => slots.findIndex((s) => s.p.id === p.id && s.sample === sample) === i)
+      .map(({ p, sample }) => ({ id: p.id, tier: 'L' as const, sample }));
     return {
       requests,
       paint(c: Ctx2D, assets: AssetLookup) {
@@ -127,25 +168,21 @@ export function referenceFrames(photos: ScenePhoto[], length: number) {
         const film = during(f, perforations),
           border = during(f, borders);
         if (film || border) frame(c, film);
-        const offset = during(f, phases);
         const tile = (i: number, x: number, y: number, w: number, h: number) => {
-          const { p, age } = slots[i];
-          const zoom = p.samples
-            ? 1
-            : short
-              ? 1 + 0.13 * (1 - Math.exp(-age / 44))
-              : 1 + 0.0025 * age + (offset ? (i % 3) * 0.09 : 0);
+          const { p, age, sample, crop, path } = slots[i];
+          const zoom = p.samples ? 1 : (crop?.zoom ?? 1) * (short ? 1 + 0.13 * (1 - Math.exp(-age / 44)) : 1 + 0.0025 * age);
           const height = Math.max(h, w / p.aspect) * zoom,
             width = height * p.aspect;
           c.save();
           c.beginPath();
           c.rect(x, y, w, h);
           c.clip();
-          c.translate(x + (w - width) / 2, y + (h - height) / 2);
-          c.drawImage(assets(p.id, 'L'), 0, 0, width, height);
+          c.translate(x + (w - width) * (crop?.x ?? 0.5), y + (h - height) * (crop?.y ?? 0.5));
+          c.drawImage(assets(p.id, 'L', sample), 0, 0, width, height);
+          if (stroke && path) drawInk(c, path, (f - stroke[0] + 1) / 5, width, height);
           c.restore();
         };
-        if (short) {
+        if (short && !burst) {
           const age = slots[0].age;
           const ease = (n: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, n)), 3);
           if (slots.length > 1) {
