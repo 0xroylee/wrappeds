@@ -1,5 +1,6 @@
 import { SAMPLES } from '../config/samples';
 import { type Locale, videoStrings } from '../i18n';
+import { representativeFrame } from '../templates/adjustments';
 import type { Scene, Template, TemplateId } from '../templates/contract';
 
 let loading: Promise<Map<string, Blob>> | undefined;
@@ -26,9 +27,10 @@ export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
 }
 
 const shares: Partial<Record<TemplateId, number>> = {
-  timeline: 0.87, nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3, portal: 0.3,
+  timeline: 0.87, nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3,
 };
 
 export function posterFrame(tpl: Template): number {
+  if (tpl.id === 'portal') return representativeFrame(tpl.id);
   return Math.floor(tpl.frames(SAMPLES.length) * (shares[tpl.id] ?? 0.5));
 }
