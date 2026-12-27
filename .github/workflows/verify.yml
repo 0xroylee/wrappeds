@@ -224,8 +224,10 @@ jobs:
             return 1
           }
           check / 200
+          check /zh-tw 200
           check /zh-cn 200
           check /en 200
+          check /ja 200
           check /nope 404
           headers=$(curl -sI --max-time 20 "$base/")
           grep -qi '^strict-transport-security:' <<< "$headers" || { echo "::error::no strict-transport-security header"; exit 1; }

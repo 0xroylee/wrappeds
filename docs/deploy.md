@@ -19,7 +19,7 @@ The production domains are in the file, under `env.production`. For your own cop
 A push to `develop` or `main` runs `.github/workflows/verify.yml`. When the build and both end-to-end jobs pass,
 the run deploys the very files that were tested, with the short commit SHA as the deploy message. A run whose
 commit is no longer the head of its branch does not deploy. After a production deploy the run checks that `/`,
-`/zh-cn` and `/en` answer 200, `/nope` answers 404 and HSTS is set.
+`/zh-tw`, `/zh-cn`, `/en` and `/ja` answer 200, `/nope` answers 404 and HSTS is set.
 
 Do not deploy production by hand, except to roll back.
 
@@ -65,16 +65,16 @@ The next push to `develop` replaces it. To remove the preview: `bunx wrangler de
 
 ```sh
 BASE=https://wrappeds.com
-for p in / /zh-cn /en /licenses /zh-cn/licenses /en/licenses /nope; do
+for p in / /zh-tw /zh-cn /en /ja /licenses /zh-tw/licenses /zh-cn/licenses /en/licenses /ja/licenses /nope; do
   echo "$p $(curl -s -o /dev/null -w '%{http_code}' "$BASE$p")"
 done
 curl -sI "$BASE/"
 ```
 
-- The three home pages and the three licenses pages answer 200. `/nope` answers 404.
+- The language selector at `/`, the four home pages and their licenses pages all answer 200. The old `/licenses` address still serves Traditional Chinese. `/nope` answers 404.
 - The headers of `/` include those listed under `/*` in `public/_headers`.
 
-Then make a video on a phone and save it.
+Open `/` in a browser and check that it follows the browser language. Pick another language from the globe menu and reopen `/` to check that it remembers. Then make a video on a phone and save it.
 
 ## Roll back
 

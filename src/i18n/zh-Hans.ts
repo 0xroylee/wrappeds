@@ -8,6 +8,7 @@ export const zhHans: Record<keyof typeof zhHant, string> = {
   homeTitle: `${YEAR} 年度回顾视频制作・免费照片短片`,
   homeDescription: `选 ${MIN_PHOTOS}–${MAX_PHOTOS} 张照片，制作你的 ${YEAR} 年度回顾视频。免费使用模板，即时预览，无需注册。照片保留在手机上，不会上传。`,
   language: '语言',
+  browserLanguage: '使用浏览器语言',
 
   headline: `制作你的 ${YEAR} 年度回顾视频`,
   free: '免费',

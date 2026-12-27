@@ -9,6 +9,7 @@ export const en: Record<keyof typeof zhHant, string> = {
   homeTitle: `Free ${YEAR} Recap Video Maker – Your ${YEAR} Wrapped`,
   homeDescription: `Make your own ${YEAR} Wrapped video from ${MIN_PHOTOS}–${MAX_PHOTOS} photos. Free templates, instant previews, no sign-up. Your photos stay on your phone.`,
   language: 'Language',
+  browserLanguage: 'Use browser language',
 
   headline: `Make your ${YEAR} recap video`,
   free: 'Free',

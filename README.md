@@ -12,7 +12,9 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
 ## How to make a video
 
-1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. The buttons 繁 / 简 / EN at the top change the language.
+1. **Open [wrappeds.com](https://wrappeds.com).** On an iPhone, use Safari. On Android, use Chrome. Wrappeds follows your browser’s language and falls back to English.
+
+   Use the globe menu at the top right to choose [繁體中文](https://wrappeds.com/zh-tw), [简体中文](https://wrappeds.com/zh-cn), [English](https://wrappeds.com/en) or [日本語](https://wrappeds.com/ja). This browser remembers your choice until you select **Use browser language**. Opening a language link leaves that preference unchanged.
 
 2. **Pick a template.** Tap one of the template pictures (swipe to see all seven), or tap **Choose photos** to start with the first one. You can change the template later.
 
@@ -113,4 +115,4 @@ bun run verify                           # lint, typecheck, build and end-to-end
 
 - Branches, tests and CI: [AGENTS.md](AGENTS.md).
 - Deploying: [docs/deploy.md](docs/deploy.md).
-- Fonts: the web fonts hold only the characters the site prints. After you change a text in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>` (this step needs Node 22.18 or later). A test fails if a character is missing.
+- Fonts: the web fonts hold only the characters the site prints. Japanese uses system fonts. After changing the Chinese or English dictionaries in `src/i18n/`, download the source fonts listed in `scripts/subset-fonts.ts` into a folder and run `bun run fonts <folder>` (this step needs Node 22.18 or later). A test fails if a character is missing.
