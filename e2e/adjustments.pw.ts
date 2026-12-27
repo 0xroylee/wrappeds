@@ -111,3 +111,60 @@ test('a swipe changes the template and a centred inset reaches the slowed MP4', 
   expect(inset[0]! - inset[2]!).toBeGreaterThan(80);
   expect(background[2]! - background[0]!).toBeGreaterThan(80);
 });
+
+test('timeline: exports a local track and remembers visual settings without saving audio', async ({ page }, info) => {
+  await page.goto('/zh-tw');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  const photos = await makePhotos(page, SMALL);
+  await page.getByTestId('template-card').getByRole('button', { name: /^時間軸 0:/ }).click();
+  await pickPhotos(page, [...photos, { ...photos[0]!, name: 'duplicate.jpg' }], '用時間軸模板選照片');
+  await expect(button(page, '6 張照片')).toBeVisible();
+  // One second of PCM with a short click. A local track shorter than the
+  // sequence should end in silence and leave the video length untouched.
+  const wav = Buffer.alloc(44 + 16000);
+  wav.write('RIFF');
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(16000, 40);
+  wav.writeInt16LE(24000, 8044);
+  await pickPhotos(page, [{ name: 'click.wav', mimeType: 'audio/wav', buffer: wav }], '音訊');
+  await expect(button(page, '播放聲音')).toBeEnabled();
+  await button(page, '調整效果').click();
+  for (const name of ['開場倒數', '結尾彩紙']) {
+    const toggle = page.getByRole('checkbox', { name });
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
+  }
+  await page.getByRole('textbox', { name: '結尾年份' }).fill('2030');
+  await button(page, '動感').click();
+  await button(page, '完成').click();
+  await button(page, '製作影片').click();
+  const link = page.getByRole('link', { name: '下載影片檔' });
+  await expect(link).toBeVisible({ timeout: 60000 });
+  const download = page.waitForEvent('download');
+  await link.click();
+  const path = info.outputPath('timeline-adjusted.mp4');
+  await (await download).saveAs(path);
+  const video = await probeMp4(await readFile(path));
+  expect(video.frames).toBe(859);
+  expect(Math.abs(await video.audio!.computeDuration() - 859 / 30)).toBeLessThan(0.05);
+  await button(page, '做新的').click();
+  const row = page.getByTestId('history-row').first();
+  await expect(row).toContainText('時間軸');
+  await page.reload();
+  await row.getByRole('button').first().click();
+  await expect(button(page, '速度 1.25×')).toBeVisible();
+  await expect(button(page, '播放聲音')).toHaveCount(0);
+  await button(page, '調整效果').click();
+  await expect(page.getByRole('checkbox', { name: '開場倒數' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: '結尾彩紙' })).not.toBeChecked();
+  await expect(page.getByRole('textbox', { name: '結尾年份' })).toHaveValue('2030');
+});

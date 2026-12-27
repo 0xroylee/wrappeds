@@ -1,5 +1,6 @@
 import type { PairGroups } from '../templates/pair-groups';
 import type { Adjustment, Adjustments } from '../templates/adjustments';
+import { mediaLimit } from '../core/timeline';
 import { LIMITS, sanitizeLine } from '../core/text';
 import { type Locale, videoStrings } from '../i18n';
 import type { UnsupportedReason } from '../media/exporter';
@@ -14,7 +15,7 @@ import type { Scene, TemplateId } from '../templates/contract';
  */
 export type Photo = PhotoAsset & { thumb: string; caption: string };
 
-export type Toast = { id: number; kind: 'unreadable' | 'truncated'; count: number };
+export type Toast = { id: number; kind: 'unreadable' | 'truncated' | 'duplicates'; count: number };
 
 /** `stalled` and `restart` are reported after the automatic retry stalled too. */
 export type Failure = 'error' | 'stalled' | 'restart';
@@ -63,7 +64,7 @@ export type Action =
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'templateSet'; templateId: TemplateId }
   | { type: 'photoRead'; done: number; photo: Photo | null }
-  | { type: 'ingestFinished'; failed: number; truncated: number }
+  | { type: 'ingestFinished'; failed: number; truncated: number; duplicates: number }
   | { type: 'ingestCancelled' }
   | { type: 'removed'; id: string }
   | { type: 'removalUndone' }
@@ -156,7 +157,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
       let id = state.nextToastId;
       const toasts: Toast[] = [];
       if (action.failed > 0) toasts.push({ id: id++, kind: 'unreadable', count: action.failed });
-      if (action.truncated > 0) toasts.push({ id: id++, kind: 'truncated', count: action.truncated });
+      if (action.duplicates) toasts.push({ id: id++, kind: 'duplicates', count: action.duplicates });
+      if (action.truncated > 0) toasts.push({ id: id++, kind: 'truncated', count: mediaLimit(state.templateId) });
       return {
         ...state,
         phase: 'edit',

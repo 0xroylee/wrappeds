@@ -12,15 +12,13 @@ function yearOf(title: string) {
 }
 
 // Sizes of the title block. Widths are shares of the stage or of the title, the rest are digit heights.
-const YEAR_WIDTH = 0.34;
+const DEFAULT_LAYOUT = { width: 0.34, centre: 0.512, gap: 0.08, subtitle: 0.16, fadeEdges: false };
 const WIDEST = 0.6;
-const CENTRE = 0.512;
-const DIGIT_GAP = 0.08;
 /** How far the old digit climbs, and how far below the new one starts. */
 const CLIMB = 1;
 const RISE = 1.09;
 const COUNT = { cap: 0.26, above: 0.07, indent: 0.06, slashGap: 0.046 };
-const LINE = { cap: 0.16, ideograph: 0.2, below: 0.1, width: 0.72 };
+const LINE = { ideograph: 0.2, below: 0.1, width: 0.72 };
 
 /** The ink of a text set at `px`: how far it reaches from the point it is drawn at. */
 function ink(ctx: Ctx2D, text: string, px: number, family: string, weight = 400) {
@@ -50,11 +48,11 @@ function setDigits(ctx: Ctx2D, text: string, px: number, family: string, gap: nu
   return { digits, width: Math.max(0, end) };
 }
 
-/** The size of the title, its digit height and its width. A four-digit year takes `YEAR_WIDTH` of the stage. */
-function measureTitle(ctx: Ctx2D, title: string, isYear: boolean, family: string) {
+/** The size of the title, its digit height and its width. A four-digit year fills the requested width. */
+function measureTitle(ctx: Ctx2D, title: string, isYear: boolean, family: string, layout: typeof DEFAULT_LAYOUT) {
   const digit = ink(ctx, '2026', 100, family).height / 100;
-  const widthOf = (text: string, px: number) => setDigits(ctx, text, px, family, DIGIT_GAP * digit * px).width;
-  const yearWidth = YEAR_WIDTH * STAGE.width;
+  const widthOf = (text: string, px: number) => setDigits(ctx, text, px, family, layout.gap * digit * px).width;
+  const yearWidth = layout.width * STAGE.width;
   let px = (yearWidth / widthOf('2026', 100)) * 100;
   const natural = isYear ? widthOf(title, px) : ink(ctx, title, px, family).width;
   px *= Math.min(1, (WIDEST * STAGE.width) / natural);
@@ -87,11 +85,11 @@ function drawCount(ctx: Ctx2D, x: number, bottom: number, digit: number, maxWidt
 }
 
 /** The subtitle, its ink starting at `x` and hanging from `top`. A long one gets smaller, not squeezed. */
-function drawLine(ctx: Ctx2D, text: string, x: number, top: number, digit: number, maxWidth: number, family: string) {
+function drawLine(ctx: Ctx2D, text: string, x: number, top: number, digit: number, maxWidth: number, family: string, cap: number) {
   // Ideographs fill their square, so they stand a little taller than capitals to look the same size.
   const ideographs = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(text);
   const sample = ideographs ? '我' : 'H';
-  let px = ((ideographs ? LINE.ideograph : LINE.cap) * digit * 100) / ink(ctx, sample, 100, family, 700).height;
+  let px = ((ideographs ? LINE.ideograph : cap) * digit * 100) / ink(ctx, sample, 100, family, 700).height;
   px *= Math.min(1, maxWidth / ink(ctx, text, px, family, 700).width);
   const { ascent } = ink(ctx, sample, px, family, 700);
   const { left } = ink(ctx, text, px, family, 700);
@@ -99,22 +97,27 @@ function drawLine(ctx: Ctx2D, text: string, x: number, top: number, digit: numbe
   ctx.fillText(text, x + left, top + ascent);
 }
 
-type YearMotion = { rolled: number; oldOpacity: number; nextOpacity?: number; day?: number };
+type YearMotion = {
+  rolled: number;
+  oldOpacity: number;
+  day?: number;
+  layout?: typeof DEFAULT_LAYOUT;
+};
 
 export function drawYear(ctx: Ctx2D, scene: Scene, motion: YearMotion) {
-  const { rolled, oldOpacity, nextOpacity = 1, day = 365 } = motion;
+  const { rolled, oldOpacity, day = 365, layout = DEFAULT_LAYOUT } = motion;
   const { width, height } = STAGE;
   const family = displayFont(scene);
   const year = yearOf(scene.title);
-  const title = measureTitle(ctx, scene.title, year !== null, family);
+  const title = measureTitle(ctx, scene.title, year !== null, family, layout);
   const digit = title.height;
   const left = (width - title.width) / 2;
   const box = ink(ctx, year ? scene.title : scene.title || '2026', title.px, family);
-  const top = CENTRE * height - box.height / 2;
+  const top = layout.centre * height - box.height / 2;
   const baseline = top + box.ascent;
   const bottom = top + box.height;
 
-  const set = (text: string) => setDigits(ctx, text, title.px, family, DIGIT_GAP * digit);
+  const set = (text: string) => setDigits(ctx, text, title.px, family, layout.gap * digit);
   const stays = year ? set(year.stays).width : 0;
   // The rolling digits pass above and below their own column, so the small lines keep to the digits that stay.
   // When every digit rolls there is no such column, and the lines stand clear of the whole way instead.
@@ -122,7 +125,7 @@ export function drawYear(ctx: Ctx2D, scene: Scene, motion: YearMotion) {
   const room = Math.min(LINE.width * title.width, stays || Infinity);
   const indent = COUNT.indent * digit;
   drawCount(ctx, left + indent, top - (COUNT.above + (allRoll ? CLIMB : 0)) * digit, digit, room - indent, family, day);
-  drawLine(ctx, scene.subtitle, left, bottom + (LINE.below + (allRoll ? RISE : 0)) * digit, digit, room, family);
+  drawLine(ctx, scene.subtitle, left, bottom + (LINE.below + (allRoll ? RISE : 0)) * digit, digit, room, family, layout.subtitle);
 
   if (!year) {
     ctx.font = `400 ${title.px}px ${family}`;
@@ -134,14 +137,23 @@ export function drawYear(ctx: Ctx2D, scene: Scene, motion: YearMotion) {
   ctx.font = `400 ${title.px}px ${family}`;
   const kept = year.stays.length;
   for (const { char, x } of before.slice(0, kept)) ctx.fillText(char, left + x, baseline);
+  // The moving digits pass through a stationary band of light. The day,
+  // subtitle and unchanged digits stay solid white.
+  ctx.save();
+  if (layout.fadeEdges) {
+    const fade = ctx.createLinearGradient(0, top - digit * 0.6, 0, bottom + digit * 0.69);
+    fade.addColorStop(0, 'rgba(255,255,255,0)');
+    fade.addColorStop(0.25, '#fff');
+    fade.addColorStop(0.75, '#fff');
+    fade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fade;
+  }
   if (rolled < 1) {
     ctx.save();
     ctx.globalAlpha *= oldOpacity;
     for (const { char, x } of before.slice(kept)) ctx.fillText(char, left + x, baseline - rolled * CLIMB * digit);
     ctx.restore();
   }
-  ctx.save();
-  ctx.globalAlpha *= nextOpacity;
   for (const { char, x } of after.slice(kept)) ctx.fillText(char, left + x, baseline + (1 - rolled) * RISE * digit);
   ctx.restore();
 }

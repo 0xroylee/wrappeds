@@ -7,6 +7,7 @@ const KEYS = {
   film: 'templateFilm',
   grid: 'templateGrid',
   months: 'templateMonths',
+  timeline: 'templateTimeline',
   nest: 'templateNest',
   pairs: 'templatePairs',
   pile: 'templatePile',

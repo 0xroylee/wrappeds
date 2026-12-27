@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
+import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
+import type { TimelineAudio } from '../media/timeline-audio';
 import { BitmapCache } from '../media/bitmap-cache';
 import { calibrateColorRange } from '../media/color-range';
 import { EncoderError, exportVideo, probeExport } from '../media/exporter';
@@ -38,6 +39,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const [pairsOpen, setPairsOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
+  const [localAudio, setLocalAudio] = useState<TimelineAudio>();
   const [titleOpen, setTitleOpen] = useState(false);
   /** The close button, while the question it asks is up. */
   const [leaving, setLeaving] = useState<HTMLElement | null>(null);
@@ -54,8 +56,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const { templateId, title, subtitle, photos, seed, pairGroups } = state;
   const videoLocale = state.videoLocale ?? locale;
   const scene = useMemo(
-    () => buildScene({ templateId, title, subtitle, photos, seed, pairGroups }, videoLocale),
-    [templateId, title, subtitle, photos, seed, pairGroups, videoLocale],
+    () => ({
+      ...buildScene({ templateId, title, subtitle, photos, seed, pairGroups }, videoLocale),
+      localAudio: templateId === 'timeline' ? localAudio : undefined,
+    }),
+    [templateId, title, subtitle, photos, seed, pairGroups, videoLocale, localAudio],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -128,21 +133,22 @@ export default function AppShell({ locale }: { locale: Locale }) {
     const existingCount = state.photos.length;
     setSheetOpen(false);
     const [seed] = crypto.getRandomValues(new Uint32Array(1));
-    const total = Math.min(files.length, MAX_PHOTOS - existingCount);
-    const hasClips = files.slice(0, total).some(isVideo);
     const selected = wanted.current ?? state.templateId;
-    const templateId = hasClips && !templates[selected].soundtrack ? 'portal' : wanted.current;
+    const limit = mediaLimit(selected);
+    const total = Math.min(files.length, limit - existingCount);
+    const hasClips = files.slice(0, total).some(isVideo);
+    const templateId = hasClips && selected !== 'timeline' && !templates[selected].soundtrack ? 'portal' : wanted.current;
     dispatch({ type: 'ingestStarted', total, seed: seed!, templateId });
     try {
-      const { failed, truncated } = await ingestFiles(files, {
-        existingCount,
+      const { failed, truncated, duplicates } = await ingestFiles(files, {
+        limit, existingCount, distinct: selected === 'timeline',
         signal: controller.signal,
         onProgress: (done, _total, asset) => {
           const photo = asset && { ...asset, thumb: URL.createObjectURL(asset.small), caption: '' };
           dispatch({ type: 'photoRead', done, photo });
         },
       });
-      dispatch({ type: 'ingestFinished', failed: failed.length, truncated });
+      dispatch({ type: 'ingestFinished', failed: failed.length, truncated, duplicates });
     } catch (error) {
       if (!controller.signal.aborted) throw error;
     } finally {
@@ -232,6 +238,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   }
 
   function startOver() {
+    setLocalAudio(undefined);
     for (const photo of state.photos) URL.revokeObjectURL(photo.thumb);
     dispatch({ type: 'startedOver' });
   }
@@ -318,6 +325,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
+              onAudio={setLocalAudio}
               adjustment={state.adjustments[scene.templateId]}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
               covered={sheetOpen || pairsOpen || titleOpen || leaving !== null || state.failure !== null}
@@ -342,6 +350,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
           )}
           {state.phase === 'edit' && sheetOpen && (
             <PhotoSheet
+              limit={mediaLimit(templateId)}
               t={t}
               photos={photos}
               covered={captioned >= 0}
@@ -384,7 +393,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
             <DoneScreen
               t={t}
               result={state.result}
-              soundtrack={!!templates[scene.templateId].soundtrack}
+              soundtrack={scene.localAudio ? 'local' : templates[scene.templateId].soundtrack ? 'music' : undefined}
               notice={
                 history.notSaved && (history.notSaved === 'quota' ? t.historyNotSavedFull : t.historyNotSaved)
               }

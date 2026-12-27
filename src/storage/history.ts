@@ -7,7 +7,7 @@ import { type Adjustments, readAdjustments } from '../templates/adjustments';
 import { STORAGE_NS } from '../config/storage';
 import { TEMPLATE_IDS as TEMPLATES } from '../core/count';
 import { LIMITS, sanitizeLine } from '../core/text';
-import { MAX_PHOTOS, MIN_PHOTOS } from '../core/timeline';
+import { mediaLimit, MIN_PHOTOS } from '../core/timeline';
 import { dictionaries, type Locale } from '../i18n';
 import type { PhotoAsset } from '../media/photo-pipeline';
 import type { TemplateId } from '../templates/contract';
@@ -78,7 +78,7 @@ function parseProject(value: unknown): Project | null {
   if (!isText(templateId) || !TEMPLATE_IDS.has(templateId)) return null;
   if (!isTextOrNull(title) || !isTextOrNull(subtitle) || !Array.isArray(record.photos)) return null;
   const photos = record.photos.map(parsePhoto).filter((photo) => photo !== null);
-  if (photos.length !== record.photos.length || photos.length < MIN_PHOTOS || photos.length > MAX_PHOTOS) return null;
+  if (photos.length !== record.photos.length || photos.length < MIN_PHOTOS || photos.length > mediaLimit(templateId)) return null;
   if (new Set(photos.map((photo) => photo.id)).size !== photos.length) return null;
   return {
     v,

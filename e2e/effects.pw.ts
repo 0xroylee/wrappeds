@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { cutShort } from './fixtures/errors';
-import { EIGHT, makeMany, makePhotos, pickPhotos } from './fixtures/photos';
+import { EIGHT, makeMany, makePhotos, pickPhotos, SMALL } from './fixtures/photos';
 import { colourClip, probeMp4, sampleFrames, scanVideo } from './helpers/mp4';
 
 /**
@@ -44,7 +44,8 @@ const TEMPLATES = [
     still: { end: 11, rest: 12 },
     words: { title: '我們的第一趟長途家庭旅行回憶', subtitle: '從一月走到十二月的每一天' },
   },
-  { id: 'portal', name: '時光門', frames: 400, golden: [4, 100, 225, 399], plain: [4], blank: [], still: { end: 12, rest: 12 } },
+  // The last three windows disappear together on the final frame.
+  { id: 'portal', name: '時光門', frames: 400, golden: [4, 100, 225, 398, 399], plain: [4, 399], blank: [], still: { end: 12, rest: 12 } },
   // The last sweep completes on frame 346. Only the grid fades over the last photo.
   { id: 'mosaic', name: '拼格', frames: 377, golden: [45, 105, 169, 277, 376], plain: [0, 376], blank: [], still: { end: 34, rest: 20 } },
 ] as const;
@@ -210,7 +211,7 @@ test('sticker: a photo with transparent parts is a sticker as it is, in the vide
   expect(near(first!.beside!.rgb, [176, 58, 46]), `beside ${first!.beside!.rgb}`).toBe(true);
 });
 
-test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', async ({ page }) => {
+test('lasts 10 to 20 seconds in the short templates at 6 and at 30 photos', async ({ page }) => {
   await page.goto('/zh-tw');
   const files = await makeMany(page, 30);
   await pickPhotos(page, files.slice(0, 6));
@@ -229,6 +230,41 @@ test('lasts 10 to 20 seconds in every offered template at 6 and at 30 photos', a
   const thirty = await seconds();
   expect(six).toEqual([10, 10, 10, 10, 10, 13, 13]);
   expect(thirty).toEqual([20, 10, 12, 10, 10, 13, 13]);
+});
+
+test('portal: with six items a photo leaves before returning and the cutout stays in front', async ({ page }) => {
+  await page.goto('/zh-tw');
+  const photos = SMALL.map((photo, i) => i === 2 ? { ...photo, png: true } : photo);
+  await pickPhotos(page, await makePhotos(page, photos));
+  await choose(page, '時光門');
+  const link = await make(page);
+  // The blue photo moves from the upper right to below the title. The red
+  // background must be visible at its old position when it reappears.
+  const [first, next, last] = await sampleFrames(page, (await link.getAttribute('href'))!, [25.5, 48.5, 399.5].map(f => f / 30), {
+    upper: { x: 442, y: 274, width: 16, height: 16 },
+    lower: { x: 400, y: 828, width: 16, height: 16 },
+    subject: { x: 325, y: 1152, width: 20, height: 20 },
+  });
+  const strongest = (rgb: number[]) => rgb.indexOf(Math.max(...rgb));
+  expect(strongest(first!.upper!.rgb)).toBe(2);
+  expect(strongest(next!.upper!.rgb)).toBe(0);
+  expect(strongest(next!.lower!.rgb)).toBe(2);
+  expect(strongest(last!.subject!.rgb)).toBe(1);
+});
+
+test('portal: all 30 photos appear in the exported video', async ({ page }) => {
+  await page.goto('/zh-tw');
+  // Give every photo a distinct colour, including the ones that enter mid-flight.
+  const colours = Array.from({ length: 30 }, (_, i) => [
+    40 + (i % 4) * 64, 40 + (Math.floor(i / 4) % 4) * 64, i < 16 ? 64 : 192,
+  ]);
+  const photos = colours.map(rgb => ({ width: 360, height: 480, color: `rgb(${rgb.join(',')})` }));
+  await pickPhotos(page, await makePhotos(page, photos));
+  await choose(page, '時光門');
+  const link = await make(page);
+  const scan = await scanVideo(page, (await link.getAttribute('href'))!, { colours, keep: [], still: 1 });
+  const unseen = colours.flatMap((_, i) => scan.frames.some(({ shares }) => shares[i]! > 0.01) ? [] : [i + 1]);
+  expect(unseen, 'photos never on screen').toEqual([]);
 });
 
 test('portal: a short video moves in the export, loops and plays with the score', async ({ page }) => {
@@ -285,6 +321,30 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   }
   expect(shots[1]!.centre!.rgb[2]).toBeGreaterThan(220);
   expect(shots[2]!.centre!.rgb[1]).toBeGreaterThan(220);
+});
+
+test('timeline: a full roll reaches the closing photo with 1,074 frames and no automatic music', async ({ page }, info) => {
+  await page.goto('/zh-tw');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  const pictures = await makePhotos(page, Array.from({ length: 186 }, (_, i) => ({
+    width: 240, height: 160, color: i === 185 ? '#fb4935' : '#385acf',
+  })));
+  await page.getByTestId('template-card').first().getByRole('button').click();
+  await pickPhotos(page, [await colourClip(page), ...pictures], '用時間軸模板選照片');
+  await expect(page.getByRole('button', { name: '製作影片' })).toBeEnabled({ timeout: 60000 });
+  const link = await make(page);
+  const download = page.waitForEvent('download');
+  await link.click();
+  const path = info.outputPath('timeline.mp4');
+  await (await download).saveAs(path);
+  const video = await probeMp4(await readFile(path));
+  expect(video.frames).toBe(1074);
+  expect(video.audio).toBeNull();
+  const [middle, last] = await sampleFrames(page, (await link.getAttribute('href'))!, [10.5, 30.2], {
+    monitor: { x: 40, y: 190, width: 45, height: 40 },
+  });
+  expect(middle!.monitor!.rgb[2]).toBeGreaterThan(180);
+  expect(last!.monitor!.rgb[0]).toBeGreaterThan(220);
 });
 
 test('pairs: the preview, MP4 and reopened project use the chosen months and order once', async ({ page }) => {
