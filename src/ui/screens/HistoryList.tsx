@@ -109,7 +109,7 @@ export default function HistoryList({
             <button
               type="button"
               onClick={() => setHelpOpen(true)}
-              className="block py-1 font-semibold underline underline-offset-3 hover:decoration-2"
+              className="block min-h-11 text-left font-semibold text-kit-blue hover:underline"
             >
               {t.historyHowToAdd}
             </button>
@@ -119,7 +119,7 @@ export default function HistoryList({
       {helpOpen && <HomeScreenDialog t={t} onDismiss={() => setHelpOpen(false)} />}
       {doomed && (
         <AlertDialog title={t.historyDeleteConfirm} home={() => doomed.trigger} onCancel={() => setDoomed(null)}>
-          <div className="grid grid-cols-2 divide-x divide-ink/15">
+          <div className="grid">
             <button type="button" onClick={() => setDoomed(null)} className={ALERT_ROW}>
               {t.cancel}
             </button>

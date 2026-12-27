@@ -191,7 +191,7 @@ export async function sampleInChromium(
   try {
     const page = await context.newPage();
     await page.route('**/__test/video.mp4', (route) => route.fulfill({ body: bytes, contentType: 'video/mp4' }));
-    await page.goto('/');
+    await page.goto('/zh-tw');
     return await sampleFrames(page, '/__test/video.mp4', timestamps, boxes);
   } finally {
     await context.close();

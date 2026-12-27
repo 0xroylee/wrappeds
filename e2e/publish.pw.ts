@@ -146,7 +146,7 @@ function watchCounts(page: Page) {
 const COUNT = { v: 1, res: 720, tpl: 'nest', n: 6, loc: 'zh-Hant' };
 
 async function openEditor(page: Page) {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
@@ -477,7 +477,7 @@ test('has the right colours when the check failed as the page loaded', async ({ 
   });
   // Only to know that the check has run, and failed, before the fault ends.
   const failed = page.waitForEvent('console', (message) => message.text().startsWith('colour range not detected'));
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await failed;
   await mend(page);
   await pickGreyFirst(page);
@@ -503,7 +503,7 @@ test('has the right colours from an encoder that labels its video BT.601 full ra
       }
     };
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickGreyFirst(page);
   await makeVideo(page);
   await expectRightColours(page, player, baseURL!);
@@ -530,7 +530,7 @@ test('cancels at once while the colour check hangs, and the next video has the r
     });
   });
   const sent = watchCounts(page);
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickGreyFirst(page);
   await make(page).click();
   await expect(percent(page)).toHaveText('0%');
@@ -630,15 +630,16 @@ async function makeShared(page: Page, path: string, share: boolean) {
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
   }, share);
   await page.goto(path);
-  await pickPhotos(page, await makePhotos(page, SMALL), /從相簿選照片|从相册选照片/);
-  await page.getByRole('button', { name: /製作影片|制作视频/ }).click();
-  await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件/ })).toBeVisible({ timeout: 90_000 });
+  await pickPhotos(page, await makePhotos(page, SMALL), /從相簿選照片|从相册选照片|写真を選ぶ/);
+  await page.getByRole('button', { name: /製作影片|制作视频|動画を作る/ }).click();
+  await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件|動画をダウンロード/ })).toBeVisible({ timeout: 90_000 });
 }
 
 test.describe('on an iPhone', () => {
   test.use({ userAgent: SAFARI });
   for (const [path, save, hint, tip] of [
-    ['/', '儲存到相簿', '在打開的選單裡選「儲存影片」', '想加音樂？'],
+    ['/ja', '写真アプリに保存', '開いたメニューで「ビデオを保存」を選んでください', '音楽を付けるなら'],
+    ['/zh-tw', '儲存到相簿', '在打開的選單裡選「儲存影片」', '想加音樂？'],
     ['/zh-cn', '保存到相册', '在打开的菜单里选「存储视频」', '想加音乐？'],
   ] as const) {
     test(`${path} says what to choose in the share sheet`, async ({ page }) => {
@@ -669,7 +670,7 @@ for (const [name, userAgent, touch, told] of [
       await page.addInitScript((touch) => {
         Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => touch });
       }, touch);
-      await makeShared(page, '/', true);
+      await makeShared(page, '/zh-tw', true);
       await expect(page.getByRole('button', { name: '儲存到相簿' })).toBeVisible();
       await expect(page.getByTestId('save-hint')).toHaveCount(told ? 1 : 0);
     });
@@ -682,7 +683,7 @@ for (const [name, userAgent, shown] of IN_APPS) {
   test.describe(name, () => {
     test.use({ userAgent });
     test('says how to open the page in a browser', async ({ page }) => {
-      await page.goto('/?from=test');
+      await page.goto('/zh-tw?from=test');
       await expect(banner(page)).toContainText(`你在 ${shown} 裡打開了這頁`);
       await expect(banner(page)).toContainText('點右上角 ⋯ → 用瀏覽器開啟');
       await expect(banner(page).getByRole('button', { name: '複製網址' })).toBeVisible();
@@ -741,7 +742,7 @@ test.describe('the done screen inside Threads, with no share sheet', () => {
   test.use({ userAgent: IN_APPS[0][1] });
   test('says that saving here may fail and how to leave', async ({ page }) => {
     await stubWebViewShare(page, 'missing');
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await makeInApp(page, HANT);
     await expectWayOut(
       page,
@@ -760,7 +761,7 @@ test.describe('the done screen inside Instagram, when sharing fails', () => {
   test.use({ userAgent: IN_APPS[1][1] });
   test('does not send people to a download that may do nothing', async ({ page }) => {
     await stubWebViewShare(page, 'refused');
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await makeInApp(page, HANT);
     await expectWayOut(page, '你在 Instagram 裡打開了這頁', /Safari 或 Chrome/, /要重選照片/, '複製網址');
     await page.getByRole('button', { name: '儲存到相簿' }).click();
@@ -792,7 +793,7 @@ test.describe('plain Safari', () => {
   test.use({ userAgent: SAFARI });
 
   test('offers the Home Screen after the first video, until dismissed', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(pickButton(page)).toBeEnabled();
     // Nothing is offered before there is a video.
     await expect(banner(page)).toHaveCount(0);
@@ -815,7 +816,7 @@ test.describe('plain Safari', () => {
   test('hides the sheet when opened from the Home Screen', async ({ page }) => {
     // What a finished export leaves behind.
     await page.addInitScript(() => localStorage.setItem('pw1.madeVideo', '1'));
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(sheet(page)).toBeVisible();
 
     await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
@@ -831,7 +832,7 @@ test('shows the unsupported screen without VideoEncoder', async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { VideoEncoder?: unknown }).VideoEncoder;
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
   await expect(page.getByRole('button', { name: '從相簿選照片' })).toHaveCount(0);
 });
@@ -842,7 +843,7 @@ test('shows the unsupported screen when 720x1280 H.264 is refused', async ({ pag
     VideoEncoder.isConfigSupported = async (config) =>
       config.width === 720 && config.height === 1280 ? { supported: false, config } : supported(config);
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
   // A real "cannot encode" answer, which a reload does not change.
   await expect(page.getByRole('button', { name: '重新整理' })).toHaveCount(0);
@@ -872,7 +873,7 @@ for (const feature of MISSING) {
       const owner = path.reduce((at, key) => (at as Record<string, object>)[key]!, window as object);
       if (!delete (owner as Record<string, unknown>)[name]) throw new Error(`${feature} stayed`);
     }, feature);
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
     // The versions the screen sends people to are the ones the site is built for.
     await expect(page.getByRole('listitem')).toContainText(['iOS 16.4', 'Chrome 111', 'Chrome 111']);
@@ -885,7 +886,7 @@ test.describe('inside an app that cannot make videos', () => {
     await page.addInitScript(() => {
       delete (window as { VideoEncoder?: unknown }).VideoEncoder;
     });
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
     await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
     const href = await banner(page).getByRole('link', { name: '用瀏覽器開啟' }).getAttribute('href');
@@ -895,7 +896,7 @@ test.describe('inside an app that cannot make videos', () => {
 
   test('the screen for a page that did not load has it too', async ({ page }) => {
     await page.route(libraryChunk(), (route) => route.abort());
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByRole('heading', { name: '載入沒有完成，請重新整理' })).toBeVisible();
     await expect(page.getByRole('button', { name: '重新整理' })).toBeVisible();
     await expect(banner(page)).toContainText('你在 LINE 裡打開了這頁');
@@ -906,7 +907,7 @@ test.describe('inside an app that cannot make videos', () => {
 
 for (const [home, words] of [
   [
-    '/',
+    '/zh-tw',
     {
       failed: '載入沒有完成，請重新整理',
       reload: '重新整理',
@@ -997,7 +998,7 @@ test.describe('history', () => {
   test('lists a video after a reload, reopens it as it was, and re-exports into the same record', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(make(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: '我做過的影片' })).toHaveCount(0);
     await pickSix(page);
@@ -1085,7 +1086,7 @@ test.describe('history', () => {
   });
 
   test('reopens a video made with a retired template, on the other language page, as it was', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1115,7 +1116,7 @@ test.describe('history', () => {
   });
 
   test('deletes a video after asking', async ({ page }, testInfo) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1168,7 +1169,7 @@ test.describe('history', () => {
 
   test('keeps the last 10 of 11 videos', async ({ page }) => {
     test.setTimeout(5 * 60_000);
-    await page.goto('/');
+    await page.goto('/zh-tw');
     const files = await makePhotos(page, SMALL);
     const ids: string[] = [];
     for (let i = 0; i < 11; i++) {
@@ -1226,7 +1227,7 @@ test.describe('history', () => {
       await page.getByRole('button', { name: '完成' }).click();
     };
 
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1270,7 +1271,7 @@ test.describe('history', () => {
   });
 
   test('says when a video cannot be opened, takes its row away, and opens the others', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
@@ -1314,7 +1315,7 @@ test.describe('history', () => {
         throw new DOMException('injected', 'SecurityError');
       };
     });
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(notice(page)).toContainText('這個瀏覽器沒辦法儲存紀錄');
     await expect(page.getByTestId('template-card')).toHaveCount(7);
 
@@ -1328,7 +1329,7 @@ test.describe('history', () => {
   });
 
   for (const [home, words] of [
-    ['/', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
+    ['/zh-tw', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
     ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', six: '6 张照片', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
   ] as const) {
     test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {

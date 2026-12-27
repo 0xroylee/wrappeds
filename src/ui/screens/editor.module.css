@@ -145,7 +145,6 @@
 .backdrop textarea:focus-visible { outline: 2px solid var(--color-kit-blue); outline-offset: -2px; box-shadow: none; }
 .backdrop .sheet li button:active { opacity: .7; }
 .alert {
-  --color-danger: #ed4956;
   width: min(270px, 100% - 32px); margin: auto; overflow: hidden; border-radius: 12px;
   background: var(--color-kit-surface); color: var(--color-kit-text); font-family: var(--font-sans);
   text-align: center; flex-direction: column;

@@ -63,7 +63,7 @@ test('the whole flow, screen by screen', async ({ page }) => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
   });
 
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(pickButton(page)).toBeEnabled();
   await shoot(page, '01-home');
 
@@ -168,7 +168,7 @@ test('the unsupported screen', async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { VideoEncoder?: unknown }).VideoEncoder;
   });
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toBeVisible();
   await shoot(page, '14-unsupported');
 });
@@ -179,7 +179,7 @@ test.describe('inside Threads', () => {
       'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 390.0.0.28.85',
   });
   test('the banner', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(page.getByTestId('in-app-banner')).toBeVisible();
     await expect(pickButton(page)).toBeEnabled();
     await shoot(page, '15-threads-banner');
@@ -202,7 +202,7 @@ test('the other pages', async ({ page }) => {
   await page.goto('/nope');
   await expect(page.getByText('找不到這個頁面')).toBeVisible();
   await shoot(page, '17-404');
-  await page.goto('/licenses');
+  await page.goto('/zh-tw/licenses');
   await expect(page.getByRole('heading', { level: 1, name: '授權與隱私' })).toBeVisible();
   await shoot(page, '18-licenses');
 });
@@ -212,7 +212,7 @@ test.describe('on a computer', () => {
   const { defaultBrowserType: _, ...desktop } = devices['Desktop Safari'];
   test.use(desktop);
   test('the home page', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     await expect(pickButton(page)).toBeEnabled();
     await shoot(page, '19-desktop-home');
   });

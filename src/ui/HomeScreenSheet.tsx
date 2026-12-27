@@ -47,7 +47,7 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   const tile = 'grid size-11 shrink-0 place-items-center rounded-xl';
-  const icon = `${tile} bg-cream/12`;
+  const icon = `${tile} bg-kit-surface-2`;
   // UNVERIFIED: where Safari puts Share, and its menu wording, differ between iOS versions.
   const steps = [
     [t.homeSheetStepShare, <span key="share" className={icon}><Icon name="share" /></span>],
@@ -62,16 +62,16 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
       aria-labelledby="home-sheet-title"
       // Escape closes a dialog without a click.
       onClose={onDismiss}
-      className="enter-sheet dusk-sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-[30px] p-5 pb-8 backdrop:bg-black/60"
+      className="enter-sheet mx-auto mt-auto mb-0 w-full max-w-md rounded-t-2xl bg-kit-surface px-4 pt-5 pb-[max(16px,env(safe-area-inset-bottom))] text-kit-text backdrop:bg-black/60"
     >
-      <h2 id="home-sheet-title" className="font-hand text-[22px] font-medium">
+      <h2 id="home-sheet-title" className="text-center text-lg font-semibold text-balance">
         {t.homeSheetTitle}
       </h2>
-      <p className="pt-2 text-sm leading-relaxed text-cream/86">{t.homeSheetBody}</p>
+      <p className="pt-2 text-center text-sm leading-5 text-kit-text-2">{t.homeSheetBody}</p>
       <ol className="py-3">
         {steps.map(([label, art], i) => (
           <li key={label} className="flex items-center gap-3 py-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-ink">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-kit-surface-2 text-sm font-semibold text-kit-text">
               {i + 1}
             </span>
             <span className="flex-1 text-[15px]">{label}</span>
@@ -79,7 +79,7 @@ export function HomeScreenDialog({ t, onDismiss }: { t: Dictionary; onDismiss: (
           </li>
         ))}
       </ol>
-      <button type="button" onClick={onDismiss} className="h-13 w-full rounded-2xl border-[1.5px] border-cream/55 text-base font-semibold hover:bg-cream/12">
+      <button type="button" onClick={onDismiss} className="kit-button kit-primary w-full">
         {t.homeSheetDismiss}
       </button>
     </dialog>
