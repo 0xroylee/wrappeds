@@ -63,7 +63,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # macOS, where the reference pictures of e2e/effects.pw.ts were made. Each engine runs in two shards, each on its own
+  # macOS, where the reference pictures of e2e/effects.pw.ts were made. Each engine runs in shards, each on its own
   # machine, and each machine runs one test at a time. The hosted machines draw the edges of pictures and text in WebKit
   # a little differently from a developer's Mac, so WebKit has its own reference pictures here (playwright.config.ts).
   e2e:
@@ -73,9 +73,14 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # Five machines: the most macOS jobs a free account runs at once. WebKit takes longer on them, so it has three.
       matrix:
-        project: [chromium, webkit]
-        shard: [1, 2]
+        include:
+          - { project: chromium, shard: 1, of: 2 }
+          - { project: chromium, shard: 2, of: 2 }
+          - { project: webkit, shard: 1, of: 3 }
+          - { project: webkit, shard: 2, of: 3 }
+          - { project: webkit, shard: 3, of: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,7 +103,7 @@ jobs:
         with:
           name: site-${{ github.sha }}
           path: out
-      - run: bunx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/2
+      - run: bunx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.of }}
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

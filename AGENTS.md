@@ -24,8 +24,8 @@ The [verify workflow](.github/workflows/verify.yml) starts with lint, type check
 - Manual runs from the Actions tab run the full suite without deploying, or, with `webkit_references`, only remake
   the CI WebKit reference pictures.
 
-The suite runs on Apple silicon Macs, each browser split into two shards on two machines, with one test at a time on a
-machine. Every shard has to pass before a deploy. A failed shard keeps its report and test results for 7 days. Nobody deploys production by hand, except to
+The suite runs on five Apple silicon Macs: Chromium split into two shards and WebKit into three, with one test at a
+time on a machine. Every shard has to pass before a deploy. A failed shard keeps its report and test results for 7 days. Nobody deploys production by hand, except to
 roll back. See [docs/deploy.md](docs/deploy.md).
 
 ## Commands
