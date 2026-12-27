@@ -3,6 +3,7 @@ import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Hold } from '../../render/preview-player';
 import type { Scene, TemplateId } from '../../templates/contract';
+import { pairLabel } from '../../templates/pair-groups';
 import { offered, templates } from '../../templates/registry';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
@@ -40,6 +41,7 @@ export default function EditorScreen({
   percent,
   onAdd,
   onOpenPhotos,
+  onOpenPairs,
   onEditTitle,
   onTemplate,
   onClose,
@@ -57,6 +59,7 @@ export default function EditorScreen({
   percent: number | null;
   onAdd: () => void;
   onOpenPhotos: () => void;
+  onOpenPairs: () => void;
   onEditTitle: () => void;
   onTemplate: (id: TemplateId) => void;
   onClose: (button: HTMLElement) => void;
@@ -66,6 +69,7 @@ export default function EditorScreen({
   const exporting = percent !== null;
   const missing = Math.max(0, MIN_PHOTOS - photos.length);
   const id = scene.templateId;
+  const empty = id === 'pairs' ? scene.pairGroups?.findIndex(group => !group.length) ?? -1 : -1;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [original, compare] = useState(false);
   const [notice, setNotice] = useState(0);
@@ -182,6 +186,11 @@ export default function EditorScreen({
                 aria-label={t.speed + ' ' + (value?.speed ?? 100) / 100 + '×'}>
                 <Icon name="speed" />{(value?.speed ?? 100) / 100}×
               </button>
+              {id === 'pairs' && (
+                <button type="button" disabled={exporting || !!missing} onClick={onOpenPairs}>
+                  <Icon name="squares" />{t.pairGroups}
+                </button>
+              )}
               {spec.shuffle && (
                 <button type="button" disabled={exporting || !!missing} onClick={() => {
                   onAdjust(reshuffle(id, value ?? preset(id)));
@@ -198,9 +207,15 @@ export default function EditorScreen({
                 <span className={missing ? css.minimum : 'sr-only'} data-testid="duration">
                   {missing ? t.atLeast : fill(t.length, seconds)}
                 </span>
-                <button type="button" className={css.make} data-return="make" disabled={!!missing} onClick={onMake}>
-                  {missing ? fill(t.needMore, missing) : t.make}
-                </button>
+                {!missing && empty >= 0 ? (
+                  <button type="button" className={css.make} onClick={onOpenPairs}>
+                    {pairLabel(t.monthNames.split(' '), empty)} · {t.addPhotos}
+                  </button>
+                ) : (
+                  <button type="button" className={css.make} data-return="make" disabled={!!missing} onClick={onMake}>
+                    {missing ? fill(t.needMore, missing) : t.make}
+                  </button>
+                )}
               </>
             )}
           </div>

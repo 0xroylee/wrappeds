@@ -54,7 +54,7 @@ export default function TemplatePicker({ t, scene, photos, disabled, onSelect }:
     }
     void paint().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
     return () => { cancelled = true; };
-  }, [photos, scene.title, scene.subtitle]);
+  }, [photos, scene.title, scene.subtitle, scene.pairGroups]);
   return (
     <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
       {offered.map(({ id }) => (

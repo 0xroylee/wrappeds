@@ -286,3 +286,49 @@ test('mosaic: a clip in the second slot moves inside the tiles and the first pho
   expect(shots[1]!.centre!.rgb[2]).toBeGreaterThan(220);
   expect(shots[2]!.centre!.rgb[1]).toBeGreaterThan(220);
 });
+
+test('pairs: the preview, MP4 and reopened project use the chosen months and order once', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/zh-tw');
+  await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
+  await pickPhotos(page, await makePhotos(page, EIGHT));
+  await choose(page, '雙月格');
+  await choose(page, '月份分組');
+  await choose(page, '移入第 4 張 · 5月 – 6月');
+  await choose(page, '移入第 7 張 · 11月 – 12月');
+  await choose(page, '完成');
+
+  // Sample the top left of each photo on the completed page, away from the numbers.
+  const final = [7, 2, 3, 5, 6, 8];
+  const boxes = final.map((_, i) => ({ x: i % 2 ? 410 : 80, y: 310 + Math.floor(i / 2) * 320, width: 10, height: 10 }));
+  const identify = (rgb: number[]) =>
+    COLOURS.findIndex(colour => colour.every((value, c) => Math.abs(value - rgb[c]!) < 20)) + 1;
+  const preview = () => page.getByTestId('preview-canvas').evaluate((canvas: HTMLCanvasElement, boxes) => {
+    const ctx = canvas.getContext('2d')!;
+    return boxes.map(({ x, y }) => Array.from(ctx.getImageData(x * 0.75, y * 0.75, 1, 1).data));
+  }, boxes).then(colours => colours.map(identify));
+  await expect.poll(preview).toEqual(final);
+
+  const link = await make(page);
+  const url = (await link.getAttribute('href'))!;
+  const scan = await scanVideo(page, url, { colours: COLOURS, keep: [], still: 1 });
+  // Only a photo on its way in can cover more than 10% of the page.
+  const sequence: number[] = [];
+  for (const { shares } of scan.frames) {
+    const number = shares.findIndex(share => share > 0.1) + 1;
+    if (number && number !== sequence.at(-1)) sequence.push(number);
+  }
+  expect(sequence).toEqual([1, 4, 7, 2, 3, 5, 6, 8]);
+  const [frame] = await sampleFrames(page, url, [9.8], Object.fromEntries(boxes.entries()));
+  expect(boxes.map((_, i) => identify(frame![i]!.rgb))).toEqual(final);
+
+  await choose(page, '做新的');
+  const row = page.getByTestId('history-row').first();
+  await expect(row).toContainText('雙月格');
+  await page.reload();
+  await row.getByRole('button').first().click();
+  await expect.poll(preview).toEqual(final);
+  await choose(page, '月份分組');
+  const order = page.getByRole('list', { name: '1月 – 2月', exact: true }).getByRole('button');
+  await expect(order).toHaveText(['1', '4', '7定格']);
+});

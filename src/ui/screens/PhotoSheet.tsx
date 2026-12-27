@@ -1,23 +1,13 @@
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  type UniqueIdentifier,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { closestCenter, DndContext, type DragEndEvent, DragOverlay } from '@dnd-kit/core';
+import { rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
 import PhotoNumber from '../PhotoNumber';
 import { EditorSheet } from './EditorSheet';
+import { usePhotoDrag } from './use-photo-drag';
 
 const IMAGE = 'size-full rounded-sm object-cover [-webkit-touch-callout:none]';
 
@@ -139,30 +129,7 @@ export default function PhotoSheet({
   onClose: () => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // A delay, so a swipe still scrolls the grid.
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
-    // Enter is left to the button, where it opens the caption.
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] },
-    }),
-  );
-  const grid = useRef<HTMLOListElement>(null);
-  // The drag sensors measure tile positions at pointer-down. Only enable the
-  // grid once its sheet has stopped moving, immediately with reduced motion.
-  useLayoutEffect(() => {
-    const tiles = grid.current!;
-    const entrance = tiles.closest('[role="dialog"]')?.getAnimations() ?? [];
-    if (!entrance.length) return;
-    tiles.inert = true;
-    tiles.setAttribute('aria-hidden', 'true');
-    void Promise.allSettled(entrance.map(animation => animation.finished)).then(() => {
-      tiles.inert = false;
-      tiles.removeAttribute('aria-hidden');
-    });
-  }, []);
+  const { grid, sensors, accessibility } = usePhotoDrag(t, photos.map(photo => photo.id));
   const status = useRef<HTMLDivElement>(null);
   /** Where in the grid the last photo was deleted from, which is where an undo puts it back. */
   const deletedAt = useRef(0);
@@ -175,13 +142,12 @@ export default function PhotoSheet({
     const tiles = grid.current!.querySelectorAll<HTMLElement>('[data-testid="photo-tile"] > button:first-of-type');
     // With no photo left, the add tile.
     (tiles[Math.min(at, tiles.length - 1)] ?? grid.current!.querySelector('button'))?.focus();
-  }, [photos, offer]);
+  }, [photos, offer, grid]);
   // Stable, so that a render does not give the offer its time again.
   const expire = useCallback(() => {
     if (status.current!.contains(document.activeElement)) landing.current = deletedAt.current;
     onExpire();
   }, [onExpire]);
-  const numberOf = (id: UniqueIdentifier) => photos.findIndex((photo) => photo.id === id) + 1;
   const held = photos.find((photo) => photo.id === dragging);
 
   function drop({ active, over }: DragEndEvent) {
@@ -200,15 +166,7 @@ export default function PhotoSheet({
         onDragStart={({ active }) => setDragging(String(active.id))}
         onDragEnd={drop}
         onDragCancel={() => setDragging(null)}
-        accessibility={{
-          screenReaderInstructions: { draggable: t.dragHelp },
-          announcements: {
-            onDragStart: ({ active }) => fill(t.dragStart, numberOf(active.id)),
-            onDragOver: ({ over }) => (over ? fill(t.dragOver, numberOf(over.id)) : undefined),
-            onDragEnd: ({ over }) => (over ? fill(t.dragEnd, numberOf(over.id)) : t.dragCancel),
-            onDragCancel: () => t.dragCancel,
-          },
-        }}
+        accessibility={accessibility}
       >
         {/* While a photo is on offer, the last row can be scrolled clear of the bar. */}
         <ol
@@ -249,7 +207,7 @@ export default function PhotoSheet({
             <div data-testid="lifted" className="size-full rounded-sm ring-2 ring-white">
               {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
               <img src={held.thumb} alt="" className={IMAGE} />
-              <PhotoNumber number={numberOf(held.id)} />
+              <PhotoNumber number={photos.indexOf(held) + 1} />
             </div>
           )}
         </DragOverlay>
