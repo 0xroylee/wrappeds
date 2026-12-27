@@ -120,7 +120,7 @@ function compositionOf(source: HTMLCanvasElement) {
 
 export const isVideo = (file: File) => file.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(file.name);
 
-async function toAsset(file: File, background: boolean, signal: AbortSignal): Promise<PhotoAsset> {
+export async function toAsset(file: File, background: boolean, signal: AbortSignal): Promise<PhotoAsset> {
   const motion = isVideo(file) ? await readClip(file, background, signal) : undefined;
   const full = await decode(motion?.[0] ?? file);
   let large: HTMLCanvasElement;

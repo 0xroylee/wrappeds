@@ -182,6 +182,9 @@ export default function HomeScreen({
           })}
         </ul>
 
+        <a href="#ai" className="mx-auto mt-3 flex min-h-11 items-center justify-center gap-2 rounded-full bg-kit-surface px-5 text-sm font-semibold hover:bg-kit-line">
+          <Icon name="sparkle" className="size-5" />{t.createAI}
+        </a>
         {history && <div className="desk:mx-auto desk:w-full desk:max-w-120">{history}</div>}
         <div aria-hidden="true" className="min-h-3 flex-1 desk:min-h-7 desk:flex-none" />
         <div className="pick-bar sticky bottom-0 z-10 flex justify-center bg-[linear-gradient(transparent,#000_12px)] px-4 py-2 desk:static desk:bg-none">

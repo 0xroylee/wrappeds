@@ -21,6 +21,7 @@ import HomeScreenSheet from './HomeScreenSheet';
 import HistoryList from './screens/HistoryList';
 import HomeScreen from './screens/HomeScreen';
 import PhotoSheet from './screens/PhotoSheet';
+import ProjectScreen from './screens/ProjectScreen';
 import PreparingScreen from './screens/PreparingScreen';
 import { CaptionMode, TitleMode } from './screens/TextMode';
 import UnsupportedScreen from './screens/UnsupportedScreen';
@@ -31,6 +32,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const t = dictionaries[locale];
   const [state, dispatch] = useReducer(reducer, initialState);
   const [ready, setReady] = useState(false);
+  const [projectPage, setProjectPage] = useState('');
   const [swapped, setSwapped] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [captionId, setCaptionId] = useState<string | null>(null);
@@ -44,7 +46,8 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const exporting = useRef<AbortController | null>(null);
   /** Counts the wishes to open something, so that a record read too late is dropped. */
   const opening = useRef(0);
-  const history = useHistory(state.phase === 'home');
+  const inProject = state.phase === 'home' && !!projectPage;
+  const history = useHistory(state.phase === 'home' && !inProject);
   const url = state.result?.url;
   const { templateId, title, subtitle, photos, seed } = state;
   const videoLocale = state.videoLocale ?? locale;
@@ -58,8 +61,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
   kept.current = photos;
 
   useEffect(() => {
+    function readHash() {
+      opening.current++;
+      setProjectPage(['#ai', '#import'].includes(location.hash) ? location.hash : '');
+    }
+    readHash();
+    window.addEventListener('hashchange', readHash);
     setReady(true);
     return () => {
+      window.removeEventListener('hashchange', readHash);
       reading.current?.abort();
       exporting.current?.abort();
     };
@@ -89,6 +99,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
       stopCalibration?.();
     };
   }, []);
+
+  function leaveProject() {
+    window.history.replaceState(window.history.state, '', location.pathname + location.search);
+    setProjectPage('');
+  }
 
   function openPicker(templateId?: TemplateId) {
     wanted.current = templateId;
@@ -231,7 +246,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
 
   return (
     <main lang={locale} data-swapped={swapped || undefined}>
-      {ready && (
+      {ready && !inProject && (
         <input
           ref={input}
           type="file"
@@ -253,7 +268,15 @@ export default function AppShell({ locale }: { locale: Locale }) {
         <UnsupportedScreen t={t} reason={state.unsupported} />
       ) : (
         <>
-          {state.phase === 'home' && (
+          {inProject && (
+            <ProjectScreen key={projectPage} locale={locale} importing={projectPage === '#import'}
+              onCancel={leaveProject} onDone={draft => {
+                const photos = draft.photos.map(asset => ({ ...asset, thumb: URL.createObjectURL(asset.small) }));
+                dispatch({ type: 'imported', draft, photos });
+                leaveProject();
+              }} />
+          )}
+          {state.phase === 'home' && !projectPage && (
             <HomeScreen
               t={t}
               locale={locale}
@@ -386,7 +409,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               </div>
             </AlertDialog>
           )}
-          <HomeScreenSheet t={t} phase={state.phase} />
+          {!inProject && <HomeScreenSheet t={t} phase={state.phase} />}
           <Toasts t={t} toasts={state.toasts} onExpire={expireToast} />
         </>
       )}

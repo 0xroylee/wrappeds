@@ -38,6 +38,14 @@ Wrappeds turns 6 to 30 photos or short clips into a short vertical video about y
 
    <img src="docs/readme/en-done.webp" width="260" alt="The finished video with the save buttons">
 
+## Opening a project from a bot
+
+Under **Create with AI**, copy the prompt for Grok Bot (X) or Muse (Instagram and Threads). Paste it in your private conversation and describe the mood you want. Your bot needs permission to read the posts and retrieve the files. If it cannot get the media, it may ask you to attach files.
+
+Save the ZIP it sends you. Open **Preview my Wrapped** and choose the ZIP without unpacking it. **Cancel** discards the preview. **Done** opens the normal editor. Wrappeds reads the ZIP on your device. The bot handles your posts and files separately under its own permissions.
+
+See the [project instructions](public/agent.md) for the format and limits.
+
 ## The seven templates
 
 <img src="docs/readme/en-templates.webp" width="720" alt="One frame of each template: Nest, Pairs, Pile, New Year, Stickers, Portal and Mosaic">
