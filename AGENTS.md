@@ -16,16 +16,16 @@ phone.
 
 ## CI and deploys
 
-GitHub Actions runs `.github/workflows/verify.yml` on every pull request and push to `develop` or `main`, and by
-hand from the Actions tab:
+The [verify workflow](.github/workflows/verify.yml) starts with lint, type checking and the build on Linux.
 
-- on Linux: lint, type check and build;
-- on macOS, one job for Chromium (Apple silicon) and one for WebKit (Intel, where it draws like the reference
-  pictures): the end-to-end suite against that build.
+- Pull requests into `develop` or `main` stop after these checks.
+- Pushes to `develop` deploy the successful build to the preview Worker.
+- Pushes to `main` run the full end-to-end suite and deploy that build to wrappeds.com only if both browsers pass.
+- Manual runs from the Actions tab run the full suite without deploying.
 
-A push that passes is deployed by the same run. `develop` goes to the preview Worker and `main` goes to
-wrappeds.com. Nobody deploys production by hand, except to roll back. A failed end-to-end job keeps its report
-and test results for 7 days. See [docs/deploy.md](docs/deploy.md).
+The suite runs on macOS, with Chromium on Apple silicon and WebKit on Intel to match the reference pictures.
+A failed browser job keeps its report and test results for 7 days. Nobody deploys production by hand, except to
+roll back. See [docs/deploy.md](docs/deploy.md).
 
 ## Commands
 
