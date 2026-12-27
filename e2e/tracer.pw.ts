@@ -16,7 +16,7 @@ test('six photos become a 720x1280 silent H.264 MP4 with a watermark', async ({ 
     if (!cutShort(error)) pageErrors.push(error);
   });
 
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await page.locator('input[type=file]').setInputFiles(await makePhotos(page, FIXTURES));
   await page.getByRole('button', { name: '製作影片' }).click();
   const link = page.getByRole('link', { name: '下載影片檔' });

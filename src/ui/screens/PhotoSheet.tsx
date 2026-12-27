@@ -16,6 +16,7 @@ import { MAX_PHOTOS } from '../../core/timeline';
 import { type Dictionary, fill } from '../../i18n';
 import type { Photo } from '../editor-state';
 import Icon from '../Icon';
+import PhotoNumber from '../PhotoNumber';
 import { EditorSheet } from './EditorSheet';
 
 const IMAGE = 'size-full rounded-sm object-cover [-webkit-touch-callout:none]';
@@ -40,14 +41,6 @@ function Offer({ t, onUndo, onExpire }: { t: Dictionary; onUndo: () => void; onE
         {t.undo}
       </button>
     </div>
-  );
-}
-
-function Badge({ number }: { number: number }) {
-  return (
-    <span className="pointer-events-none absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-kit-blue text-[13px] font-semibold text-white tabular-nums ring-[1.5px] ring-white">
-      {number}
-    </span>
   );
 }
 
@@ -89,7 +82,7 @@ function Tile({
         {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
         <img src={photo.thumb} alt="" draggable={false} className={IMAGE} />
       </button>
-      <Badge number={number} />
+      <PhotoNumber number={number} />
       {photo.motion && (
         <span className="pointer-events-none absolute bottom-1 left-1 rounded-full bg-black/60 p-1 text-white">
           <Icon name="play" filled className="size-3" />
@@ -256,7 +249,7 @@ export default function PhotoSheet({
             <div data-testid="lifted" className="size-full rounded-sm ring-2 ring-white">
               {/* oxlint-disable-next-line nextjs/no-img-element -- the photo is a local blob URL, which next/image cannot optimise */}
               <img src={held.thumb} alt="" className={IMAGE} />
-              <Badge number={numberOf(held.id)} />
+              <PhotoNumber number={numberOf(held.id)} />
             </div>
           )}
         </DragOverlay>

@@ -37,7 +37,7 @@ const bar = (page: Page) => page.getByTestId('undo-bar');
 const undo = (page: Page) => bar(page).getByRole('button', { name: '復原' });
 
 async function openEditor(page: Page) {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await pickPhotos(page, await makePhotos(page, SMALL));
   await expect(make(page)).toBeEnabled();
 }
@@ -48,7 +48,7 @@ async function leave(page: Page) {
 }
 
 test('a template card opens its story and the editor starts with that template', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const photos = await makePhotos(page, SMALL);
   const cards = page.getByTestId('template-card');
   await expect(cards).toContainText(NAMES.map(() => /0:\d\d/));
@@ -67,7 +67,7 @@ test('a template card opens its story and the editor starts with that template',
 
 test('a card whose photos were cancelled leaves the default for the main button', async ({ page }) => {
   await installHolds(page);
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const photos = await makePhotos(page, SMALL);
   await hold(page, 'reading');
   await page.getByTestId('template-card').getByRole('button', { name: /^雙月格 0:/ }).click();
@@ -81,7 +81,7 @@ test('a card whose photos were cancelled leaves the default for the main button'
 });
 
 test('shows only the seven offered templates on the home cards and in the editor', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const cards = page.getByTestId('template-card');
   await expect(cards).toHaveCount(NAMES.length);
   await expect(cards).toContainText(NAMES);
@@ -91,7 +91,7 @@ test('shows only the seven offered templates on the home cards and in the editor
 });
 
 test('a story turns to the next template on a tap and on a swipe, and closes', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   await page.getByTestId('template-card').first().getByRole('button').click();
   const stage = page.getByTestId('story-stage');
   const dialog = (name: string) => page.getByRole('dialog', { name, exact: true });
@@ -117,7 +117,7 @@ test('a story turns to the next template on a tap and on a swipe, and closes', a
 });
 
 test('a card shows its template drawn from the sample photos', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const canvas = page.getByTestId('template-card').first().locator('canvas');
   await expect(canvas).toHaveAttribute('data-template', 'nest');
 });
@@ -126,7 +126,7 @@ test.describe('with motion enabled', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
   test('the cards in view play by themselves', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/zh-tw');
     const cards = page.getByTestId('template-card');
     for (const card of [cards.first(), cards.nth(1)]) {
       const canvas = card.locator('canvas[data-frame]');
@@ -138,7 +138,7 @@ test.describe('with motion enabled', () => {
 });
 
 test('changes the duration label with the template', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/zh-tw');
   // Picture in picture grows with the photos from the eighth on; Pairs stays at 10 seconds.
   await pickPhotos(page, await makeMany(page, 8));
   await expect(duration(page)).toHaveText('約 11 秒 · 720p');
@@ -274,7 +274,7 @@ test('the offer to undo runs out after about 6 seconds and the photo stays delet
 
 test('adding photos ends the offer, so that 30 stay the most', async ({ page }) => {
   await installHolds(page);
-  await page.goto('/');
+  await page.goto('/zh-tw');
   const many = await makeMany(page, 30);
   await pickPhotos(page, many);
   await expect(make(page)).toBeEnabled({ timeout: 60_000 });

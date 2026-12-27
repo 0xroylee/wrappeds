@@ -7,6 +7,7 @@ export const zhHant = {
   homeTitle: `${YEAR} 年度回顧影片製作・免費照片短片`,
   homeDescription: `選 ${MIN_PHOTOS}–${MAX_PHOTOS} 張照片，做一支專屬於你的 ${YEAR} 年度回顧影片。免費套用模板，立即預覽，免註冊。照片留在手機裡，不會上傳。`,
   language: '語言',
+  browserLanguage: '使用瀏覽器語言',
 
   headline: `用照片製作 ${YEAR} 年度回顧影片`,
   free: '免費',
