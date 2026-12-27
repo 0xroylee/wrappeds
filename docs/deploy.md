@@ -23,7 +23,7 @@ Pull requests into `develop` or `main` stop there. Pushes and manual runs upload
 |---|---|
 | Push to `develop` | Deploy the build to preview. |
 | Push to `main` | Run Chromium and WebKit on macOS. Deploy the same build to production only if both pass. |
-| Manual run from the Actions tab | Run both browser suites without deploying. |
+| Manual run from the Actions tab | Run both browser suites without deploying. With `webkit_references`, only remake the CI WebKit reference pictures (see [AGENTS.md](../AGENTS.md)). |
 
 Each deploy uses the short commit SHA as its message. A run whose commit is no longer the head of its branch
 does not deploy. After a production deploy the run checks that `/`, `/zh-tw`, `/zh-cn`, `/en` and `/ja`

@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { type Browser, expect, type Page } from '@playwright/test';
 import { DOMAIN } from '../src/config/brand';
-import { dictionaries } from '../src/i18n';
 import { zhHant } from '../src/i18n/zh-Hant';
 import { cutShort } from './fixtures/errors';
 import { makePhotos, PHOTOS, pickPhotos, SMALL } from './fixtures/photos';
@@ -691,7 +690,7 @@ test('copies the address where there is no share sheet, and shows it where the c
 });
 
 /** `share` is whether this browser offers the share sheet, as an iPhone does. */
-async function makeShared(page: Page, path: string, share: boolean) {
+async function makeShared(page: Page, share: boolean) {
   await page.addInitScript((share) => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => share });
     Object.defineProperty(navigator, 'share', {
@@ -701,33 +700,25 @@ async function makeShared(page: Page, path: string, share: boolean) {
       },
     });
   }, share);
-  await page.goto(path);
-  await pickPhotos(page, await makePhotos(page, SMALL), /從相簿選照片|从相册选照片|写真を選ぶ/);
-  await page.getByRole('button', { name: /製作影片|制作视频|動画を作る/ }).click();
-  await expect(page.getByRole('link', { name: /下載影片檔|下载视频文件|動画をダウンロード/ })).toBeVisible({ timeout: 90_000 });
+  await page.goto('/zh-tw');
+  await pickPhotos(page, await makePhotos(page, SMALL));
+  await makeVideo(page);
 }
 
 test.describe('on an iPhone', () => {
   test.use({ userAgent: SAFARI });
-  for (const [path, locale, save, hint, tip] of [
-    ['/ja', 'ja', '写真アプリに保存', '「ビデオを保存」を選ぶか、友だちを選んで送信できます', '音楽を付けるなら'],
-    ['/zh-tw', 'zh-Hant', '儲存到相簿', '在打開的選單裡選「儲存影片」，或選朋友直接傳給對方', '想加音樂？'],
-    ['/zh-cn', 'zh-Hans', '保存到相册', '在打开的菜单里选「存储视频」，或选朋友直接发给对方', '想加音乐？'],
-  ] as const) {
-    test(`${path} explains the share sheet and sends a link in the same language`, async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 664 });
-      await makeShared(page, path, true);
-      const button = page.getByRole('button', { name: save });
-      const line = page.getByTestId('save-hint');
-      await expect(line).toHaveText(hint);
-      for (const part of [button, line, page.getByRole('link'), page.getByText(tip)]) {
-        await expect(part).toBeInViewport({ ratio: 1 });
-      }
-      const t = dictionaries[locale];
-      await page.getByRole('button', { name: t.sendLink }).click();
-      await expect.poll(() => links(page)).toEqual([{ text: t.inviteText, url: `https://${DOMAIN}${path}` }]);
-    });
-  }
+  test('explains the share sheet and sends a link to the home page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await makeShared(page, true);
+    const button = page.getByRole('button', { name: '儲存到相簿' });
+    const line = page.getByTestId('save-hint');
+    await expect(line).toHaveText('在打開的選單裡選「儲存影片」，或選朋友直接傳給對方');
+    for (const part of [button, line, page.getByRole('link'), page.getByText('想加音樂？')]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    await sendLink(page).click();
+    await expect.poll(() => links(page)).toEqual([{ text: zhHant.inviteText, url: HOME_URL }]);
+  });
 });
 
 /**
@@ -746,7 +737,7 @@ for (const [name, userAgent, touch, ios] of [
       await page.addInitScript((touch) => {
         Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, get: () => touch });
       }, touch);
-      await makeShared(page, '/zh-tw', true);
+      await makeShared(page, true);
       await expect(ways(page)).toHaveText(ios ? ['儲存到相簿', '下載影片檔'] : ['下載影片檔', '傳給朋友']);
       await expect(downloadLink(page)).toHaveAttribute('data-primary', String(!ios));
       await expect(page.getByTestId('save-hint')).toHaveCount(ios ? 1 : 0);
@@ -781,15 +772,12 @@ for (const [name, userAgent, shown] of IN_APPS) {
 }
 
 /** A finished video, made the way the user inside the app makes it. */
-async function makeInApp(page: Page, { pick, stay, make }: { pick: string; stay: string; make: string }) {
-  await banner(page).getByRole('button', { name: stay }).click();
-  await pickPhotos(page, await makePhotos(page, SMALL), pick);
-  await page.getByRole('button', { name: make }).click();
+async function makeInApp(page: Page) {
+  await banner(page).getByRole('button', { name: '繼續在這裡做' }).click();
+  await pickPhotos(page, await makePhotos(page, SMALL));
+  await make(page).click();
   await expect(page.locator('video')).toBeVisible({ timeout: 90_000 });
 }
-
-const HANT = { pick: '從相簿選照片', stay: '繼續在這裡做', make: '製作影片' };
-const HANS = { pick: '从相册选照片', stay: '继续在这里做', make: '制作视频' };
 
 /** The share sheet as a web view might have it: missing, or refusing. */
 const stubWebViewShare = (page: Page, share: 'missing' | 'refused') =>
@@ -820,7 +808,7 @@ test.describe('the done screen inside Threads, with no share sheet', () => {
   test('says that saving here may fail and how to leave', async ({ page }) => {
     await stubWebViewShare(page, 'missing');
     await page.goto('/zh-tw');
-    await makeInApp(page, HANT);
+    await makeInApp(page);
     await expectWayOut(
       page,
       '你在 Threads 裡打開了這頁',
@@ -839,30 +827,12 @@ test.describe('the done screen inside Instagram, when sharing fails', () => {
   test('does not send people to a download that may do nothing', async ({ page }) => {
     await stubWebViewShare(page, 'refused');
     await page.goto('/zh-tw');
-    await makeInApp(page, HANT);
+    await makeInApp(page);
     await expectWayOut(page, '你在 Instagram 裡打開了這頁', /Safari 或 Chrome/, /要重選照片/, '複製網址');
     await page.getByRole('button', { name: '儲存到相簿' }).click();
     await expect(page.getByRole('status').filter({ hasText: '分享沒有成功' })).toContainText(
       '這個 App 裡可能也下載不了，請改用 Safari 或 Chrome 打開',
     );
-  });
-});
-
-test.describe('the done screen inside WeChat, in Simplified Chinese', () => {
-  test.use({ userAgent: IN_APPS[5][1] });
-  test('says how to leave, in Simplified Chinese', async ({ page }) => {
-    await stubWebViewShare(page, 'refused');
-    await page.goto('/zh-cn');
-    await makeInApp(page, HANS);
-    await expectWayOut(
-      page,
-      '你在 微信 里打开了这页',
-      /可能没办法把视频存进相册.*用浏览器打开.*Safari 或 Chrome/,
-      /要重选照片/,
-      '复制网址',
-    );
-    await page.getByRole('button', { name: '保存到相册' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '分享没有成功' })).toContainText('这个 App 里可能也下载不了');
   });
 });
 
@@ -982,57 +952,32 @@ test.describe('inside an app that cannot make videos', () => {
   });
 });
 
-for (const [home, words] of [
-  [
-    '/zh-tw',
-    {
-      failed: '載入沒有完成，請重新整理',
-      reload: '重新整理',
-      unsupported: '這個瀏覽器無法製作影片',
-      pick: '從相簿選照片',
-      make: '製作影片',
-      download: '下載影片檔',
-    },
-  ],
-  [
-    '/zh-cn',
-    {
-      failed: '加载没有完成，请刷新页面',
-      reload: '刷新',
-      unsupported: '这个浏览器无法制作视频',
-      pick: '从相册选照片',
-      make: '制作视频',
-      download: '下载视频文件',
-    },
-  ],
-] as const) {
-  test(`asks for a reload on ${home} when the video library does not load, and then works`, async ({ page }) => {
-    let offline = true;
-    let requests = 0;
-    // The network is down for this chunk until the reload. One lost request would not show: the loader of the
-    // built site tries a chunk a second time by itself.
-    await page.route(libraryChunk(), (route) => {
-      requests++;
-      return offline ? route.abort() : route.continue();
-    });
-    await page.goto(home);
-    await expect(page.getByRole('heading', { name: words.failed })).toBeVisible();
-    // Nothing that blames the browser or sends people to another one.
-    await expect(page.getByRole('heading', { name: words.unsupported })).toHaveCount(0);
-    await expect(page.getByRole('listitem')).toHaveCount(0);
-    await expect(page.getByText(/Safari/)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: words.pick })).toHaveCount(0);
-    const lost = requests;
-    expect(lost).toBeGreaterThan(0);
-
-    offline = false;
-    await page.getByRole('button', { name: words.reload }).click();
-    await pickPhotos(page, await makePhotos(page, SMALL), words.pick);
-    await page.getByRole('button', { name: words.make }).click();
-    await expect(page.getByRole('link', { name: words.download })).toBeVisible({ timeout: 90_000 });
-    expect(requests).toBeGreaterThan(lost);
+test('asks for a reload when the video library does not load, and then works', async ({ page }) => {
+  let offline = true;
+  let requests = 0;
+  // The network is down for this chunk until the reload. One lost request would not show: the loader of the
+  // built site tries a chunk a second time by itself.
+  await page.route(libraryChunk(), (route) => {
+    requests++;
+    return offline ? route.abort() : route.continue();
   });
-}
+  await page.goto('/zh-tw');
+  await expect(page.getByRole('heading', { name: '載入沒有完成，請重新整理' })).toBeVisible();
+  // Nothing that blames the browser or sends people to another one.
+  await expect(page.getByRole('heading', { name: '這個瀏覽器無法製作影片' })).toHaveCount(0);
+  await expect(page.getByRole('listitem')).toHaveCount(0);
+  await expect(page.getByText(/Safari/)).toHaveCount(0);
+  await expect(pickButton(page)).toHaveCount(0);
+  const lost = requests;
+  expect(lost).toBeGreaterThan(0);
+
+  offline = false;
+  await page.getByRole('button', { name: '重新整理' }).click();
+  await pickPhotos(page, await makePhotos(page, SMALL));
+  await make(page).click();
+  await expect(downloadLink(page)).toBeVisible({ timeout: 90_000 });
+  expect(requests).toBeGreaterThan(lost);
+});
 
 // The videos made before.
 
@@ -1156,40 +1101,33 @@ test.describe('history', () => {
     await openRow(page);
     await openPhotos(page);
     expect(await tiles(page)).toEqual(seven.slice(1));
-
-    await page.goto('/zh-cn');
-    await expect(rows(page)).toHaveText([/6 张 · 画中画/]);
-    await expect(page.getByText(/记录只存在这台设备的这个浏览器里.*7 天.*添加到主屏幕/)).toBeVisible();
   });
 
-  test('reopens a video made with a retired template, on the other language page, as it was', async ({ page }) => {
+  test('reopens a video made with a retired template as it was', async ({ page }) => {
     await page.goto('/zh-tw');
     await pickSix(page);
     await makeVideo(page);
     await startNew(page);
     await expect(rows(page)).toHaveCount(1);
 
-    await page.goto('/zh-cn');
     // As a video made with a template no longer offered would have left it. It opens drawn with that one.
     await openSavedAs(page, 'polaroid');
-    const subtitle = page.getByRole('textbox', { name: '副标题' }).or(page.getByRole('textbox', { name: '副标' }));
-    await page.getByRole('button', { name: '标题' }).click();
-    await expect(subtitle).toHaveValue('我的這一年');
+    await page.getByRole('button', { name: '標題' }).click();
+    await expect(subtitleField(page)).toHaveValue('我的這一年');
     await page.getByRole('button', { name: '完成' }).click();
     const [extra] = await makePhotos(page, [{ width: 600, height: 600, color: '#444444' }]);
     await pickPhotos(page, [extra!], '加照片');
-    await page.getByRole('button', { name: '制作视频' }).click();
-    await expect(page.getByRole('link', { name: '下载视频文件' })).toBeVisible({ timeout: 90_000 });
+    await makeVideo(page);
 
-    // Kept in the same row, with its template and the language of its words.
-    await page.getByRole('button', { name: '做新的' }).click();
-    await expect(rows(page)).toHaveText([/7 张 · 拍立得/]);
+    // Kept in the same row, with its template.
+    await startNew(page);
+    await expect(rows(page)).toHaveText([/7 張 · 拍立得/]);
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await openRow(page);
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', 'polaroid');
-    await page.getByRole('button', { name: '标题' }).click();
-    await expect(subtitle).toHaveValue('我的這一年');
+    await page.getByRole('button', { name: '標題' }).click();
+    await expect(subtitleField(page)).toHaveValue('我的這一年');
   });
 
   test('deletes a video after asking', async ({ page }, testInfo) => {
@@ -1405,51 +1343,46 @@ test.describe('history', () => {
     await expect(rows(page)).toHaveCount(0);
   });
 
-  for (const [home, words] of [
-    ['/zh-tw', { pick: '從相簿選照片', make: '製作影片', again: '做新的', six: '6 張照片', remove: '刪除「2026」', sure: '刪除', failed: '沒能刪除，這筆紀錄還在' }],
-    ['/zh-cn', { pick: '从相册选照片', make: '制作视频', again: '做新的', six: '6 张照片', remove: '删除「2026」', sure: '删除', failed: '没能删除，这条记录还在' }],
-  ] as const) {
-    test(`says so on ${home} when a video cannot be deleted, and keeps it`, async ({ page }) => {
-      await page.addInitScript(() => {
-        const remove = IDBObjectStore.prototype.delete;
-        IDBObjectStore.prototype.delete = function (key) {
-          // The second of the two deletes, so the first must be rolled back.
-          if ((window as unknown as { __locked?: boolean }).__locked && this.name === 'photos') {
-            throw new DOMException('injected', 'UnknownError');
-          }
-          return remove.call(this, key);
-        };
-      });
-      await page.goto(home);
-      await pickPhotos(page, await makePhotos(page, SMALL), words.pick);
-      await page.getByRole('button', { name: words.make }).click();
-      await page.getByRole('button', { name: words.again }).click({ timeout: 90_000 });
-      await expect(rows(page)).toHaveCount(1);
-
-      const lock = (locked: boolean) =>
-        page.evaluate((locked) => void Object.assign(window, { __locked: locked }), locked);
-      const remove = async () => {
-        await page.getByRole('button', { name: words.remove }).click();
-        await page.getByRole('alertdialog').getByRole('button', { name: words.sure, exact: true }).click();
+  test('says so when a video cannot be deleted, and keeps it', async ({ page }) => {
+    await page.addInitScript(() => {
+      const remove = IDBObjectStore.prototype.delete;
+      IDBObjectStore.prototype.delete = function (key) {
+        // The second of the two deletes, so the first must be rolled back.
+        if ((window as unknown as { __locked?: boolean }).__locked && this.name === 'photos') {
+          throw new DOMException('injected', 'UnknownError');
+        }
+        return remove.call(this, key);
       };
-      await lock(true);
-      await remove();
-      await expect(notice(page)).toContainText(words.failed);
-      await expect(rows(page)).toHaveCount(1);
-      // Nothing was half deleted: after a reload the video is listed and opens with all its photos.
-      await page.reload();
-      await expect(rows(page)).toHaveCount(1);
-      await openRow(page);
-      await expect(page.getByText(words.six)).toBeVisible();
-
-      await page.goto(home);
-      await lock(true);
-      await remove();
-      await expect(notice(page)).toContainText(words.failed);
-      await lock(false);
-      await remove();
-      await expect(rows(page)).toHaveCount(0);
-      await expect(notice(page)).toHaveCount(0);
     });
-  }
+    await page.goto('/zh-tw');
+    await pickSix(page);
+    await makeVideo(page);
+    await startNew(page);
+    await expect(rows(page)).toHaveCount(1);
+
+    const lock = (locked: boolean) =>
+      page.evaluate((locked) => void Object.assign(window, { __locked: locked }), locked);
+    const remove = async () => {
+      await page.getByRole('button', { name: '刪除「2026」' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: '刪除', exact: true }).click();
+    };
+    await lock(true);
+    await remove();
+    await expect(notice(page)).toContainText('沒能刪除，這筆紀錄還在');
+    await expect(rows(page)).toHaveCount(1);
+    // Nothing was half deleted: after a reload the video is listed and opens with all its photos.
+    await page.reload();
+    await expect(rows(page)).toHaveCount(1);
+    await openRow(page);
+    await expect(page.getByText('6 張照片')).toBeVisible();
+
+    await page.goto('/zh-tw');
+    await lock(true);
+    await remove();
+    await expect(notice(page)).toContainText('沒能刪除，這筆紀錄還在');
+    await lock(false);
+    await remove();
+    await expect(rows(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+  });
 });

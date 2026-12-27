@@ -4,7 +4,7 @@ import { BRAND, DOMAIN, YEAR } from '../src/config/brand';
 import { dictionaries, type Locale, LOCALE_PATH } from '../src/i18n';
 import { cutShort } from './fixtures/errors';
 
-/** The pages in Traditional and Simplified Chinese, and the fonts they are set in. */
+/** The pages, in Traditional Chinese (the other languages are checked in languages.pw.ts), and the fonts. */
 
 let pageErrors: Error[];
 
@@ -26,16 +26,12 @@ test('each page is in its language as served, before any script runs', async ({ 
     ['/zh-tw', 'zh-Hant'],
     ['/zh-tw/licenses', 'zh-Hant'],
     ['/licenses', 'zh-Hant'],
-    ['/zh-cn', 'zh-Hans'],
-    ['/zh-cn/licenses', 'zh-Hans'],
     ['/nope', 'zh-Hant'],
   ]) {
     expect(await (await page.request.get(path!)).text(), path).toContain(`<html lang="${lang}">`);
   }
   await page.goto('/zh-tw');
   await expect(page.getByRole('navigation', { name: '語言' })).toBeVisible();
-  await page.goto('/zh-cn');
-  await expect(page.getByRole('navigation', { name: '语言' })).toBeVisible();
 });
 
 const manifestOf = async (page: Page) => {
@@ -45,21 +41,13 @@ const manifestOf = async (page: Page) => {
   return { href, manifest };
 };
 
-test('each script has its own manifest and icons', async ({ page }) => {
+test('the page has its own manifest and icons', async ({ page }) => {
   await page.goto('/zh-tw');
   const hant = await manifestOf(page);
   expect(hant.href).toBe('/manifest.webmanifest');
   expect(hant.manifest).toMatchObject({ name: 'Wrappeds', lang: 'zh-Hant', start_url: '/zh-tw', display: 'standalone' });
   const touchIcon = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
   expect((await page.request.get(touchIcon!)).ok()).toBe(true);
-
-  await page.goto('/zh-cn');
-  await expect(page.getByRole('button', { name: '从相册选照片' })).toBeEnabled();
-  await expect(page.getByText('照片不会上传')).toBeVisible();
-  await expect(page.getByRole('link', { name: '授权与隐私' })).toHaveAttribute('href', '/zh-cn/licenses');
-  const hans = await manifestOf(page);
-  expect(hans.href).toBe('/zh-cn.webmanifest');
-  expect(hans.manifest).toMatchObject({ lang: 'zh-Hans', start_url: '/zh-cn' });
 });
 
 test('an unknown address shows the 404 page in both scripts', async ({ page }) => {
@@ -72,25 +60,20 @@ test('an unknown address shows the 404 page in both scripts', async ({ page }) =
   await expect(pickButton(page)).toBeVisible();
 });
 
-for (const [home, link, heading] of [
-  ['/zh-tw', '授權與隱私', '授權與隱私'],
-  ['/zh-cn', '授权与隐私', '授权与隐私'],
-] as const) {
-  test(`the licences page is linked from ${home} and links back`, async ({ page }) => {
-    await page.goto(home);
-    await page.getByRole('link', { name: link }).click();
-    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    // Whatever version is installed, which is what ships.
-    const { version } = JSON.parse(readFileSync('node_modules/mediabunny/package.json', 'utf8'));
-    await expect(page.getByRole('heading', { name: `Mediabunny ${version}` })).toBeVisible();
-    const source = `https://github.com/Vanilagy/mediabunny/tree/v${version}`;
-    await expect(page.getByRole('link', { name: source })).toHaveAttribute('href', source);
-    await expect(page.getByText('SIL OPEN FONT LICENSE Version 1.1')).toBeVisible();
-    await expect(page.getByText('Permission is hereby granted').last()).toBeVisible();
-    await page.getByRole('link', { name: '回到 Wrappeds' }).click();
-    await expect(page).toHaveURL(home);
-  });
-}
+test('the licences page is linked from the home page and links back', async ({ page }) => {
+  await page.goto('/zh-tw');
+  await page.getByRole('link', { name: '授權與隱私' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: '授權與隱私' })).toBeVisible();
+  // Whatever version is installed, which is what ships.
+  const { version } = JSON.parse(readFileSync('node_modules/mediabunny/package.json', 'utf8'));
+  await expect(page.getByRole('heading', { name: `Mediabunny ${version}` })).toBeVisible();
+  const source = `https://github.com/Vanilagy/mediabunny/tree/v${version}`;
+  await expect(page.getByRole('link', { name: source })).toHaveAttribute('href', source);
+  await expect(page.getByText('SIL OPEN FONT LICENSE Version 1.1')).toBeVisible();
+  await expect(page.getByText('Permission is hereby granted').last()).toBeVisible();
+  await page.getByRole('link', { name: '回到 Wrappeds' }).click();
+  await expect(page).toHaveURL('/zh-tw');
+});
 
 test.describe('the font subsets', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium says which font drew a node');

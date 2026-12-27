@@ -11,6 +11,8 @@ test('counts a well-formed export', async ({ request }) => {
   expect(await count(request, JSON.stringify(VALID))).toBe(204);
   expect(await count(request, JSON.stringify({ ...VALID, tpl: 'months', n: 6, loc: 'zh-Hans' }))).toBe(204);
   expect(await count(request, JSON.stringify({ ...VALID, n: 30 }))).toBe(204);
+  expect(await count(request, JSON.stringify({ ...VALID, tpl: 'nest', loc: 'en' }))).toBe(204);
+  expect(await count(request, JSON.stringify({ ...VALID, tpl: 'pairs', loc: 'ja' }))).toBe(204);
   expect(await count(request, JSON.stringify({ ...VALID, tpl: 'timeline', n: 187 }))).toBe(204);
   expect(await count(request, JSON.stringify({ ...VALID, tpl: 'timeline', n: 188 }))).toBe(400);
 });
