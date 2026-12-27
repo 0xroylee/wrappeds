@@ -1,3 +1,4 @@
+import type { PairGroups } from './pair-groups';
 import type { Adjustment } from './adjustments';
 import type { TEMPLATE_IDS } from '../core/count';
 
@@ -24,6 +25,7 @@ export type ScenePhoto = { id: PhotoId; aspect: number; caption: string; cutout:
 
 export type Scene = {
   adjustment?: Adjustment;
+  pairGroups?: PairGroups;
   templateId: TemplateId;
   title: string;
   subtitle: string;

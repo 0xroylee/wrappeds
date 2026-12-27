@@ -158,3 +158,8 @@
   .backdrop, .alert, .alert::backdrop { animation: appear 150ms ease-out; }
 }
 @keyframes appear { from { opacity: 0; } }
+
+.backdrop .sheet:has(.pairBody) { max-height: 88%; }
+.backdrop .sheet > .pairBody {
+  min-height: 0; flex-shrink: 1; overflow-y: auto; overscroll-behavior: contain; padding-top: 8px;
+}
