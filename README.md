@@ -8,7 +8,7 @@ Wrappeds turns your photos and short clips into a vertical video about your year
 
 <img src="docs/readme/en-videos.webp" width="720" alt="Three frames from videos made with Wrappeds">
 
-<sub>The example photos on this page are from Unsplash.</sub>
+<sub>The photos above are from Unsplash. The six captioned templates below use AI-generated Taipei scenes in their examples.</sub>
 
 ## How to make a video
 
@@ -25,10 +25,11 @@ Wrappeds turns your photos and short clips into a vertical video about your year
 4. **Change what you like.**
    - Tap a round picture at the bottom to try another template.
    - Tap the four squares to see your photos. Hold a photo and drag it to change the order. Tap × to remove one.
+   - In the [six captioned templates](#photo-stories-with-captions), tap a photo in the grid to write a line for it.
    - Tap **Aa** to change the title and subtitle. In Timeline, tap **Adjust** to change the opening and closing years.
    - Tap **+** to add more photos.
 
-   <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and the seven templates"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
+   <img src="docs/readme/en-editor.webp" width="260" alt="The editor with the preview and template picker"> <img src="docs/readme/en-photos.webp" width="260" alt="The list of photos, ready to reorder"> <img src="docs/readme/en-title.webp" width="260" alt="Changing the title and subtitle">
 
 5. **Tap Make video.** Keep the screen on and stay on the page until it finishes.
 
@@ -48,15 +49,25 @@ See the [project instructions](public/agent.md) for the format and limits.
 
 ## The fourteen templates
 
-The five styles below accept 6–30 items. Tap a photo in the grid to write a caption. Use **Aa** for the opening title and closing line.
+### Photo stories with captions
 
-- **Photo Dump** cuts between camera frames with a recording counter and quick flashes. 10–12.5 seconds.
-- **City Walk** turns each stop into a stamped postcard and traces a route across the page. 15 seconds.
-- **Magazine** alternates full-page portraits and editorial layouts with a page wipe. 13 seconds.
-- **Doodle** bounces framed photos onto bright paper with animated stickers. 11–12.5 seconds.
-- **Dear Diary** slowly moves through warm, letterboxed pictures as captions appear. 18 seconds.
+Choose 6–30 photos. Tap **Aa** to edit the opening title and closing line. Tap the four squares, then a photo, to add its caption. When you switch styles, your edits stay and untouched fields take the new template’s defaults.
 
-**Life Lately** opens with the first photo and a taped inset, then shows each remaining photo before closing on a three-photo collage. Tap a photo in the grid to add a caption. On photos after the first, end a caption with a time such as `15:08` to show it separately in the corner. Use **Aa** to edit the opening title and closing line. 12–19.7 seconds.
+**Life Lately** opens with the first photo and a taped inset of the third. It ends with a three-photo collage. From the second photo on, end a caption with a space and a time like `Coffee break 15:08`. The note appears by a hand-drawn arrow and the time sits in the lower right. 12–19.7 seconds.
+
+<img src="docs/readme/life-lately.webp" width="720" alt="Life Lately opens on a Taipei street, circles a coffee with a handwritten note, and closes with three taped prints">
+
+<img src="docs/readme/photo-stories.webp" width="720" alt="The same photo in Photo Dump, City Walk, Magazine, Doodle and Dear Diary, from left to right">
+
+| Style, left to right | Look and motion | Length |
+| --- | --- | --- |
+| **Photo Dump** | Camera viewfinder, recording counter and flash cuts | 10–12.5 s |
+| **City Walk** | Stamped postcards with a dot tracing the route | 15 s |
+| **Magazine** | Full-page covers and alternating light and dark spreads | 13 s |
+| **Doodle** | Bouncing prints, stars and a smiling sticker on bright paper | 11–12.5 s |
+| **Dear Diary** | Warm fades, slow zooms and captions typed one character at a time | 18 s |
+
+### Timeline and the other seven templates
 
 **🔥 Timeline** turns the editing tracks into a countdown and a new year. Put the opening shot first and the closing photo last. For the fastest cuts, choose one clip and 186 photos. Smaller selections hold each shot longer. Tap **Audio** to choose an audio or video file from your device. Timeline exports silently by default. The selected audio stays local and must be selected again after reopening a project. Changing speed also changes its pitch. Open **Adjust** to turn off the countdown or confetti. The default length is 35.8 seconds.
 
