@@ -122,7 +122,7 @@ export default function HomeScreen({
     <div className="enter-screen bg-black font-sans text-kit-text">
       <div
         inert={!!story}
-        style={{ '--kit-cards': offered.length } as CSSProperties}
+        style={{ '--kit-cards': Math.ceil(offered.length / 2) } as CSSProperties}
         className="kit-home mx-auto flex min-h-dvh flex-col"
       >
         <InAppBanner t={t} />
@@ -147,7 +147,7 @@ export default function HomeScreen({
           </p>
         )}
 
-        <ul ref={row} className="mt-3.5 flex shrink-0 snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] desk:mt-7 desk:justify-center desk:gap-3 desk:overflow-visible desk:px-10">
+        <ul ref={row} className="mt-3.5 flex shrink-0 snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none] desk:mt-7 desk:flex-wrap desk:justify-center desk:gap-3 desk:overflow-visible desk:px-10">
           {offered.map((tpl, index) => {
             const { id, soundtrack } = tpl;
             const name = templateName(t, id);

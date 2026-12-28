@@ -10,6 +10,7 @@ export function coverPhoto(
   width: number,
   height: number,
   zoom = 1,
+  verticalAnchor = 0.5,
 ) {
   const h = Math.max(height, width / photo.aspect) * zoom;
   const w = h * photo.aspect;
@@ -17,7 +18,7 @@ export function coverPhoto(
   ctx.beginPath();
   ctx.rect(x, y, width, height);
   ctx.clip();
-  ctx.drawImage(image, x + (width - w) / 2, y + (height - h) / 2, w, h);
+  ctx.drawImage(image, x + (width - w) / 2, y + (height - h) * verticalAnchor, w, h);
   ctx.restore();
 }
 

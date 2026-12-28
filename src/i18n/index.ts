@@ -1,3 +1,4 @@
+import type { TemplateId } from '../templates/contract';
 import type { Locale } from '../core/locales';
 import { en } from './en';
 import { ja } from './ja';
@@ -19,10 +20,25 @@ const FONT_STACKS: Record<Locale, string> = {
   en: '-apple-system, "Helvetica Neue", Arial, sans-serif',
 };
 
+const storyWords: Partial<Record<TemplateId, [keyof Dictionary, keyof Dictionary]>> = {
+  diary: ['templateDiary', 'diaryOutro'],
+  dump: ['templateDump', 'dumpOutro'],
+  walk: ['templateWalk', 'walkOutro'],
+  magazine: ['templateMagazine', 'magazineOutro'],
+  doodle: ['templateDoodle', 'doodleOutro'],
+  letter: ['templateLetter', 'letterOutro'],
+};
+
 /** The words and fonts that end up inside the video. */
-export const videoStrings = (locale: Locale) => ({
-  title: dictionaries[locale].videoTitle,
-  subtitle: dictionaries[locale].videoSubtitle,
-  strings: { outro: dictionaries[locale].outro, months: dictionaries[locale].monthNames.split(' ') },
-  fontStack: FONT_STACKS[locale],
-});
+export function videoStrings(locale: Locale, template?: TemplateId) {
+  const t = dictionaries[locale];
+  const words = template && storyWords[template];
+  return {
+    title: words ? t[words[0]] : t.videoTitle,
+    subtitle: words ? t[words[1]] : t.videoSubtitle,
+    strings: { outro: t.outro, months: t.monthNames.split(' ') },
+    fontStack: words
+      ? `"Wr Hand ${locale === 'zh-Hans' ? 'SC' : 'TC'}", ${FONT_STACKS[locale]}`
+      : FONT_STACKS[locale],
+  };
+}

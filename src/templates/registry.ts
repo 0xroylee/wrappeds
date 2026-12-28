@@ -1,4 +1,6 @@
 import type { Template, TemplateId } from './contract';
+import { dump, walk, magazine, doodle, letter } from './stories';
+import { diary } from './diary';
 import { film } from './film';
 import { flash } from './flash';
 import { grid } from './grid';
@@ -15,6 +17,8 @@ import { sticker } from './sticker';
 
 /** Every template a saved video may have been made with. */
 export const templates: Record<TemplateId, Template> = {
+  dump, walk, magazine, doodle, letter,
+  diary,
   flash,
   polaroid,
   film,
@@ -31,7 +35,7 @@ export const templates: Record<TemplateId, Template> = {
 };
 
 /** Whether the template draws a photo's caption. Where it does not, there is nowhere to write one. */
-export const drawsCaption = (id: TemplateId) => id === 'polaroid' || id === 'months';
+export const drawsCaption = (id: TemplateId) => ['diary', 'dump', 'walk', 'magazine', 'doodle', 'letter', 'polaroid', 'months'].includes(id);
 
 /** The ones a person can pick, in the order they are shown. The others only play videos that were made with them. */
-export const offered: readonly Template[] = [timeline, nest, pairs, pile, rollover, sticker, portal, mosaic];
+export const offered: readonly Template[] = [timeline, nest, pairs, pile, rollover, sticker, portal, mosaic, diary, dump, walk, magazine, doodle, letter];

@@ -16,7 +16,7 @@ Wrappeds turns your photos and short clips into a vertical video about your year
 
    Use the globe menu at the top right to choose [繁體中文](https://wrappeds.com/zh-tw), [简体中文](https://wrappeds.com/zh-cn), [English](https://wrappeds.com/en) or [日本語](https://wrappeds.com/ja). This browser remembers your choice until you select **Use browser language**. Opening a language link leaves that preference unchanged.
 
-2. **Pick a template.** Swipe through the eight templates and tap a card. Choose 🔥 **Timeline** before picking more than 30 items. The main **Choose photos** button starts with Nest for photos or Portal if you include a clip.
+2. **Pick a template.** Swipe through the fourteen templates and tap a card. Choose 🔥 **Timeline** before picking more than 30 items. The main **Choose photos** button starts with Nest for photos or Portal if you include a clip.
 
    <img src="docs/readme/en-home.webp" width="260" alt="The home page with the templates and the Choose photos button">
 
@@ -46,7 +46,17 @@ Save the ZIP it sends you. Open **Preview my Wrapped** and choose the ZIP withou
 
 See the [project instructions](public/agent.md) for the format and limits.
 
-## The eight templates
+## The fourteen templates
+
+The five styles below accept 6–30 items. Tap a photo in the grid to write a caption. Use **Aa** for the opening title and closing line.
+
+- **Photo Dump** cuts between camera frames with a recording counter and quick flashes. 10–12.5 seconds.
+- **City Walk** turns each stop into a stamped postcard and traces a route across the page. 15 seconds.
+- **Magazine** alternates full-page portraits and editorial layouts with a page wipe. 13 seconds.
+- **Doodle** bounces framed photos onto bright paper with animated stickers. 11–12.5 seconds.
+- **Dear Diary** slowly moves through warm, letterboxed pictures as captions appear. 18 seconds.
+
+**Life Lately** opens with the first photo and a taped inset, then shows each remaining photo before closing on a three-photo collage. Tap a photo in the grid to add a caption. On photos after the first, end a caption with a time such as `15:08` to show it separately in the corner. Use **Aa** to edit the opening title and closing line. 12–19.7 seconds.
 
 **🔥 Timeline** turns the editing tracks into a countdown and a new year. Put the opening shot first and the closing photo last. For the fastest cuts, choose one clip and 186 photos. Smaller selections hold each shot longer. Tap **Audio** to choose an audio or video file from your device. Timeline exports silently by default. The selected audio stays local and must be selected again after reopening a project. Changing speed also changes its pitch. Open **Adjust** to turn off the countdown or confetti. The default length is 35.8 seconds.
 

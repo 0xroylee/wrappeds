@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { MAX_PHOTOS, MIN_PHOTOS } from '../../core/timeline';
 import type { Dictionary } from '../../i18n';
 import { representativeFrame } from '../../templates/adjustments';
@@ -12,11 +12,10 @@ const timelineOnly = offered.filter(tpl => tpl.id === 'timeline');
 
 // One still per template. Only the small local thumbnails needed for the
 // chosen frames are decoded. Discard their references after painting.
-export default function TemplatePicker({ t, scene, photos, disabled, onSelect }: {
-  t: Dictionary; scene: Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
+export default function TemplatePicker({ t, selected, sceneFor, photos, disabled, onSelect }: {
+  t: Dictionary; selected: TemplateId; sceneFor: (id: TemplateId) => Scene; photos: readonly Photo[]; disabled: boolean; onSelect: (id: TemplateId) => void;
 }) {
   const row = useRef<HTMLDivElement>(null);
-  const selected = scene.templateId;
   const longRoll = photos.length > MAX_PHOTOS;
   const choices = longRoll ? timelineOnly : offered;
   useEffect(() => {
@@ -25,9 +24,7 @@ export default function TemplatePicker({ t, scene, photos, disabled, onSelect }:
   }, [selected]);
 
   // Changing only the selected template doesn't change the stills.
-  const latestScene = useEffectEvent(() => scene);
   useEffect(() => {
-    const stillScene = latestScene();
     let cancelled = false;
     const targets = row.current!.querySelectorAll('canvas');
     const images = new Map<string, HTMLImageElement>();
@@ -35,6 +32,7 @@ export default function TemplatePicker({ t, scene, photos, disabled, onSelect }:
       await document.fonts.load('400 120px Anton');
       for (const [i, tpl] of choices.entries()) {
         if (cancelled) return;
+        const stillScene = sceneFor(tpl.id);
         const canvas = targets[i]!;
         const ctx = canvas.getContext('2d')!;
         const f = representativeFrame(tpl.id);
@@ -58,7 +56,7 @@ export default function TemplatePicker({ t, scene, photos, disabled, onSelect }:
     }
     void paint().catch(() => { /* A revoked thumbnail can disappear while leaving or editing. */ });
     return () => { cancelled = true; };
-  }, [photos, choices, scene.title, scene.subtitle, scene.pairGroups]);
+  }, [photos, choices, sceneFor]);
   return (
     <div ref={row} role="group" aria-label={t.templatePicker} className={css.rail}>
       {choices.map(({ id }) => (

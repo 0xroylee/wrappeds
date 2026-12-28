@@ -46,6 +46,12 @@ const TEMPLATES = [
   },
   // The last three windows disappear together on the final frame.
   { id: 'portal', name: '時光門', frames: 400, golden: [4, 100, 225, 398, 399], plain: [4, 399], blank: [], still: { end: 12, rest: 12 } },
+  { id: 'dump', name: '相簿日常', frames: 300, golden: [35, 165, 296], plain: [35], blank: [], still: { end: 50, rest: 50 } },
+  { id: 'walk', name: '城市散步', frames: 450, golden: [35, 240, 446], plain: [35], blank: [], still: { end: 54, rest: 54 } },
+  { id: 'magazine', name: '人生畫報', frames: 390, golden: [35, 210, 386], plain: [35], blank: [], still: { end: 45, rest: 48 } },
+  { id: 'doodle', name: '可愛入侵', frames: 330, golden: [35, 180, 326], plain: [35], blank: [], still: { end: 8, rest: 12 } },
+  { id: 'letter', name: '寫給自己', frames: 540, golden: [35, 285, 536], plain: [35], blank: [], still: { end: 62, rest: 64 } },
+  { id: 'diary', name: '最近的生活', frames: 360, golden: [48, 85, 157, 305, 355], plain: [355], blank: [], still: { end: 44, rest: 39 } },
   // The last sweep completes on frame 346. Only the grid fades over the last photo.
   { id: 'mosaic', name: '拼格', frames: 377, golden: [45, 105, 169, 277, 376], plain: [0, 376], blank: [], still: { end: 34, rest: 20 } },
 ] as const;
@@ -104,6 +110,13 @@ for (const template of TEMPLATES) {
     await pickPhotos(page, await makePhotos(page, EIGHT));
     await choose(page, name);
     await expect(page.getByTestId('preview-canvas')).toHaveAttribute('data-template', id);
+    if (id === 'diary') {
+      await page.getByRole('button', { name: /張照片/ }).click();
+      await page.getByRole('button', { name: '第 2 張，寫一句話', exact: true }).click();
+      await page.getByRole('textbox', { name: '這張照片的一句話' }).fill('午後三點 15:08');
+      await page.getByRole('dialog', { name: /寫一句話/ }).getByRole('button', { name: '完成' }).click();
+      await page.getByRole('dialog', { name: '照片' }).getByRole('button', { name: '完成' }).click();
+    }
     if ('words' in template) await typeWords(page, template.words);
     const link = await make(page);
     const downloading = page.waitForEvent('download');
@@ -131,7 +144,7 @@ for (const template of TEMPLATES) {
       url,
       plain.map((frame) => (frame + 0.5) / 30),
       {
-        watermark: { x: 460, y: 1238, width: 240, height: 28 },
+        watermark: id === 'diary' ? { x: 240, y: 1225, width: 240, height: 32 } : { x: 460, y: 1238, width: 240, height: 28 },
         opposite: { x: 20, y: 1238, width: 240, height: 28 },
       },
     );
@@ -228,8 +241,8 @@ test('lasts 10 to 20 seconds in the short templates at 6 and at 30 photos', asyn
   await pickPhotos(page, files.slice(6), '加照片');
   await expect(page.getByText('30 張照片')).toBeVisible({ timeout: 60_000 });
   const thirty = await seconds();
-  expect(six).toEqual([10, 10, 10, 10, 10, 13, 13]);
-  expect(thirty).toEqual([20, 10, 12, 10, 10, 13, 13]);
+  expect(six).toEqual([10, 10, 10, 10, 10, 13, 10, 15, 13, 11, 18, 12, 13]);
+  expect(thirty).toEqual([20, 10, 12, 10, 10, 13, 13, 15, 13, 13, 18, 20, 13]);
 });
 
 test('portal: with six items a photo leaves before returning and the cutout stays in front', async ({ page }) => {
