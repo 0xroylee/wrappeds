@@ -78,6 +78,7 @@ for (const other of OTHERS) {
 test('the language dropdown works with the keyboard and closes with Escape', async ({ page }) => {
   await page.goto('/en');
   const toggle = page.getByRole('button', { name: 'English', expanded: false });
+  await expect(toggle).toBeEnabled();
   await toggle.press('ArrowDown');
   await expect(page.getByRole('button', { name: '繁體中文' })).toBeFocused();
   await page.keyboard.press('Escape');
