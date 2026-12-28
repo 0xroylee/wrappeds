@@ -235,7 +235,11 @@ export const doodle = story('doodle', 11, ({ ctx, scene, photo, image, first, la
 
 export const letter = story('letter', 18, ({ ctx, scene, photo, image, first, last, index, progress, age }) => {
   backdrop(ctx, '#2c201c');
+  // Ease each shot up from the warm matte before settling into the slow zoom.
+  ctx.save();
+  ctx.globalAlpha = 0.72 + 0.28 * ease.smooth(age / 14);
   coverPhoto(ctx, image, photo, 0, 183, 1080, 1390, 1 + 0.115 * progress);
+  ctx.restore();
   backdrop(ctx, '#da863b12');
   shade(ctx);
   grain(ctx, Math.floor(age / 5));
