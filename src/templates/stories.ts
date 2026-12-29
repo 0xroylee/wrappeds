@@ -29,19 +29,18 @@ function story(id: TemplateId, seconds: number, draw: (shot: Shot) => void): Tem
     const age = frame - (first ? 0 : last ? total - hold : hold + (index - 1) * step);
     const progress = age / (first || last ? hold : step);
     const photo = scene.photos[index]!;
-    const sample = photo.samples ? Math.floor(age) % photo.samples : undefined;
-    return { scene, photo, frame, index, age, progress, first, last, sample };
+    return { scene, photo, frame, index, age, progress, first, last };
   }
   return {
     id, frames, durationFor: n => frames(n) / FPS,
     assetsAt(frame, scene) {
-      const { photo, sample } = shot(frame, scene);
-      return [{ id: photo.id, tier: 'L', sample }];
+      const { photo } = shot(frame, scene);
+      return [{ id: photo.id, tier: 'L' }];
     },
     draw(ctx, frame, scene, assets) {
       const current = shot(frame, scene);
       ctx.lineCap = ctx.lineJoin = 'round';
-      draw({ ...current, ctx, image: assets(current.photo.id, 'L', current.sample) });
+      draw({ ...current, ctx, image: assets(current.photo.id, 'L') });
     },
   };
 }

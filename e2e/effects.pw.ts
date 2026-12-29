@@ -308,6 +308,34 @@ test('portal: a short video moves in the export, loops and plays with the score'
   }
 });
 
+for (const name of ['相簿日常', '城市散步', '人生畫報', '可愛入侵', '寫給自己']) {
+  test(`${name}: keeps the clip opening frame in preview and MP4 after switching from Portal`, async ({ page }) => {
+    await page.goto('/zh-tw');
+    await pickPhotos(page, [await colourClip(page), ...await makeMany(page, 5)]);
+    await expect(page.getByRole('button', { name: '時光門', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await choose(page, name);
+    await choose(page, '暫停');
+    // The source turns green at frame 30. All five styles still show the first item at frame 39.
+    await page.getByRole('slider', { name: '預覽進度' }).fill('39');
+    const preview = page.getByTestId('preview-canvas');
+    await expect(preview).toHaveAttribute('data-frame', '39');
+    const difference = await preview.evaluate((canvas: HTMLCanvasElement) => {
+      const rgb = canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+      return rgb[2]! - rgb[1]!;
+    });
+    expect(difference).toBeGreaterThan(90);
+
+    const link = await make(page);
+    const samples = await sampleFrames(page, (await link.getAttribute('href'))!, [0.5, 1.3], {
+      centre: { x: 350, y: 630, width: 20, height: 20 },
+    });
+    for (const sample of samples) {
+      const [, green, blue] = sample.centre!.rgb;
+      expect(blue! - green!).toBeGreaterThan(90);
+    }
+  });
+}
+
 test('mosaic: a clip in the second slot moves inside the tiles and the first photo returns', async ({ page }) => {
   await page.goto('/zh-tw');
   await page.evaluate(() => localStorage.setItem('pw1.homeScreenSheetDismissed', '1'));
