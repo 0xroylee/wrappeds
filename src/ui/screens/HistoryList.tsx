@@ -65,7 +65,7 @@ export default function HistoryList({
       </div>
       <ul ref={rows} className="mt-2.5 flex flex-col gap-2.5 px-5">
         {projects.map((project) => {
-          const title = project.title || videoStrings(project.locale).title;
+          const title = project.title || videoStrings(project.locale, project.templateId).title;
           const date = new Date(project.updatedAt);
           return (
             <li

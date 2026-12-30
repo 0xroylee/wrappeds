@@ -50,7 +50,7 @@ export default function TemplatePreview({
     syncPlaying.current = update;
     document.addEventListener('visibilitychange', update);
 
-    void loadSamples().then((blobs) => {
+    void loadSamples(tpl.id).then((blobs) => {
       if (disposed) return;
       const scene = sampleScene(tpl.id, locale);
       const total = tpl.frames(scene.photos.length);
@@ -71,7 +71,9 @@ export default function TemplatePreview({
           update();
         }
         callbacks.current.onProgress?.(frame, total);
-        if (!ended && (frame >= total - 1 || frame < previous)) {
+        // WebKit can deliver a slightly earlier frame during startup. Only a jump
+        // from the second half to the first signals a loop past a skipped final frame.
+        if (!ended && (frame >= total - 1 || (previous > total / 2 && frame < total / 2))) {
           ended = true;
           if (callbacks.current.onEnd) {
             update();

@@ -19,7 +19,8 @@ test.afterEach(() => {
 });
 
 /** The order of templates on the home page and in the editor. */
-const NAMES = ['時間軸', '畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
+const WITHOUT_CAPTIONS = ['時間軸', '畫中畫', '雙月格', '照片堆', '跨年', '貼紙', '時光門', '拼格'];
+const NAMES = [...WITHOUT_CAPTIONS, '最近的生活', '相簿日常', '城市散步', '人生畫報', '可愛入侵', '寫給自己'];
 
 const make = (page: Page) => page.getByRole('button', { name: '製作影片' });
 const canvas = (page: Page) => page.getByTestId('preview-canvas');
@@ -80,7 +81,7 @@ test('a card whose photos were cancelled leaves the default for the main button'
   await expect(chosen(page)).toHaveText(/畫中畫$/);
 });
 
-test('shows only the eight offered templates on the home cards and in the editor', async ({ page }) => {
+test('shows only the fourteen offered templates on the home cards and in the editor', async ({ page }) => {
   await page.goto('/zh-tw');
   const cards = page.getByTestId('template-card');
   await expect(cards).toHaveCount(NAMES.length);
@@ -217,10 +218,22 @@ test('keeps title and subtitle to one clean line within the limits', async ({ pa
   await expect(subtitle).toHaveValue('從 1 月到 12 月');
 });
 
-test('a tap on a photo opens nothing under the templates offered, which draw no caption', async ({ page }) => {
+test('changing templates keeps the edited subtitle and uses the new default title', async ({ page }) => {
+  await openEditor(page);
+  await choose(page, '最近的生活');
+  await choose(page, '標題');
+  await page.getByRole('textbox', { name: '副標' }).fill('週末去散步');
+  await choose(page, '完成');
+  await choose(page, '城市散步');
+  await choose(page, '標題');
+  await expect(page.getByRole('textbox', { name: '標題', exact: true })).toHaveValue('城市散步');
+  await expect(page.getByRole('textbox', { name: '副標' })).toHaveValue('週末去散步');
+});
+
+test('a tap on a photo opens nothing in templates without captions', async ({ page }) => {
   await openEditor(page);
   const sheet = page.getByRole('dialog', { name: '照片' });
-  for (const name of NAMES) {
+  for (const name of WITHOUT_CAPTIONS) {
     await choose(page, name);
     await openPhotos(page);
     await handle(page, 1).click();

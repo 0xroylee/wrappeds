@@ -3,34 +3,47 @@ import { type Locale, videoStrings } from '../i18n';
 import { representativeFrame } from '../templates/adjustments';
 import type { Scene, Template, TemplateId } from '../templates/contract';
 
-let loading: Promise<Map<string, Blob>> | undefined;
+// Original generated photographs used only for the diary story.
+const diarySamples = Array.from({ length: 6 }, (_, i) => ({
+  id: 'diary-' + i, file: `diary-${i}.webp`, width: 414, height: 623,
+}));
+const samplesFor = (id: TemplateId) => id === 'diary' ? diarySamples : SAMPLES;
+const loading = new Map<string, Promise<Map<string, Blob>>>();
 
-export function loadSamples(): Promise<Map<string, Blob>> {
-  loading ??= Promise.all(SAMPLES.map(async ({ id, file }) => {
+export function loadSamples(template: TemplateId): Promise<Map<string, Blob>> {
+  const key = template === 'diary' ? 'diary' : 'default';
+  const cached = loading.get(key);
+  if (cached) return cached;
+  const request = Promise.all(samplesFor(template).map(async ({ id, file }) => {
     const response = await fetch(`/samples/${file}`);
     if (!response.ok) throw new Error(`Could not load sample ${file}`);
     return [id, await response.blob()] as const;
   })).then((entries) => new Map(entries)).catch((error: unknown) => {
-    loading = undefined;
+    loading.delete(key);
     throw error;
   });
-  return loading;
+  loading.set(key, request);
+  return request;
 }
 
 export function sampleScene(templateId: TemplateId, locale: Locale): Scene {
+  const coffee = { en: 'Coffee break', ja: '午後三時', 'zh-Hant': '午後三點', 'zh-Hans': '下午三点' };
   return {
     templateId,
-    ...videoStrings(locale),
-    photos: SAMPLES.map(({ id, width, height }) => ({ id, aspect: width / height, caption: '', cutout: false })),
+    ...videoStrings(locale, templateId),
+    photos: samplesFor(templateId).map(({ id, width, height }) => ({
+      id, aspect: width / height, cutout: false,
+      caption: id === 'diary-1' ? coffee[locale] + ' 15:08' : '',
+    })),
     seed: 2026,
   };
 }
 
 const shares: Partial<Record<TemplateId, number>> = {
-  timeline: 0.87, nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3,
+  diary: 0.96, timeline: 0.87, nest: 0.3, pairs: 0.97, pile: 0.97, rollover: 0.48, sticker: 0.3,
 };
 
 export function posterFrame(tpl: Template): number {
-  if (tpl.id === 'portal') return representativeFrame(tpl.id);
-  return Math.floor(tpl.frames(SAMPLES.length) * (shares[tpl.id] ?? 0.5));
+  if (['portal', 'dump', 'walk', 'magazine', 'doodle', 'letter'].includes(tpl.id)) return representativeFrame(tpl.id);
+  return Math.floor(tpl.frames(samplesFor(tpl.id).length) * (shares[tpl.id] ?? 0.5));
 }

@@ -4,7 +4,7 @@ import type { Scene, Template, TemplateId } from './contract';
 export const SPEED = { min: 75, max: 200, step: 5 };
 
 const stills: Partial<Record<TemplateId, number>> = {
-  timeline: 935, nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
+  dump: 33, walk: 32, magazine: 34, doodle: 28, letter: 60, diary: 48, timeline: 935, nest: 32, pairs: 279, pile: 266, rollover: 68, sticker: 80, portal: 85, mosaic: 164,
 };
 
 /** Show a useful frame even when motion is turned off. */

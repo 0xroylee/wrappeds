@@ -36,6 +36,7 @@ export default function EditorScreen({
   t,
   photos,
   scene,
+  sceneFor,
   adjustment,
   onAdjust,
   onAudio,
@@ -53,6 +54,7 @@ export default function EditorScreen({
   t: Dictionary;
   photos: readonly Photo[];
   scene: Scene;
+  sceneFor: (id: TemplateId) => Scene;
   adjustment?: Adjustment;
   onAudio: (audio?: TimelineAudio) => void;
   onAdjust: (value: Adjustment) => void;
@@ -197,7 +199,7 @@ export default function EditorScreen({
           )}
         </div>
         <div className={css.dock} hidden={!!panel}>
-          <TemplatePicker t={t} scene={scene} photos={photos} disabled={exporting} onSelect={onTemplate} />
+          <TemplatePicker t={t} selected={id} sceneFor={sceneFor} photos={photos} disabled={exporting} onSelect={onTemplate} />
           {spec && (
             <div className={css.tools}>
               <button type="button" disabled={exporting || !!missing} onClick={e => open('tune', e.currentTarget)}>

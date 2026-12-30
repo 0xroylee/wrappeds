@@ -59,7 +59,7 @@ export type Action =
   | { type: 'ingestStarted'; total: number; seed: number; templateId?: TemplateId }
   | { type: 'reordered'; from: string; to: string }
   | { type: 'captionSet'; id: string; caption: string }
-  | { type: 'textSet'; title: string; subtitle: string }
+  | { type: 'textSet'; title: string | null; subtitle: string | null }
   | { type: 'pairsSet'; groups?: PairGroups }
   | { type: 'adjusted'; value: Adjustment }
   | { type: 'templateSet'; templateId: TemplateId }
@@ -138,8 +138,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'textSet':
       return {
         ...state,
-        title: sanitizeLine(action.title, LIMITS.title),
-        subtitle: sanitizeLine(action.subtitle, LIMITS.subtitle),
+        title: action.title === null ? null : sanitizeLine(action.title, LIMITS.title),
+        subtitle: action.subtitle === null ? null : sanitizeLine(action.subtitle, LIMITS.subtitle),
       };
     case 'pairsSet':
       return { ...state, pairGroups: action.groups };
@@ -247,7 +247,7 @@ export function buildScene(
   state: Pick<EditorState, 'templateId' | 'title' | 'subtitle' | 'seed' | 'pairGroups'> & { photos: readonly Omit<Photo, 'thumb'>[] },
   locale: Locale,
 ): Scene {
-  const words = videoStrings(locale);
+  const words = videoStrings(locale, state.templateId);
   return {
     templateId: state.templateId,
     pairGroups: state.pairGroups,

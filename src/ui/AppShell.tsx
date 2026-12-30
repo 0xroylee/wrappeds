@@ -55,12 +55,16 @@ export default function AppShell({ locale }: { locale: Locale }) {
   const url = state.result?.url;
   const { templateId, title, subtitle, photos, seed, pairGroups } = state;
   const videoLocale = state.videoLocale ?? locale;
+  const sceneFor = useCallback(
+    (id: TemplateId) => buildScene({ templateId: id, title, subtitle, photos, seed, pairGroups }, videoLocale),
+    [title, subtitle, photos, seed, pairGroups, videoLocale],
+  );
   const scene = useMemo(
     () => ({
-      ...buildScene({ templateId, title, subtitle, photos, seed, pairGroups }, videoLocale),
+      ...sceneFor(templateId),
       localAudio: templateId === 'timeline' ? localAudio : undefined,
     }),
-    [templateId, title, subtitle, photos, seed, pairGroups, videoLocale, localAudio],
+    [templateId, sceneFor, localAudio],
   );
   const captioned = photos.findIndex((photo) => photo.id === captionId);
   const removed = state.removed?.photo;
@@ -325,6 +329,7 @@ export default function AppShell({ locale }: { locale: Locale }) {
               t={t}
               photos={photos}
               scene={scene}
+              sceneFor={sceneFor}
               onAudio={setLocalAudio}
               adjustment={state.adjustments[scene.templateId]}
               onAdjust={(value) => dispatch({ type: 'adjusted', value })}
@@ -383,7 +388,11 @@ export default function AppShell({ locale }: { locale: Locale }) {
               onDone={(nextTitle, nextSubtitle) => {
                 // Unchanged words stay the language's own.
                 if (nextTitle !== scene.title || nextSubtitle !== scene.subtitle) {
-                  dispatch({ type: 'textSet', title: nextTitle, subtitle: nextSubtitle });
+                  dispatch({
+                    type: 'textSet',
+                    title: nextTitle === scene.title ? title : nextTitle,
+                    subtitle: nextSubtitle === scene.subtitle ? subtitle : nextSubtitle,
+                  });
                 }
                 setTitleOpen(false);
               }}

@@ -18,7 +18,7 @@ export class PreviewPlayer {
   private scene: Scene | null = null;
   private tpl: Template | null = null;
   private schedule: ReturnType<typeof assetSchedule> | null = null;
-  private fontReady = false;
+  private loadedStack = '';
   private frame = 0;
   private playing = true;
   private hold: Hold = 'none';
@@ -131,9 +131,9 @@ export class PreviewPlayer {
       const pending = (this.pending = new AbortController());
       try {
         // Text measured before its font arrives would differ from the export.
-        if (!this.fontReady) {
-          await untilAborted(document.fonts.load('400 120px Anton'), pending.signal);
-          this.fontReady = true;
+        if (this.loadedStack !== scene.fontStack) {
+          await untilAborted(document.fonts.load('400 120px Anton, ' + scene.fontStack), pending.signal);
+          this.loadedStack = scene.fontStack;
         }
         const assets = await this.cache.ensure(schedule.at(frame), pending.signal);
         if (generation !== this.generation) {

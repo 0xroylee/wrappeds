@@ -130,7 +130,7 @@ export async function exportVideo(request: ExportRequest): Promise<ExportOutcome
   try {
     const probe = await untilAborted(probeExport(), signal);
     if (!probe.ok) return { kind: 'unsupported', reason: probe.reason };
-    await untilAborted(document.fonts.load('400 120px Anton'), signal);
+    await untilAborted(document.fonts.load('400 120px Anton, ' + request.scene.fontStack), signal);
 
     for (let attempt = 1; ; attempt++) {
       try {
